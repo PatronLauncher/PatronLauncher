@@ -1,11 +1,16 @@
 // PClient çekirdeği: Minecraft sınıfı kullanmaz, Java 8 için derlenir (1.8.9 dahil her sürüm katmanı bunu gömer).
 plugins {
 	id 'java-library'
+	// Yalnızca geliştirme ortamında çekirdeğin varlıklarını PClient modunun parçası saydırır; Minecraft bağımlılığı eklemez.
+	id 'net.fabricmc.fabric-loom-companion' version "${loom_version}"
 }
 
 repositories { mavenCentral() }
 
 dependencies {
+	// Gson'u her Minecraft sürümü kendisi getirir; 1.8.9'daki en eski sürüme (2.2.4) göre derlenir ki yeni API kullanılmasın.
+	compileOnly 'com.google.code.gson:gson:2.2.4'
+	testImplementation 'com.google.code.gson:gson:2.2.4'
 	testImplementation platform('org.junit:junit-bom:5.11.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

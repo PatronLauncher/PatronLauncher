@@ -3,7 +3,7 @@ package com.patron.pclient.module.setting;
 import com.google.gson.JsonElement;
 
 /** Bir modül ayarı. Değerler JSON olarak saklanır; geçersiz kayıtlar varsayılana döner. */
-public abstract sealed class Setting<T> permits BoolSetting, SliderSetting, ColorSetting, ChoiceSetting, KeySetting, TextSetting {
+public abstract class Setting<T> {
 	public final String id;
 	public final String labelKey;
 	protected final T fallback;

@@ -18,6 +18,13 @@ dependencies {
 }
 
 loom {
+	// Çekirdeğin sınıfları ve varlıkları (dil, doku) geliştirme ortamında da PClient modunun parçası sayılır.
+	mods {
+		pclient {
+			sourceSet sourceSets.main
+			sourceSet project(':core').sourceSets.main
+		}
+	}
 	runs {
 		client {
 			programArgs "--width", "1280", "--height", "720"

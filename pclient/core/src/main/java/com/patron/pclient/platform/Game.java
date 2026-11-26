@@ -20,4 +20,10 @@ public interface Game {
 	boolean isLocalServer();
 
 	int fps();
+
+	/** Klavye tuşu şu an basılı mı (GLFW kodu). */
+	boolean isKeyDown(int key);
+
+	/** Tuşun oyundaki görünen adı (oyunun diliyle). */
+	String keyName(int key);
 }

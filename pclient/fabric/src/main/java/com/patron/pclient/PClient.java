@@ -19,6 +19,8 @@ public final class PClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		// Çekirdek (dil, ayarlar, ekranlar) oyuna bu katman üzerinden ulaşır; her şeyden önce kurulur.
+		com.patron.pclient.fabric.Platform26.install();
 		version = FabricLoader.getInstance().getModContainer(ID)
 			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		long started = System.nanoTime();

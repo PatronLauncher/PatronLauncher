@@ -2,6 +2,7 @@ package com.patron.pclient.fabric;
 
 import com.patron.pclient.platform.Game;
 import java.nio.file.Path;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 
@@ -17,4 +18,6 @@ public final class Game26 implements Game {
 	@Override public boolean inWorld() { return mc().level != null; }
 	@Override public boolean isLocalServer() { return mc().isLocalServer(); }
 	@Override public int fps() { return mc().getFps(); }
+	@Override public boolean isKeyDown(int key) { return key != InputConstants.UNKNOWN.getValue() && InputConstants.isKeyDown(key); }
+	@Override public String keyName(int key) { return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString(); }
 }

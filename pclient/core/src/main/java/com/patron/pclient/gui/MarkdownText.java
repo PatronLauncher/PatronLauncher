@@ -2,13 +2,27 @@ package com.patron.pclient.gui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.patron.pclient.util.Strings;
 
 /** Modrinth proje açıklamalarını (Markdown ve HTML karışımı) oyunda gösterilecek düz metin bloklarına çevirir. */
 final class MarkdownText {
 	enum Kind { HEADING, PARAGRAPH, BULLET, RULE }
 
-	record Block(Kind kind, String text) {}
+	static final class Block {
+		private final Kind kind;
+		private final String text;
+
+		Block(Kind kind, String text) {
+			this.kind = kind;
+			this.text = text;
+		}
+
+		Kind kind() { return kind; }
+
+		String text() { return text; }
+	}
 
 	private static final int MAX_CHARS = 60_000;
 	private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.DOTALL;
@@ -51,7 +65,7 @@ final class MarkdownText {
 		StringBuilder paragraph = new StringBuilder();
 		boolean code = false;
 		for (String raw : text.split("\n", -1)) {
-			String line = raw.strip();
+			String line = Strings.strip(raw);
 			if (line.startsWith("```")) {
 				code = !code;
 				flush(paragraph, out);
@@ -75,19 +89,19 @@ final class MarkdownText {
 				if (!TABLE_RULE.matcher(line).matches()) add(out, Kind.PARAGRAPH, String.join("  ·  ", tableCells(line)));
 				continue;
 			}
-			var heading = HEADING.matcher(line);
+			Matcher heading = HEADING.matcher(line);
 			if (heading.matches()) {
 				flush(paragraph, out);
 				add(out, Kind.HEADING, heading.group(1));
 				continue;
 			}
-			var bullet = BULLET.matcher(raw);
+			Matcher bullet = BULLET.matcher(raw);
 			if (bullet.matches()) {
 				flush(paragraph, out);
 				add(out, Kind.BULLET, bullet.group(1));
 				continue;
 			}
-			if (line.startsWith(">")) line = line.substring(1).strip();
+			if (line.startsWith(">")) line = Strings.strip(line.substring(1));
 			if (paragraph.length() > 0) paragraph.append(' ');
 			paragraph.append(line);
 		}
@@ -97,7 +111,7 @@ final class MarkdownText {
 
 	private static List<String> tableCells(String line) {
 		List<String> cells = new ArrayList<>();
-		for (String cell : line.split("\\|")) if (!cell.isBlank()) cells.add(cell.strip());
+		for (String cell : line.split("\\|")) if (!Strings.isBlank(cell)) cells.add(Strings.strip(cell));
 		return cells;
 	}
 
@@ -107,7 +121,7 @@ final class MarkdownText {
 	}
 
 	private static void add(List<Block> out, Kind kind, String text) {
-		String clean = SINGLE_STAR.matcher(EMPHASIS.matcher(text).replaceAll("")).replaceAll("").strip();
+		String clean = Strings.strip(SINGLE_STAR.matcher(EMPHASIS.matcher(text).replaceAll("")).replaceAll(""));
 		if (!clean.isEmpty()) out.add(new Block(kind, clean));
 	}
 }

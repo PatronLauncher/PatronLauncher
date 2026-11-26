@@ -2,15 +2,16 @@ package com.patron.pclient.module.setting;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import com.mojang.blaze3d.platform.InputConstants;
+import com.patron.pclient.platform.Keys;
+import com.patron.pclient.platform.Platform;
 
-/** Klavye tuşu (InputConstants klavye kodu). */
+/** Klavye tuşu (GLFW tuş kodu; eski sürüm katmanları kendi kodlarını çevirir). */
 public final class KeySetting extends Setting<Integer> {
 	public KeySetting(String id, String labelKey, int fallback) { super(id, labelKey, fallback); }
 
-	public boolean isDown() { return value != InputConstants.UNKNOWN.getValue() && InputConstants.isKeyDown(value); }
+	public boolean isDown() { return value != Keys.UNKNOWN && Platform.game().isKeyDown(value); }
 
-	public String display() { return InputConstants.Type.KEYBOARD.getOrCreate(value).getDisplayName().getString(); }
+	public String display() { return Platform.game().keyName(value); }
 
 	@Override public JsonElement save() { return new JsonPrimitive(value); }
 

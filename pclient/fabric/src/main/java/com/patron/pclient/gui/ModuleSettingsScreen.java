@@ -204,6 +204,8 @@ public final class ModuleSettingsScreen extends PcScreen {
 					.set(k.get()).onChange(k::set));
 				textField(g, mid, y + 4, right, y + 20, f);
 			}
+			// Setting artık sealed değil (çekirdek Java 8); bilinmeyen tür çizilmez.
+			default -> {}
 		}
 	}
 

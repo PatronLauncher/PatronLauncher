@@ -70,7 +70,7 @@ public final class PcTextField {
 			set(value.substring(0, value.offsetByCodePoints(value.length(), -1)));
 			return;
 		}
-		String v = value.stripTrailing();
+		String v = com.patron.pclient.util.Strings.stripTrailing(value);
 		int i = v.lastIndexOf(' ');
 		set(i < 0 ? "" : v.substring(0, i + 1));
 	}

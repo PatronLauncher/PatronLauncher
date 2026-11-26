@@ -10,7 +10,7 @@ public final class ChoiceSetting extends Setting<String> {
 
 	public ChoiceSetting(String id, String labelKey, String fallback, List<String> options) {
 		super(id, labelKey, fallback);
-		this.options = List.copyOf(options);
+		this.options = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(options));
 	}
 
 	public void cycle(int dir) {
