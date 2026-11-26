@@ -1,0 +1,559 @@
+{
+  "modules": {
+    "keystrokes": {
+      "enabled": true,
+      "x": 0.007017543859649123,
+      "y": 0.014492753623188406,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "mouse": true,
+        "space": true,
+        "cps": true
+      }
+    },
+    "coords": {
+      "enabled": true,
+      "x": 0.007246376811594203,
+      "y": 0.5493421052631579,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "direction": true,
+        "biome": true,
+        "compact": false
+      }
+    },
+    "fps": {
+      "enabled": true,
+      "x": 0.2440677966101695,
+      "y": 0.09593023255813954,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "cps": {
+      "enabled": true,
+      "x": 0.006825938566552901,
+      "y": 0.43023255813953487,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "showRight": true
+      }
+    },
+    "ping": {
+      "enabled": true,
+      "x": 0.006644518272425249,
+      "y": 0.26453488372093026,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "colored": true
+      }
+    },
+    "armor": {
+      "enabled": true,
+      "x": 0.9932203389830508,
+      "y": 0.9850746268656716,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "mainHand": true,
+        "percent": false
+      }
+    },
+    "effects": {
+      "enabled": true,
+      "x": 0.006944444444444444,
+      "y": 0.7290322580645161,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "icons": true,
+        "blink": true
+      }
+    },
+    "clock": {
+      "enabled": true,
+      "x": 0.9933774834437086,
+      "y": 0.011627906976744186,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "format": "24"
+      }
+    },
+    "speed": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.45,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "minimap": {
+      "enabled": true,
+      "x": 0.9926470588235294,
+      "y": 0.09126984126984126,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "size": 96.0,
+        "zoom": "near",
+        "rotate": true,
+        "players": true,
+        "waypoints": true,
+        "coords": true,
+        "north": true
+      }
+    },
+    "direction": {
+      "enabled": true,
+      "x": 0.5,
+      "y": 0.011904761904761904,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "width": 160.0,
+        "degrees": true,
+        "ticks": true
+      }
+    },
+    "target": {
+      "enabled": true,
+      "x": 0.4991055456171735,
+      "y": 0.2155688622754491,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "blocks": true,
+        "entities": true,
+        "coords": true
+      }
+    },
+    "items": {
+      "enabled": true,
+      "x": 0.9933333333333333,
+      "y": 0.534965034965035,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "arrows": true,
+        "pearls": true,
+        "apples": true,
+        "totems": true,
+        "hideEmpty": true
+      }
+    },
+    "combo": {
+      "enabled": true,
+      "x": 0.006802721088435374,
+      "y": 0.811046511627907,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "hideZero": true
+      }
+    },
+    "reach": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.6,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "fade": true
+      }
+    },
+    "saturation": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.64,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "day": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.4,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "playtime": {
+      "enabled": true,
+      "x": 0.007067137809187279,
+      "y": 0.375,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "stopwatch": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.52,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "key": 14
+      }
+    },
+    "memory": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.44,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "packs": {
+      "enabled": false,
+      "x": 0.996,
+      "y": 0.3,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "max": 4.0
+      }
+    },
+    "light": {
+      "enabled": true,
+      "x": 0.2857142857142857,
+      "y": 0.1511627906976744,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "rotation": {
+      "enabled": true,
+      "x": 0.007952286282306162,
+      "y": 0.31976744186046513,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "worldtime": {
+      "enabled": true,
+      "x": 0.007326007326007326,
+      "y": 0.8662790697674418,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "helditem": {
+      "enabled": true,
+      "x": 0.25760286225402507,
+      "y": 0.011976047904191617,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "session": {
+      "enabled": true,
+      "x": 0.007259528130671506,
+      "y": 0.9783950617283951,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "mount": {
+      "enabled": false,
+      "x": 0.996,
+      "y": 0.86,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "tnttimer": {
+      "enabled": true,
+      "settings": {}
+    },
+    "durawarn": {
+      "enabled": true,
+      "settings": {
+        "threshold": 10.0
+      }
+    },
+    "lowhealth": {
+      "enabled": true,
+      "settings": {
+        "threshold": 30.0
+      }
+    },
+    "music": {
+      "enabled": true,
+      "x": 0.5,
+      "y": 0.09627329192546584,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "cover": true,
+        "progress": true,
+        "controlsKey": 13
+      }
+    },
+    "serverip": {
+      "enabled": false,
+      "x": 0.5,
+      "y": 0.07,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF",
+        "hideSingle": false
+      }
+    },
+    "players": {
+      "enabled": true,
+      "x": 0.9929078014184397,
+      "y": 0.38953488372093026,
+      "settings": {
+        "scale": 1.0,
+        "background": true,
+        "color": "#FFFFFFFF"
+      }
+    },
+    "autotext": {
+      "enabled": false,
+      "settings": {
+        "key0": 0,
+        "text0": "gg",
+        "key1": 0,
+        "text1": "/lobby",
+        "key2": 0,
+        "text2": "",
+        "key3": 0,
+        "text3": ""
+      }
+    },
+    "chat": {
+      "enabled": false,
+      "settings": {
+        "format": "hm",
+        "color": "#FF9CA3AF"
+      }
+    },
+    "chatplus": {
+      "enabled": true,
+      "settings": {
+        "history": 500.0,
+        "compact": true,
+        "mentions": true,
+        "sound": true,
+        "color": "#FFFFD43B"
+      }
+    },
+    "tabping": {
+      "enabled": true,
+      "settings": {}
+    },
+    "pclientbadge": {
+      "enabled": true,
+      "settings": {}
+    },
+    "sprint": {
+      "enabled": false,
+      "x": 0.004,
+      "y": 0.995,
+      "settings": {
+        "scale": 1.0,
+        "background": false,
+        "color": "#FFFFFFFF",
+        "showText": true,
+        "toggleSneak": false
+      }
+    },
+    "zoom": {
+      "enabled": true,
+      "settings": {
+        "key": 6,
+        "factor": 4.0,
+        "smooth": true,
+        "scroll": true,
+        "animate": true
+      }
+    },
+    "freelook": {
+      "enabled": false,
+      "settings": {
+        "key": 226,
+        "toggle": false,
+        "invert": false,
+        "firstPerson": false
+      }
+    },
+    "snaplook": {
+      "enabled": false,
+      "settings": {
+        "key": 25,
+        "front": true
+      }
+    },
+    "waypoints": {
+      "enabled": true,
+      "settings": {
+        "quickKey": 17,
+        "markers": true,
+        "distance": true,
+        "maxDistance": 5000.0,
+        "deathPoint": true
+      }
+    },
+    "fullbright": {
+      "enabled": false,
+      "settings": {
+        "strength": 100.0
+      }
+    },
+    "crosshair": {
+      "enabled": true,
+      "settings": {
+        "style": "cross",
+        "size": 5.0,
+        "gap": 2.0,
+        "thickness": 1.0,
+        "color": "#FFFFFFFF",
+        "outline": true,
+        "centerDot": false,
+        "cooldown": true
+      }
+    },
+    "hurtcam": {
+      "enabled": false,
+      "settings": {}
+    },
+    "lowfire": {
+      "enabled": false,
+      "settings": {
+        "offset": 0.3
+      }
+    },
+    "hitboxes": {
+      "enabled": false,
+      "settings": {}
+    },
+    "chunkborders": {
+      "enabled": true,
+      "settings": {}
+    },
+    "weather": {
+      "enabled": false,
+      "settings": {}
+    },
+    "scoreboard": {
+      "enabled": true,
+      "settings": {
+        "hide": false,
+        "size": 1.0,
+        "offset": 0.0
+      }
+    },
+    "bossbar": {
+      "enabled": true,
+      "settings": {
+        "hide": false,
+        "size": 1.0
+      }
+    },
+    "screeneffects": {
+      "enabled": true,
+      "settings": {
+        "vignette": true,
+        "portal": true,
+        "nausea": false,
+        "totem": false
+      }
+    },
+    "toasts": {
+      "enabled": true,
+      "settings": {
+        "advancements": true,
+        "recipes": true,
+        "tutorial": true,
+        "system": false
+      }
+    },
+    "ownname": {
+      "enabled": true,
+      "settings": {}
+    },
+    "blockoutline": {
+      "enabled": true,
+      "settings": {
+        "color": "#FFFF2A3D",
+        "thickness": 3.0
+      }
+    },
+    "hitcolor": {
+      "enabled": true,
+      "settings": {
+        "color": "#FF38BDF8"
+      }
+    },
+    "handview": {
+      "enabled": true,
+      "settings": {
+        "size": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    },
+    "fpsboost": {
+      "enabled": true,
+      "settings": {
+        "entityDistance": 64.0,
+        "blockEntityDistance": 48.0,
+        "hideArmorStands": false
+      }
+    },
+    "particles": {
+      "enabled": true,
+      "settings": {
+        "amount": 50.0
+      }
+    }
+  }
+}

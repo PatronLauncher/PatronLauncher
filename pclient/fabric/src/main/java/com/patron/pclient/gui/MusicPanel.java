@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Media;
 import com.patron.pclient.modules.MusicModule;
@@ -19,12 +20,12 @@ final class MusicPanel {
 
 	/** Çizer; cover kapak boyutu, kompakt olmayan düzende cihaz adı da gösterilir. */
 	void draw(GuiGraphicsExtractor g, Media.Track t, int x1, int y, int x2, int size, boolean full) {
-		Font font = Theme.font();
+		Font font = net.minecraft.client.Minecraft.getInstance().font;
 		PcTextures.Image cover = t.image().isEmpty() ? null : MusicModule.cover(t.image());
-		if (cover != null) cover.blit(g, x1, y, size, size);
+		if (cover != null) cover.blit(Gfx26.of(g), x1, y, size, size);
 		else {
 			g.fill(x1, y, x1 + size, y + size, 0x20FFFFFF);
-			PixelIcons.drawCentered(g, "music", x1 + size / 2, y + size / 2, full ? 3 : 2, Theme.FAINT);
+			PixelIcons.drawCentered(Gfx26.of(g), "music", x1 + size / 2, y + size / 2, full ? 3 : 2, Theme.FAINT);
 		}
 		int tx = x1 + size + (full ? 14 : 9), room = x2 - tx;
 		if (full) {
@@ -62,8 +63,8 @@ final class MusicPanel {
 		if (control(g, cx - (b + gap) * 2, cy, b, "shuffle", t.shuffle(), () -> Media.control("shuffle", t.shuffle() ? 0L : 1L))) s.tipNow(L.t("music.shuffle"));
 		if (control(g, cx - b - gap, cy, b, "prev", false, () -> Media.control("previous", null))) s.tipNow(L.t("music.previous"));
 		boolean play = s.hit(cx, cy, cx + b, cy + b, () -> Media.control(t.playing() ? "pause" : "play", null));
-		Theme.notched(g, cx, cy, cx + b, cy + b, 3, play ? Theme.mix(GREEN, 0xFFFFFFFF, 0.2f) : GREEN);
-		PixelIcons.drawCentered(g, t.playing() ? "pause" : "play", cx + b / 2, cy + b / 2, 1, 0xFF06120A);
+		Theme.notched(Gfx26.of(g), cx, cy, cx + b, cy + b, 3, play ? Theme.mix(GREEN, 0xFFFFFFFF, 0.2f) : GREEN);
+		PixelIcons.drawCentered(Gfx26.of(g), t.playing() ? "pause" : "play", cx + b / 2, cy + b / 2, 1, 0xFF06120A);
 		if (control(g, cx + b + gap, cy, b, "next", false, () -> Media.control("next", null))) s.tipNow(L.t("music.next"));
 
 		if (t.volume() >= 0) {
@@ -77,7 +78,7 @@ final class MusicPanel {
 				changingVolume = true;
 				value = volumeValue(s.mouseX);
 			});
-			PixelIcons.drawCentered(g, "volume", vx - 10, vy + 1, 1, hv ? Theme.TEXT : Theme.MUTED);
+			PixelIcons.drawCentered(Gfx26.of(g), "volume", vx - 10, vy + 1, 1, hv ? Theme.TEXT : Theme.MUTED);
 			g.fill(vx, vy, x2, vy + 3, Theme.OFF_HOVER);
 			g.fill(vx, vy, vx + vw * Math.max(0, Math.min(100, shown)) / 100, vy + 3, Theme.TEXT);
 			if (hv || changingVolume) s.tipNow(shown + "%");
@@ -86,8 +87,8 @@ final class MusicPanel {
 
 	private boolean control(GuiGraphicsExtractor g, int x, int y, int b, String icon, boolean active, Runnable action) {
 		boolean hov = s.hit(x, y, x + b, y + b, action);
-		Theme.notched(g, x, y, x + b, y + b, 3, hov ? 0x26FFFFFF : 0x0FFFFFFF);
-		PixelIcons.drawCentered(g, icon, x + b / 2, y + b / 2, 1, active ? GREEN : hov ? Theme.TEXT : Theme.MUTED);
+		Theme.notched(Gfx26.of(g), x, y, x + b, y + b, 3, hov ? 0x26FFFFFF : 0x0FFFFFFF);
+		PixelIcons.drawCentered(Gfx26.of(g), icon, x + b / 2, y + b / 2, 1, active ? GREEN : hov ? Theme.TEXT : Theme.MUTED);
 		return hov;
 	}
 

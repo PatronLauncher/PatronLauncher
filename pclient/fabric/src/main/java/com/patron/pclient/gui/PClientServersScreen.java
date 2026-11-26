@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -215,9 +216,9 @@ public final class PClientServersScreen extends PcScreen {
 				selected = null;
 				scrollTarget = 0;
 			});
-			Theme.notched(g, tx, fy + 6, tx + w, fy + 22, 3, active ? Theme.withAlpha(Theme.accent(), 0x38) : hov ? 0x1AFFFFFF : 0x0AFFFFFF);
-			Theme.notchedOutline(g, tx, fy + 6, tx + w, fy + 22, 3, active ? Theme.accent() : Theme.LINE);
-			Theme.spaced(g, label, tx + 8, fy + 10, active || hov ? Theme.TEXT : Theme.MUTED, 1);
+			Theme.notched(Gfx26.of(g), tx, fy + 6, tx + w, fy + 22, 3, active ? Theme.withAlpha(Theme.accent(), 0x38) : hov ? 0x1AFFFFFF : 0x0AFFFFFF);
+			Theme.notchedOutline(Gfx26.of(g), tx, fy + 6, tx + w, fy + 22, 3, active ? Theme.accent() : Theme.LINE);
+			Theme.spaced(Gfx26.of(g), label, tx + 8, fy + 10, active || hov ? Theme.TEXT : Theme.MUTED, 1);
 			tx += w + 6;
 		}
 
@@ -308,7 +309,7 @@ public final class PClientServersScreen extends PcScreen {
 		x = x1;
 		List<Map.Entry<String, Integer>> sortedTags = new ArrayList<>(tags.entrySet());
 		sortedTags.sort((a, b) -> b.getValue() - a.getValue() != 0 ? b.getValue() - a.getValue() : a.getKey().compareTo(b.getKey()));
-		Theme.spaced(g, L.up("servers.tags"), x, y + 4, Theme.FAINT, 1);
+		Theme.spaced(Gfx26.of(g), L.up("servers.tags"), x, y + 4, Theme.FAINT, 1);
 		x += Theme.spacedWidth(L.up("servers.tags"), 1) + 8;
 		for (Map.Entry<String, Integer> t : sortedTags) {
 			String name = t.getKey();
@@ -324,8 +325,8 @@ public final class PClientServersScreen extends PcScreen {
 	private int chip(GuiGraphicsExtractor g, int x, int y, String label, boolean active, Runnable action, String tooltip) {
 		int w = Theme.spacedWidth(label, 1) + 12;
 		boolean hov = hit(x, y, x + w, y + 15, action);
-		Theme.notched(g, x, y, x + w, y + 15, 2, active ? Theme.accent() : hov ? 0x26FFFFFF : 0x12FFFFFF);
-		Theme.spaced(g, label, x + 6, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + 15, 2, active ? Theme.accent() : hov ? 0x26FFFFFF : 0x12FFFFFF);
+		Theme.spaced(Gfx26.of(g), label, x + 6, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
 		if (hov && tooltip != null) tipNow(tooltip);
 		return x + w + 4;
 	}
@@ -337,8 +338,8 @@ public final class PClientServersScreen extends PcScreen {
 		boolean sel = entry.equals(selected), inList = mouseY >= listY1 && mouseY < listY2;
 		int cy1 = Math.max(y, listY1), cy2 = Math.min(y + ROW, listY2);
 		boolean hov = inList && cy2 > cy1 && hit(x1, cy1, x2, cy2, () -> pick(entry));
-		Theme.notched(g, x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0x2A) : hov ? Theme.CARD_HOVER : Theme.CARD);
-		Theme.notchedOutline(g, x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : hov ? Theme.LINE_STRONG : Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0x2A) : hov ? Theme.CARD_HOVER : Theme.CARD);
+		Theme.notchedOutline(Gfx26.of(g), x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : hov ? Theme.LINE_STRONG : Theme.LINE);
 
 		int ix = x1 + 4, iy = y + 3;
 		icon(g, d, ix, iy, 28);
@@ -355,14 +356,14 @@ public final class PClientServersScreen extends PcScreen {
 		if (listed != null && !listed.country.isEmpty() && after + 16 < x2 - 60) {
 			String cc = listed.country.toUpperCase(Locale.ROOT);
 			g.fill(after, y + 5, after + font.width(cc) * 3 / 4 + 6, y + 14, 0x30FFFFFF);
-			Theme.scaledText(g, cc, after + 3, y + 7, 0.75f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), cc, after + 3, y + 7, 0.75f, Theme.MUTED, false);
 			after += font.width(cc) * 3 / 4 + 10;
 		}
 		if (listed != null && (listed.featured || listed.sponsored) && after + 30 < x2 - 60) {
 			String t = L.up(listed.sponsored ? "servers.sponsored" : "servers.highlight");
 			int tw = (int) (font.width(t) * 0.75f) + 8;
-			Theme.notched(g, after, y + 5, after + tw, y + 14, 2, Theme.withAlpha(Theme.accent(), 0x40));
-			Theme.scaledText(g, t, after + 4, y + 7, 0.75f, Theme.TEXT, false);
+			Theme.notched(Gfx26.of(g), after, y + 5, after + tw, y + 14, 2, Theme.withAlpha(Theme.accent(), 0x40));
+			Theme.scaledText(Gfx26.of(g), t, after + 4, y + 7, 0.75f, Theme.TEXT, false);
 		}
 		// MOTD ya da açıklamanın ilk satırı
 		List<FormattedCharSequence> lines = d.motd == null || d.motd.getString().isBlank()
@@ -373,13 +374,13 @@ public final class PClientServersScreen extends PcScreen {
 	}
 
 	private void icon(GuiGraphicsExtractor g, ServerData d, int x, int y, int size) {
-		Theme.notched(g, x, y, x + size, y + size, 2, 0xFF16181F);
+		Theme.notched(Gfx26.of(g), x, y, x + size, y + size, 2, 0xFF16181F);
 		FaviconTexture icon = favicon(d);
 		if (icon != null) g.blit(RenderPipelines.GUI_TEXTURED, icon.textureLocation(), x, y, 0f, 0f, size, size, size, size);
 		else {
 			String letter = d.name.isEmpty() ? "?" : d.name.substring(0, 1).toUpperCase(Locale.ROOT);
 			float s = size / 16f;
-			Theme.scaledText(g, letter, x + size / 2f - font.width(letter) * s / 2f, y + size / 2f - 4 * s, s, Theme.accent(), false);
+			Theme.scaledText(Gfx26.of(g), letter, x + size / 2f - font.width(letter) * s / 2f, y + size / 2f - 4 * s, s, Theme.accent(), false);
 		}
 	}
 
@@ -399,10 +400,10 @@ public final class PClientServersScreen extends PcScreen {
 
 	/** Sağ panel: seçili sunucunun ayrıntıları ve eylemleri. */
 	private void detail(GuiGraphicsExtractor g, Object entry, int x1, int y1, int x2, int y2) {
-		Theme.notched(g, x1, y1, x2, y2, 5, 0x14FFFFFF);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 5, Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 5, 0x14FFFFFF);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 5, Theme.LINE);
 		if (entry == null) {
-			PixelIcons.drawCentered(g, "server", (x1 + x2) / 2, (y1 + y2) / 2 - 10, 3, Theme.FAINT);
+			PixelIcons.drawCentered(Gfx26.of(g), "server", (x1 + x2) / 2, (y1 + y2) / 2 - 10, 3, Theme.FAINT);
 			g.centeredText(font, L.t("servers.pick"), (x1 + x2) / 2, (y1 + y2) / 2 + 12, Theme.MUTED);
 			return;
 		}
@@ -489,7 +490,7 @@ public final class PClientServersScreen extends PcScreen {
 				int tw = (int) (font.width(t) * 0.75f) + 8;
 				if (cx + tw > x + w) break;
 				g.fill(cx, y, cx + tw, y + 11, 0x22FFFFFF);
-				Theme.scaledText(g, t, cx + 4, y + 2, 0.75f, Theme.MUTED, false);
+				Theme.scaledText(Gfx26.of(g), t, cx + 4, y + 2, 0.75f, Theme.MUTED, false);
 				cx += tw + 3;
 			}
 		}

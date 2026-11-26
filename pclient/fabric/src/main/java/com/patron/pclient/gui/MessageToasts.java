@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.config.PClientConfig;
 import java.util.ArrayList;
@@ -65,16 +66,16 @@ public final class MessageToasts {
 			if (lines.size() > 2) lines = lines.subList(0, 2);
 			int h = 26 + lines.size() * 10;
 			int x = screenW - 8 - Math.round(W * slide);
-			Theme.notched(g, x, y, x + W, y + h, 4, 0xF20A0B10);
-			Theme.notchedOutline(g, x, y, x + W, y + h, 4, Theme.LINE_STRONG);
+			Theme.notched(Gfx26.of(g), x, y, x + W, y + h, 4, 0xF20A0B10);
+			Theme.notchedOutline(Gfx26.of(g), x, y, x + W, y + h, 4, Theme.LINE_STRONG);
 			g.fill(x, y + 4, x + 2, y + h - 4, Theme.accent());
 			// Avatar: adın ilk harfi.
-			Theme.notched(g, x + 8, y + 7, x + 28, y + 27, 3, Theme.withAlpha(Theme.accent(), 0x48));
+			Theme.notched(Gfx26.of(g), x + 8, y + 7, x + 28, y + 27, 3, Theme.withAlpha(Theme.accent(), 0x48));
 			String letter = t.from.isEmpty() ? "?" : t.from.substring(0, 1).toUpperCase();
 			g.text(font, letter, x + 18 - font.width(letter) / 2, y + 13, Theme.TEXT, false);
 			g.text(font, Theme.ellipsize(t.from, W - 90), x + 34, y + 7, Theme.TEXT, false);
 			String hint = L.t("friends.openHint");
-			Theme.scaledText(g, hint, x + W - 8 - font.width(hint) * 0.7f, y + 8, 0.7f, Theme.FAINT, false);
+			Theme.scaledText(Gfx26.of(g), hint, x + W - 8 - font.width(hint) * 0.7f, y + 8, 0.7f, Theme.FAINT, false);
 			int ly = y + 19;
 			for (FormattedCharSequence l : lines) {
 				g.text(font, l, x + 34, ly, Theme.MUTED, false);

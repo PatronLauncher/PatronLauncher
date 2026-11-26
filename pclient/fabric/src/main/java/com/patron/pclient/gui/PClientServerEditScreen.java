@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -59,12 +60,12 @@ public final class PClientServerEditScreen extends PcScreen {
 		frame(g, 340, kind == Kind.DIRECT ? 130 : 170, title);
 		int x1 = fx + 16, x2 = fx + fw - 16, y = fy + FRAME_HEADER + 12;
 		if (kind != Kind.DIRECT) {
-			Theme.spaced(g, L.up("servers.name"), x1, y, Theme.FAINT, 1);
+			Theme.spaced(Gfx26.of(g), L.up("servers.name"), x1, y, Theme.FAINT, 1);
 			y += 11;
 			textField(g, x1, y, x2, y + 18, name);
 			y += 26;
 		}
-		Theme.spaced(g, L.up("servers.address"), x1, y, Theme.FAINT, 1);
+		Theme.spaced(Gfx26.of(g), L.up("servers.address"), x1, y, Theme.FAINT, 1);
 		y += 11;
 		textField(g, x1, y, x2, y + 18, address);
 

@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.PClient;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -52,8 +53,8 @@ public final class PClientCreateWorldScreen extends PcScreen {
 		int x1 = fx + 16, x2 = fx + fw - 16, y = fy + FRAME_HEADER + 10;
 		int mid = (x1 + x2) / 2;
 
-		Theme.spaced(g, L.up("create.name"), x1, y, Theme.FAINT, 1);
-		Theme.spaced(g, L.up("create.seed"), mid + 4, y, Theme.FAINT, 1);
+		Theme.spaced(Gfx26.of(g), L.up("create.name"), x1, y, Theme.FAINT, 1);
+		Theme.spaced(Gfx26.of(g), L.up("create.seed"), mid + 4, y, Theme.FAINT, 1);
 		y += 11;
 		textField(g, x1, y, mid - 4, y + 18, name);
 		textField(g, mid + 4, y, x2, y + 18, seed);
@@ -86,9 +87,9 @@ public final class PClientCreateWorldScreen extends PcScreen {
 		g.text(font, L.t(key), x1, y + 5, next == null ? Theme.MUTED : Theme.TEXT, false);
 		int w = Math.max(110, font.width(value) + 34);
 		boolean hov = next != null && hit(x2 - w, y, x2, y + 18, next);
-		Theme.notched(g, x2 - w, y, x2, y + 18, 3, next == null ? 0x0AFFFFFF : hov ? Theme.OFF_HOVER : Theme.OFF);
+		Theme.notched(Gfx26.of(g), x2 - w, y, x2, y + 18, 3, next == null ? 0x0AFFFFFF : hov ? Theme.OFF_HOVER : Theme.OFF);
 		g.text(font, value, x2 - w + 8, y + 5, next == null ? Theme.FAINT : Theme.TEXT, false);
-		PixelIcons.draw(g, "next", x2 - 14, y + 5, 1, hov ? Theme.TEXT : Theme.FAINT);
+		PixelIcons.draw(Gfx26.of(g), "next", x2 - 14, y + 5, 1, hov ? Theme.TEXT : Theme.FAINT);
 		g.fill(x1, y + 22, x2, y + 23, Theme.LINE);
 		return y + 27;
 	}

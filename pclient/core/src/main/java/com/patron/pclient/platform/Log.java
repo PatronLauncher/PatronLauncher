@@ -6,6 +6,8 @@ public interface Log {
 
 	void warn(String message, Object... args);
 
+	void error(String message, Object... args);
+
 	void debug(String message, Object... args);
 
 	/** Sürüm katmanı kendi kaydedicisini verene kadar (ve testlerde) standart hataya yazar. */
@@ -13,6 +15,8 @@ public interface Log {
 		@Override public void info(String message, Object... args) { print("INFO", message, args); }
 
 		@Override public void warn(String message, Object... args) { print("WARN", message, args); }
+
+		@Override public void error(String message, Object... args) { print("ERROR", message, args); }
 
 		@Override public void debug(String message, Object... args) {}
 

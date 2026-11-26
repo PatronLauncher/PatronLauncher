@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.config.PClientConfig;
@@ -60,7 +61,7 @@ public final class HudEditorScreen extends PcScreen {
 	@Override protected String dock() { return null; }
 
 	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (minecraft.level == null && !MenuThemes.draw(g, width, height)) extractPanorama(g, delta);
+		if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
 		g.fill(0, 0, width, height, 0x50000000);
 		if (!showGrid) return;
 		for (int x = 0; x < width; x += 16) g.fill(x, 0, x + 1, height, 0x0AFFFFFF);
@@ -133,7 +134,7 @@ public final class HudEditorScreen extends PcScreen {
 		if (selected != null && !list.contains(selected)) selected = null;
 		HudModule hovered = null;
 		for (HudModule h : list) {
-			h.render(g, preview(h));
+			h.render(com.patron.pclient.fabric.Gfx26.of(g), preview(h));
 			if (hover(rect(h).x, rect(h).y, rect(h).right(), rect(h).bottom())) hovered = h;
 		}
 		// Fare düğme şeridine geçince odak kaybolmaz.
@@ -195,7 +196,7 @@ public final class HudEditorScreen extends PcScreen {
 		boolean hov = hit(x, y, x + STRIP, y + STRIP, action);
 		g.fill(x, y, x + STRIP, y + STRIP, hov ? Theme.accent() : 0xE60A0B10);
 		g.outline(x, y, STRIP, STRIP, Theme.LINE_STRONG);
-		PixelIcons.drawCentered(g, icon, x + STRIP / 2 + 1, y + STRIP / 2 + 1, 1, Theme.TEXT);
+		PixelIcons.drawCentered(Gfx26.of(g), icon, x + STRIP / 2 + 1, y + STRIP / 2 + 1, 1, Theme.TEXT);
 		return hov;
 	}
 
@@ -214,13 +215,13 @@ public final class HudEditorScreen extends PcScreen {
 		int size = 18, gap = 3, toolsW = tools.size() * (size + gap);
 		int mw = Theme.spacedWidth(mods, 1) + 18, dw = Theme.spacedWidth(done, 1) + 18;
 		int w = 8 + toolsW + 6 + mw + 4 + dw + 8, x = (width - w) / 2, y = height - TOOLBAR_H - 6;
-		Theme.notched(g, x, y, x + w, y + TOOLBAR_H, 4, 0xE60A0B10);
-		Theme.notchedOutline(g, x, y, x + w, y + TOOLBAR_H, 4, Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + TOOLBAR_H, 4, 0xE60A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + TOOLBAR_H, 4, Theme.LINE_STRONG);
 		int bx = x + 8, by = y + (TOOLBAR_H - size) / 2;
 		for (Tool t : tools) {
 			boolean hov = t.enabled ? hit(bx, by, bx + size, by + size, t.action) : hover(bx, by, bx + size, by + size);
-			Theme.notched(g, bx, by, bx + size, by + size, 3, t.on ? Theme.withAlpha(Theme.accent(), 0x50) : hov && t.enabled ? 0x2EFFFFFF : 0x0FFFFFFF);
-			PixelIcons.drawCentered(g, t.icon, bx + size / 2, by + size / 2, 1, !t.enabled ? Theme.FAINT : t.on || hov ? Theme.TEXT : Theme.MUTED);
+			Theme.notched(Gfx26.of(g), bx, by, bx + size, by + size, 3, t.on ? Theme.withAlpha(Theme.accent(), 0x50) : hov && t.enabled ? 0x2EFFFFFF : 0x0FFFFFFF);
+			PixelIcons.drawCentered(Gfx26.of(g), t.icon, bx + size / 2, by + size / 2, 1, !t.enabled ? Theme.FAINT : t.on || hov ? Theme.TEXT : Theme.MUTED);
 			if (hov) tipNow(t.tip);
 			bx += size + gap;
 		}

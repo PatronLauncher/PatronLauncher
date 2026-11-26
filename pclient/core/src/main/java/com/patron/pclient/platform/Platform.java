@@ -34,4 +34,11 @@ public final class Platform {
 	public static Log log() { return log; }
 
 	public static void setLog(Log log) { Platform.log = log; }
+
+	private static boolean devShots;
+
+	/** Ekran görüntüsü modu (-Dpclient.devshots): animasyon saatleri sabit, imleç ekran dışında sayılır. */
+	public static boolean devShots() { return devShots; }
+
+	public static void setDevShots(boolean on) { devShots = on; }
 }

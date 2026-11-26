@@ -14,9 +14,19 @@ public final class Gfx26 implements Gfx {
 
 	private Gfx26(GuiGraphicsExtractor g) { this.g = g; }
 
-	public static Gfx26 of(GuiGraphicsExtractor g) { return new Gfx26(g); }
+	private static Gfx26 last;
+
+	/** Aynı kare için aynı sarmalayıcı döner (her çağrıda yeni nesne üretilmez). Yalnızca ana iş parçacığında. */
+	public static Gfx26 of(GuiGraphicsExtractor g) {
+		Gfx26 cached = last;
+		if (cached != null && cached.g == g) return cached;
+		return last = new Gfx26(g);
+	}
 
 	public GuiGraphicsExtractor raw() { return g; }
+
+	/** Henüz çekirdeğe taşınmamış 26.3 kodunun çizim nesnesine geri dönmesi için. */
+	public static GuiGraphicsExtractor raw(Gfx gfx) { return ((Gfx26) gfx).g; }
 
 	@Override public int width() { return g.guiWidth(); }
 	@Override public int height() { return g.guiHeight(); }

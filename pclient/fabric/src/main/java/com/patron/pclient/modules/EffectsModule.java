@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.setting.BoolSetting;
@@ -34,14 +36,15 @@ public final class EffectsModule extends HudModule {
 		return String.format("%d:%02d", s / 60, s % 60);
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var font = Minecraft.getInstance().font;
 		List<MobEffectInstance> list = effects(preview);
 		int textX = icons.on() ? 24 : 5, maxW = 0;
 		for (MobEffectInstance e : list) maxW = Math.max(maxW, font.width(name(e)));
 		w = textX + maxW + 6;
 		h = list.size() * 24 + 2;
-		if (background.on()) com.patron.pclient.gui.Theme.hudBox(g, 0, 0, w, h);
+		if (background.on()) com.patron.pclient.gui.Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 		for (int i = 0; i < list.size(); i++) {
 			MobEffectInstance e = list.get(i);
 			int y = 2 + i * 24;

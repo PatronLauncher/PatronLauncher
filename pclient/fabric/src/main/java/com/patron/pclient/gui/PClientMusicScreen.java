@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Media;
 import com.patron.pclient.module.ModuleManager;
@@ -33,7 +34,7 @@ public final class PClientMusicScreen extends PcScreen {
 
 	private void notice(GuiGraphicsExtractor g, String key, String button, Runnable action) {
 		int cx = fx + fw / 2, y = fy + FRAME_HEADER + 34;
-		PixelIcons.drawCentered(g, "music", cx, y + 10, 3, Theme.FAINT);
+		PixelIcons.drawCentered(Gfx26.of(g), "music", cx, y + 10, 3, Theme.FAINT);
 		var lines = font.split(FormattedText.of(L.t(key)), fw - 60);
 		y += 34;
 		for (var line : lines) {

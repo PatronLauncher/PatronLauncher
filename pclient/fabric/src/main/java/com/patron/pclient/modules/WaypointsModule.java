@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.gui.Theme;
@@ -54,7 +56,8 @@ public final class WaypointsModule extends Module implements Overlay {
 		wasDead = dead;
 	}
 
-	@Override public void renderOverlay(GuiGraphicsExtractor g) {
+	@Override public void renderOverlay(Gfx gfx) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		Minecraft mc = Minecraft.getInstance();
 		if (!markers.on() || mc.player == null || mc.level == null) return;
 		Camera cam = mc.gameRenderer.mainCamera();

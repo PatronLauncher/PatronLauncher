@@ -1,12 +1,14 @@
 package com.patron.pclient.config;
 
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.util.Strings;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.patron.pclient.PClient;
+import com.patron.pclient.platform.Keys;
+import com.patron.pclient.platform.Platform;
 import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
@@ -22,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * config/pclient.json: genel ayarlar ve etkin profil. Modül durumları profillere göre
@@ -30,15 +31,15 @@ import net.fabricmc.loader.api.FabricLoader;
  * dosya bozuksa yedeği alınıp varsayılanlarla devam edilir.
  */
 public final class PClientConfig {
-	public static final List<String> ACCENTS = List.of("red", "ice", "emerald", "gold", "violet");
+	public static final List<String> ACCENTS = Lists.of("red", "ice", "emerald", "gold", "violet");
 	public static final String DEFAULT_PROFILE = "default";
 	public static final int[] BACKGROUND_FPS = {5, 10, 15, 30, 60};
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final PClientConfig INSTANCE = new PClientConfig();
 
-	public int menuKey = InputConstants.KEY_RSHIFT;
+	public int menuKey = Keys.RIGHT_SHIFT;
 	/** Arkadaşlar ve mesajlar ekranı (oyun içi). */
-	public int friendsKey = InputConstants.KEY_U;
+	public int friendsKey = Keys.U;
 	public boolean blur = true;
 	public String accent = "red";
 	public boolean openSound = true;
@@ -50,7 +51,7 @@ public final class PClientConfig {
 	/** Ana menüdeki Sodium ve Lithium önerisi kapatıldı. */
 	public boolean hidePerformanceNotice = false;
 	public static final String DEFAULT_MENU_THEME = "crimson";
-	public static final List<String> MODULE_VIEWS = List.of("list", "grid"), MODULE_SORTS = List.of("default", "az", "za", "recent");
+	public static final List<String> MODULE_VIEWS = Lists.of("list", "grid"), MODULE_SORTS = Lists.of("default", "az", "za", "recent");
 	/** Ana menü arka planı. */
 	public String menuTheme = DEFAULT_MENU_THEME;
 	/** Ana menü temalarındaki parçacık ve ışık efektleri. */
@@ -66,9 +67,9 @@ public final class PClientConfig {
 
 	public static PClientConfig get() { return INSTANCE; }
 
-	private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("pclient.json"); }
+	private static Path file() { return Platform.configDir().resolve("pclient.json"); }
 
-	private static Path profilesDir() { return FabricLoader.getInstance().getConfigDir().resolve("pclient").resolve("profiles"); }
+	private static Path profilesDir() { return Platform.configDir().resolve("pclient").resolve("profiles"); }
 
 	private static Path profileFile(String name) { return profilesDir().resolve(name + ".json"); }
 
@@ -79,7 +80,7 @@ public final class PClientConfig {
 			return;
 		}
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = new JsonParser().parse(new String(Files.readAllBytes(path), StandardCharsets.UTF_8)).getAsJsonObject();
 			PClientConfig c = INSTANCE;
 			if (num(root, "menuKey")) c.menuKey = root.get("menuKey").getAsInt();
 			if (num(root, "friendsKey")) c.friendsKey = root.get("friendsKey").getAsInt();
@@ -90,21 +91,25 @@ public final class PClientConfig {
 			if (bool(root, "hidePerformanceNotice")) c.hidePerformanceNotice = root.get("hidePerformanceNotice").getAsBoolean();
 			if (bool(root, "backgroundFpsLimit")) c.backgroundFpsLimit = root.get("backgroundFpsLimit").getAsBoolean();
 			if (num(root, "backgroundFps")) c.backgroundFps = Math.max(5, Math.min(120, root.get("backgroundFps").getAsInt()));
-			if (root.get("accent") instanceof JsonElement a && a.isJsonPrimitive() && ACCENTS.contains(a.getAsString()))
+			JsonElement a = root.get("accent") instanceof JsonElement ? (JsonElement) root.get("accent") : null;
+			if (a != null && a.isJsonPrimitive() && ACCENTS.contains(a.getAsString()))
 				c.accent = a.getAsString();
 			c.menuTheme = choice(root, "menuTheme", com.patron.pclient.gui.MenuThemes.ALL, DEFAULT_MENU_THEME);
 			if (bool(root, "animatedThemes")) c.animatedThemes = root.get("animatedThemes").getAsBoolean();
 			if (num(root, "presetsVersion")) c.presetsVersion = root.get("presetsVersion").getAsInt();
 			c.modulesView = choice(root, "modulesView", MODULE_VIEWS, "list");
 			c.modulesSort = choice(root, "modulesSort", MODULE_SORTS, "default");
-			if (root.get("touched") instanceof JsonObject t)
-				for (var e : t.entrySet()) if (num(t, e.getKey())) c.touched.put(e.getKey(), e.getValue().getAsLong());
-			String name = root.get("profile") instanceof JsonElement p && p.isJsonPrimitive() && validName(p.getAsString())
+			JsonObject t = root.get("touched") instanceof JsonObject ? (JsonObject) root.get("touched") : null;
+			if (t != null)
+				for (Map.Entry<String, JsonElement> e : t.entrySet()) if (num(t, e.getKey())) c.touched.put(e.getKey(), e.getValue().getAsLong());
+			JsonElement p = root.get("profile") instanceof JsonElement ? (JsonElement) root.get("profile") : null;
+			String name = p != null && p.isJsonPrimitive() && validName(p.getAsString())
 				? p.getAsString() : DEFAULT_PROFILE;
 			// Eski sürüm: modüller doğrudan pclient.json içindeydi; profil dosyası yoksa oradan alınır.
-			loadProfile(name, root.get("modules") instanceof JsonObject legacy ? legacy : null);
+			JsonObject legacy = root.get("modules") instanceof JsonObject ? (JsonObject) root.get("modules") : null;
+			loadProfile(name, legacy != null ? legacy : null);
 		} catch (RuntimeException | IOException e) {
-			PClient.LOG.warn("pclient.json okunamadı, varsayılanlar kullanılıyor", e);
+			Platform.log().warn("pclient.json okunamadı, varsayılanlar kullanılıyor", e);
 			try {
 				Files.copy(path, path.resolveSibling("pclient.json.bozuk"), StandardCopyOption.REPLACE_EXISTING);
 			} catch (IOException ignored) {}
@@ -117,10 +122,11 @@ public final class PClientConfig {
 		Path pf = profileFile(name);
 		if (Files.isRegularFile(pf)) {
 			try {
-				JsonObject root = JsonParser.parseString(Files.readString(pf, StandardCharsets.UTF_8)).getAsJsonObject();
-				if (root.get("modules") instanceof JsonObject m) mods = m;
+				JsonObject root = new JsonParser().parse(new String(Files.readAllBytes(pf), StandardCharsets.UTF_8)).getAsJsonObject();
+				JsonObject m = root.get("modules") instanceof JsonObject ? (JsonObject) root.get("modules") : null;
+				if (m != null) mods = m;
 			} catch (RuntimeException | IOException e) {
-				PClient.LOG.warn("PClient profili okunamadı: {}", name, e);
+				Platform.log().warn("PClient profili okunamadı: {}", name, e);
 			}
 		}
 		if (mods != null) readModules(mods);
@@ -128,10 +134,13 @@ public final class PClientConfig {
 
 	private static void readModules(JsonObject mods) {
 		for (Module m : ModuleManager.all()) {
-			if (!(mods.get(m.id) instanceof JsonObject o)) continue;
-			if (o.get("settings") instanceof JsonObject s)
+			JsonObject o = mods.get(m.id) instanceof JsonObject ? (JsonObject) mods.get(m.id) : null;
+			if (o == null) continue;
+			JsonObject s = o.get("settings") instanceof JsonObject ? (JsonObject) o.get("settings") : null;
+			if (s != null)
 				for (Setting<?> setting : m.settings()) setting.load(s.get(setting.id));
-			if (m instanceof HudModule h) {
+			HudModule h = m instanceof HudModule ? (HudModule) m : null;
+			if (h != null) {
 				if (num(o, "x")) h.fx = clamp(o.get("x").getAsDouble());
 				if (num(o, "y")) h.fy = clamp(o.get("y").getAsDouble());
 			}
@@ -145,7 +154,8 @@ public final class PClientConfig {
 			if (!m.isAvailable()) continue;
 			JsonObject o = new JsonObject();
 			o.addProperty("enabled", m.isEnabled());
-			if (m instanceof HudModule h) {
+			HudModule h = m instanceof HudModule ? (HudModule) m : null;
+			if (h != null) {
 				o.addProperty("x", h.fx);
 				o.addProperty("y", h.fy);
 			}
@@ -189,10 +199,10 @@ public final class PClientConfig {
 		try {
 			Files.createDirectories(path.getParent());
 			Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
-			Files.writeString(tmp, GSON.toJson(json), StandardCharsets.UTF_8);
+			Files.write(tmp, (GSON.toJson(json)).getBytes(StandardCharsets.UTF_8));
 			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException e) {
-			PClient.LOG.error("{} kaydedilemedi", path.getFileName(), e);
+			Platform.log().error("{} kaydedilemedi", path.getFileName(), e);
 		}
 	}
 
@@ -206,7 +216,8 @@ public final class PClientConfig {
 	public long touchedAt(String moduleId) { return touched.getOrDefault(moduleId, 0L); }
 
 	private static String choice(JsonObject o, String key, List<String> allowed, String fallback) {
-		return o.get(key) instanceof JsonElement e && e.isJsonPrimitive() && allowed.contains(e.getAsString()) ? e.getAsString() : fallback;
+		JsonElement e = o.get(key) instanceof JsonElement ? (JsonElement) o.get(key) : null;
+		return e != null && e.isJsonPrimitive() && allowed.contains(e.getAsString()) ? e.getAsString() : fallback;
 	}
 
 	/** Profil adları: önce varsayılan, sonra diğerleri alfabetik. */
@@ -221,7 +232,7 @@ public final class PClientConfig {
 					if (validName(n) && !n.equals(DEFAULT_PROFILE)) out.add(n);
 				}
 			} catch (IOException e) {
-				PClient.LOG.warn("PClient profilleri listelenemedi", e);
+				Platform.log().warn("PClient profilleri listelenemedi", e);
 			}
 		}
 		out.sort(String.CASE_INSENSITIVE_ORDER);
@@ -232,7 +243,7 @@ public final class PClientConfig {
 
 	/** Dosya adı olarak güvenli, kısa profil adı. */
 	public static boolean validName(String n) {
-		return n != null && !n.isBlank() && n.length() <= 24 && n.strip().equals(n)
+		return n != null && !Strings.isBlank(n) && n.length() <= 24 && Strings.strip(n).equals(n)
 			&& n.codePoints().allMatch(c -> Character.isLetterOrDigit(c) || c == ' ' || c == '-' || c == '_')
 			&& !n.toLowerCase(Locale.ROOT).matches("con|prn|aux|nul|com\\d|lpt\\d");
 	}
@@ -279,10 +290,10 @@ public final class PClientConfig {
 	public static String exportCode(String name) {
 		save();
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(profileFile(name), StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = new JsonParser().parse(new String(Files.readAllBytes(profileFile(name)), StandardCharsets.UTF_8)).getAsJsonObject();
 			return ProfileCodes.encode(name, root.getAsJsonObject("modules"));
 		} catch (IOException | RuntimeException e) {
-			PClient.LOG.warn("Profil kodu oluşturulamadı: {}", name, e);
+			Platform.log().warn("Profil kodu oluşturulamadı: {}", name, e);
 			return null;
 		}
 	}
@@ -291,12 +302,12 @@ public final class PClientConfig {
 	public static String importCode(String code) {
 		ProfileCodes.Decoded decoded = ProfileCodes.decode(code);
 		if (decoded == null) return null;
-		String base = decoded.name().strip();
+		String base = Strings.strip(decoded.name());
 		if (!validName(base) || base.equals(DEFAULT_PROFILE)) base = "Profil";
 		String name = base;
 		for (int i = 2; hasProfile(name); i++) {
 			String suffix = " " + i;
-			name = base.substring(0, Math.min(base.length(), 24 - suffix.length())).strip() + suffix;
+			name = Strings.strip(base.substring(0, Math.min(base.length(), 24 - suffix.length()))) + suffix;
 		}
 		JsonObject root = new JsonObject();
 		root.add("modules", decoded.modules());
@@ -315,7 +326,7 @@ public final class PClientConfig {
 		try {
 			Files.deleteIfExists(profileFile(name));
 		} catch (IOException e) {
-			PClient.LOG.warn("PClient profili silinemedi: {}", name, e);
+			Platform.log().warn("PClient profili silinemedi: {}", name, e);
 		}
 	}
 

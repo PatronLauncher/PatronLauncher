@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -23,11 +25,12 @@ public final class PingModule extends HudModule {
 
 	@Override public boolean visible(boolean preview) { return preview || latency() >= 0; }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		int ms = preview ? 42 : latency();
 		int old = color.get();
 		if (colored.on()) color.set(ms < 80 ? 0xFF4ADE80 : ms < 160 ? 0xFFFFD43B : 0xFFFF2A3D);
-		textBox(g, L.t("hud.ping", ms));
+		textBox(gfx, L.t("hud.ping", ms));
 		color.set(old);
 	}
 }

@@ -12,6 +12,7 @@ public class RecordingGfx implements Gfx {
 	public static final Fonts FONTS = new Fonts() {
 		@Override public int width(String s) { return s == null ? 0 : s.length() * 6; }
 		@Override public int lineHeight() { return 9; }
+		@Override public String substrByWidth(String s, int maxWidth) { return s.substring(0, Math.min(s.length(), Math.max(0, maxWidth) / 6)); }
 		@Override public List<String> split(String s, int maxWidth) {
 			List<String> out = new ArrayList<>();
 			StringBuilder line = new StringBuilder();

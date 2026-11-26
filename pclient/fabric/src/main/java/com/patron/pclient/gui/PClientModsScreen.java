@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.mojang.blaze3d.Blaze3D;
 import com.patron.pclient.L;
 import java.net.URI;
@@ -71,10 +72,10 @@ public final class PClientModsScreen extends PcScreen {
 
 	private void drawIcon(GuiGraphicsExtractor g, Entry e, int x, int y, int size) {
 		PcTextures.Image image = e.meta().getIconPath(64).isPresent() ? icon(e) : null;
-		if (image != null) image.blit(g, x, y, size, size);
+		if (image != null) image.blit(Gfx26.of(g), x, y, size, size);
 		else {
 			g.fill(x, y, x + size, y + size, 0x20FFFFFF);
-			PixelIcons.drawCentered(g, e.kind == Kind.GAME ? "grass" : "layers", x + size / 2, y + size / 2, size >= 36 ? 2 : 1, Theme.MUTED);
+			PixelIcons.drawCentered(Gfx26.of(g), e.kind == Kind.GAME ? "grass" : "layers", x + size / 2, y + size / 2, size >= 36 ? 2 : 1, Theme.MUTED);
 		}
 	}
 
@@ -105,7 +106,7 @@ public final class PClientModsScreen extends PcScreen {
 			boolean sel = e == selected;
 			int cy1 = Math.max(y, listY1), cy2 = Math.min(y + ROW - 2, bottom);
 			boolean hov = cy2 > cy1 && hit(x1, cy1, listX2 - 6, cy2, () -> selected = e) && mouseY >= listY1 && mouseY < bottom;
-			Theme.notched(g, x1, y, listX2 - 6, y + ROW - 2, 3, sel ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? Theme.CARD_HOVER : Theme.CARD);
+			Theme.notched(Gfx26.of(g), x1, y, listX2 - 6, y + ROW - 2, 3, sel ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? Theme.CARD_HOVER : Theme.CARD);
 			if (sel) g.fill(x1, y + 3, x1 + 2, y + ROW - 5, Theme.accent());
 			drawIcon(g, e, x1 + 6, y + 3, 20);
 			int room = listX2 - 6 - x1 - 36;
@@ -148,8 +149,8 @@ public final class PClientModsScreen extends PcScreen {
 			case MOD -> "mods.mod";
 		});
 		int tw = Theme.spacedWidth(tag, 1) + 10;
-		Theme.notched(g, tx, y + 24, tx + tw, y + 36, 2, Theme.withAlpha(Theme.accent(), 0x38));
-		Theme.spaced(g, tag, tx + 5, y + 26, Theme.TEXT, 1);
+		Theme.notched(Gfx26.of(g), tx, y + 24, tx + tw, y + 36, 2, Theme.withAlpha(Theme.accent(), 0x38));
+		Theme.spaced(Gfx26.of(g), tag, tx + 5, y + 26, Theme.TEXT, 1);
 		int cy = y + 50, width = x2 - x;
 		// Bağlantılar
 		int bx = x;
@@ -180,7 +181,7 @@ public final class PClientModsScreen extends PcScreen {
 	}
 
 	private int fact(GuiGraphicsExtractor g, int x, int y, int width, String key, String value) {
-		Theme.spaced(g, L.up(key), x, y, Theme.FAINT, 1);
+		Theme.spaced(Gfx26.of(g), L.up(key), x, y, Theme.FAINT, 1);
 		g.text(font, Theme.ellipsize(value, width), x, y + 10, Theme.TEXT, false);
 		return y + 25;
 	}

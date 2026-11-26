@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Media;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,15 +31,15 @@ public final class PClientPauseScreen extends PcScreen {
 	@Override protected void draw(GuiGraphicsExtractor g, int mx, int my) {
 		int cx = width / 2, w = 210, half = (w - 6) / 2, bh = 20;
 		int y = Math.max(10, height / 2 - 100);
-		Theme.logo(g, cx - 13, y, 26);
+		Theme.logo(Gfx26.of(g), cx - 13, y, 26);
 		y += 32;
 		String p = "P", client = "CLIENT";
 		int tw = font.width(p) + Theme.spacedWidth(client, 2) + 2;
-		Theme.scaledText(g, p, cx - tw * 0.75f, y, 1.5f, Theme.accent(), true);
+		Theme.scaledText(Gfx26.of(g), p, cx - tw * 0.75f, y, 1.5f, Theme.accent(), true);
 		g.pose().pushMatrix();
 		g.pose().translate(cx - tw * 0.75f + (font.width(p) + 1) * 1.5f, y);
 		g.pose().scale(1.5f, 1.5f);
-		Theme.spaced(g, client, 0, 0, Theme.TEXT, 2);
+		Theme.spaced(Gfx26.of(g), client, 0, 0, Theme.TEXT, 2);
 		g.pose().popMatrix();
 		y += 16;
 		String where = minecraft.hasSingleplayerServer() ? L.t("pause.singleplayer")
@@ -71,8 +72,8 @@ public final class PClientPauseScreen extends PcScreen {
 		if (track == null || w < 150) return;
 		boolean narrow = w - 19 - 60 < 170;
 		int cover = narrow ? 40 : 60, h = narrow ? 92 : 80, x = width - w - 8, y = 8;
-		Theme.notched(g, x, y, x + w, y + h, 5, 0xE00A0B10);
-		Theme.notchedOutline(g, x, y, x + w, y + h, 5, Theme.withAlpha(MusicPanel.GREEN, 0x90));
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 5, 0xE00A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 5, Theme.withAlpha(MusicPanel.GREEN, 0x90));
 		music.draw(g, track, x + 9, y + 10, x + w - 10, cover, false);
 	}
 

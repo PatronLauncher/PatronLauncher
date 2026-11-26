@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.patron.pclient.L;
@@ -77,8 +78,8 @@ public final class PClientTitleScreen extends PcScreen {
 		String title = L.t("notice.performance.title"), body = L.t("notice.performance.body"), hide = L.up("notice.performance.hide");
 		int boxW = Math.max(font.width(title) + 26, Math.max(font.width(body), font.width(hide) + 12) + 16);
 		int x = width - boxW - 8, y = 8;
-		Theme.notched(g, x, y, x + boxW, y + 50, 3, 0xD80A0B10);
-		Theme.notchedOutline(g, x, y, x + boxW, y + 50, 3, Theme.withAlpha(Theme.accent(), 0x90));
+		Theme.notched(Gfx26.of(g), x, y, x + boxW, y + 50, 3, 0xD80A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + boxW, y + 50, 3, Theme.withAlpha(Theme.accent(), 0x90));
 		g.text(font, title, x + 8, y + 7, Theme.accent(), false);
 		g.text(font, body, x + 8, y + 19, Theme.TEXT, false);
 		button(g, x + 8, y + 31, x + 8 + font.width(hide) + 12, y + 45, hide, Style.GHOST, () -> {
@@ -141,8 +142,8 @@ public final class PClientTitleScreen extends PcScreen {
 	}
 
 	private void card(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.notched(g, x1, y1, x2, y2, 4, 0xC00A0B10);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 4, Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 4, 0xC00A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 4, Theme.LINE);
 	}
 
 	private void leftPanel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
@@ -159,7 +160,7 @@ public final class PClientTitleScreen extends PcScreen {
 	private void profilePanel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
 		card(g, x1, y1, x2, y2);
 		g.fill(x1 + 4, y1, x1 + 30, y1 + 1, Theme.accent());
-		Theme.spaced(g, L.up("home.profile"), x1 + 8, y1 + 7, Theme.MUTED, 1);
+		Theme.spaced(Gfx26.of(g), L.up("home.profile"), x1 + 8, y1 + 7, Theme.MUTED, 1);
 		// Sahne: model ve altında parlayan zemin halkası.
 		int stageTop = y1 + 18, stageH = Math.max(70, Math.min(126, (y2 - y1) * 42 / 100)), cx = (x1 + x2) / 2;
 		int stageBottom = stageTop + stageH;
@@ -185,8 +186,8 @@ public final class PClientTitleScreen extends PcScreen {
 		if (signedIn) {
 			String pl = Theme.ellipsize(Patron.name(), (int) ((x2 - x1 - 30) / 0.75f));
 			int tw = (int) Math.ceil(font.width(pl) * 0.75f), lx = cx - (tw + 11) / 2;
-			Theme.logo(g, lx, y, 8);
-			Theme.scaledText(g, pl, lx + 11, y + 1, 0.75f, Theme.MUTED, false);
+			Theme.logo(Gfx26.of(g), lx, y, 8);
+			Theme.scaledText(Gfx26.of(g), pl, lx + 11, y + 1, 0.75f, Theme.MUTED, false);
 			y += 11;
 		}
 		y += 3;
@@ -198,7 +199,7 @@ public final class PClientTitleScreen extends PcScreen {
 		if (unread > 0) {
 			String n = unread > 99 ? "99+" : String.valueOf(unread);
 			int bw = font.width(n) + 6;
-			Theme.notched(g, x2 - 6 - bw + 3, y - 4, x2 - 3, y + 6, 2, Theme.accent());
+			Theme.notched(Gfx26.of(g), x2 - 6 - bw + 3, y - 4, x2 - 3, y + 6, 2, Theme.accent());
 			g.text(font, n, x2 - 6 - bw + 6, y - 3, Theme.TEXT, false);
 		}
 		y += 24;
@@ -214,10 +215,10 @@ public final class PClientTitleScreen extends PcScreen {
 		for (Social.Person p : Social.friends()) if (!p.blocked() && p.presence() != null && p.presence().online()) online.add(p);
 		online.sort(Comparator.comparing((Social.Person p) -> !p.presence().playing()).thenComparing(Social.Person::username, String.CASE_INSENSITIVE_ORDER));
 		String head = L.up("home.friends");
-		Theme.scaledText(g, head, x1 + 8, y + 1, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), head, x1 + 8, y + 1, 0.75f, Theme.FAINT, false);
 		if (signedIn) {
 			String count = L.t("home.friendsOnline", online.size());
-			Theme.scaledText(g, count, x1 + 8 + font.width(head) * 0.75f + 5, y + 1, 0.75f, online.isEmpty() ? Theme.FAINT : 0xFF3DDC84, false);
+			Theme.scaledText(Gfx26.of(g), count, x1 + 8 + font.width(head) * 0.75f + 5, y + 1, 0.75f, online.isEmpty() ? Theme.FAINT : 0xFF3DDC84, false);
 			if (iconButton(g, x2 - 20, y - 3, 13, "plus", () -> open(new PClientFriendsScreen(this)))) tipNow(L.t("home.addFriend"));
 		}
 		y += 12;
@@ -241,8 +242,8 @@ public final class PClientTitleScreen extends PcScreen {
 		for (Social.Person p : online) {
 			if (y + 20 > bottom) break;
 			boolean hov = hit(x1 + 4, y, x2 - 4, y + 19, () -> open(new PClientFriendsScreen(this, p.username())));
-			if (hov) Theme.notched(g, x1 + 4, y, x2 - 4, y + 19, 2, 0x14FFFFFF);
-			Theme.notched(g, x1 + 7, y + 2, x1 + 22, y + 17, 2, Theme.withAlpha(Theme.accent(), 0x40));
+			if (hov) Theme.notched(Gfx26.of(g), x1 + 4, y, x2 - 4, y + 19, 2, 0x14FFFFFF);
+			Theme.notched(Gfx26.of(g), x1 + 7, y + 2, x1 + 22, y + 17, 2, Theme.withAlpha(Theme.accent(), 0x40));
 			String c = p.display() == null || p.display().isEmpty() ? "?" : p.display().substring(0, 1).toUpperCase(Locale.ROOT);
 			g.text(font, c, x1 + 15 - font.width(c) / 2, y + 6, Theme.TEXT, false);
 			g.fill(x1 + 19, y + 14, x1 + 23, y + 18, p.presence().playing() ? 0xFF3DDC84 : 0xFF2FB86E);
@@ -250,7 +251,7 @@ public final class PClientTitleScreen extends PcScreen {
 			g.text(font, Theme.ellipsize(p.display(), room), tx, y + 1, Theme.TEXT, false);
 			Social.Presence pr = p.presence();
 			String sub = pr.server() != null ? L.t("friends.playingOn", pr.server()) : pr.version() != null ? L.t("friends.playing", pr.version()) : L.t("friends.online");
-			Theme.scaledText(g, Theme.ellipsize(sub, (int) (room / 0.7f)), tx, y + 11, 0.7f, pr.playing() ? 0xFF3DDC84 : Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), Theme.ellipsize(sub, (int) (room / 0.7f)), tx, y + 11, 0.7f, pr.playing() ? 0xFF3DDC84 : Theme.MUTED, false);
 			y += 21;
 		}
 	}
@@ -260,7 +261,7 @@ public final class PClientTitleScreen extends PcScreen {
 		g.fill(x1, y1, x2, y2, 0xFF12141A);
 		if (!article.image().isEmpty()) {
 			PcTextures.Image image = PcTextures.get("news:" + article.url(), article::pixels);
-			if (image != null) image.cover(g, x1, y1, x2 - x1, y2 - y1);
+			if (image != null) image.cover(Gfx26.of(g), x1, y1, x2 - x1, y2 - y1);
 		}
 		g.fillGradient(x1, y1 + 14, x2, y2, 0x00000000, 0xE8000000);
 		g.text(font, Theme.ellipsize(article.title(), x2 - x1 - 10), x1 + 5, y2 - 22, Theme.TEXT, true);
@@ -284,7 +285,7 @@ public final class PClientTitleScreen extends PcScreen {
 		if (hov && open == null) tipNow(L.t("support.soon"));
 		float now = System.nanoTime() / 1e9f + phase, pulse = (float) (Math.sin(now * 2.6f) * 0.5f + 0.5f);
 		int w = x2 - x1, h = y2 - y1;
-		Theme.notched(g, x1, y1, x2, y2, 3, Theme.mix(0xF00A0B10, Theme.withAlpha(color, 0xF0), hov ? 0.55f : 0.22f + pulse * 0.14f));
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 3, Theme.mix(0xF00A0B10, Theme.withAlpha(color, 0xF0), hov ? 0.55f : 0.22f + pulse * 0.14f));
 		g.enableScissor(x1, y1, x2, y2);
 		// Üstünden geçen parıltı.
 		int band = (int) ((now * 0.45f % 1f) * (w * 2.4f)) - w / 2;
@@ -297,13 +298,13 @@ public final class PClientTitleScreen extends PcScreen {
 			g.fill(px, py, px + size, py + size, Theme.withAlpha(Theme.mix(color, 0xFFFFFFFF, 0.5f), alpha));
 		}
 		g.disableScissor();
-		Theme.notchedOutline(g, x1, y1, x2, y2, 3, Theme.withAlpha(color, hov ? 0xFF : (int) (120 + pulse * 110)));
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 3, Theme.withAlpha(color, hov ? 0xFF : (int) (120 + pulse * 110)));
 		int logo = h - 8, ly = y1 + 4;
-		if (phase == 0) Theme.discordLogo(g, x1 + 4, ly, logo);
-		else Theme.logo(g, x1 + 4, ly, logo);
+		if (phase == 0) Theme.discordLogo(Gfx26.of(g), x1 + 4, ly, logo);
+		else Theme.logo(Gfx26.of(g), x1 + 4, ly, logo);
 		int tx = x1 + 4 + logo + 4, room = x2 - tx - 3;
-		Theme.scaledText(g, Theme.ellipsize(title, room), tx, y1 + 5, 1f, Theme.TEXT, false);
-		Theme.scaledText(g, Theme.ellipsize(open == null ? L.t("support.soon") : subtitle, (int) (room / 0.75f)), tx, y1 + 16, 0.75f, Theme.MUTED, false);
+		Theme.scaledText(Gfx26.of(g), Theme.ellipsize(title, room), tx, y1 + 5, 1f, Theme.TEXT, false);
+		Theme.scaledText(Gfx26.of(g), Theme.ellipsize(open == null ? L.t("support.soon") : subtitle, (int) (room / 0.75f)), tx, y1 + 16, 0.75f, Theme.MUTED, false);
 	}
 
 	/** Sağ sütun: üstte sunucular, ortada haberler (kaydırılır), en altta küçük Modrinth kartı. */
@@ -340,7 +341,7 @@ public final class PClientTitleScreen extends PcScreen {
 	/** Haberler: kartlar kaydırılabilir liste; sığmayanlara fare tekerleğiyle ulaşılır. */
 	private void newsPanel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
 		card(g, x1, y1, x2, y2);
-		Theme.spaced(g, L.up("home.news"), x1 + 8, y1 + 7, Theme.MUTED, 1);
+		Theme.spaced(Gfx26.of(g), L.up("home.news"), x1 + 8, y1 + 7, Theme.MUTED, 1);
 		List<News.Article> articles = News.articles();
 		int listTop = y1 + 20, listBottom = y2 - 6, cardH = 52;
 		newsX1 = x1;
@@ -373,10 +374,10 @@ public final class PClientTitleScreen extends PcScreen {
 	private void sectionHeader(GuiGraphicsExtractor g, String title, int x1, int y1, int x2, Runnable all, boolean modrinth) {
 		int tx = x1 + 8;
 		if (modrinth) {
-			Theme.modrinthLogo(g, tx, y1 + 5, 11);
+			Theme.modrinthLogo(Gfx26.of(g), tx, y1 + 5, 11);
 			tx += 15;
 		}
-		Theme.spaced(g, title, tx, y1 + 7, modrinth ? Theme.MODRINTH_GREEN : Theme.MUTED, 1);
+		Theme.spaced(Gfx26.of(g), title, tx, y1 + 7, modrinth ? Theme.MODRINTH_GREEN : Theme.MUTED, 1);
 		String label = L.t("home.seeAll");
 		int lx = x2 - 8 - font.width(label);
 		boolean hov = hit(lx - 2, y1 + 4, x2 - 6, y1 + 17, all);
@@ -437,20 +438,20 @@ public final class PClientTitleScreen extends PcScreen {
 	private void modrinthCard(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
 		requestTrending();
 		card(g, x1, y1, x2, y2);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 4, Theme.withAlpha(Theme.MODRINTH_GREEN, 0x50));
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 4, Theme.withAlpha(Theme.MODRINTH_GREEN, 0x50));
 		sectionHeader(g, "MODRINTH", x1, y1, x2, () -> open(new PClientModrinthScreen(this)), true);
 		int y = y1 + 22, rowH = 30, listEnd = y2 - 12;
-		Theme.scaledText(g, Theme.ellipsize(L.t("modrinth.unofficial"), (int) ((x2 - x1 - 12) / 0.75f)), x1 + 6, y2 - 10, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), Theme.ellipsize(L.t("modrinth.unofficial"), (int) ((x2 - x1 - 12) / 0.75f)), x1 + 6, y2 - 10, 0.75f, Theme.FAINT, false);
 		if (trending.isEmpty()) g.text(font, L.t("modrinth.loading"), x1 + 8, y + 2, Theme.FAINT, false);
 		for (Modrinth.Hit hit : trending) {
 			if (y + rowH > listEnd) break;
 			boolean hov = hit(x1 + 4, y, x2 - 4, y + rowH - 2, () -> open(new PClientModrinthScreen(this, hit)));
 			if (hov) g.fill(x1 + 4, y, x2 - 4, y + rowH - 2, 0x18FFFFFF);
 			PcTextures.Image image = hit.icon().isEmpty() ? null : PcTextures.get("mr:" + hit.icon(), () -> Modrinth.icon(hit.icon()));
-			if (image != null) image.blit(g, x1 + 6, y + 2, 24, 24);
+			if (image != null) image.blit(Gfx26.of(g), x1 + 6, y + 2, 24, 24);
 			else {
 				g.fill(x1 + 6, y + 2, x1 + 30, y + 26, 0x20FFFFFF);
-				PixelIcons.drawCentered(g, hit.kind() == Modrinth.Kind.SHADER ? "sun" : "image", x1 + 18, y + 14, 1, Theme.FAINT);
+				PixelIcons.drawCentered(Gfx26.of(g), hit.kind() == Modrinth.Kind.SHADER ? "sun" : "image", x1 + 18, y + 14, 1, Theme.FAINT);
 			}
 			int tx = x1 + 35, room = x2 - tx - 6;
 			g.text(font, Theme.ellipsize(hit.title(), room), tx, y + 4, hov ? Theme.MODRINTH_GREEN : Theme.TEXT, false);
@@ -465,7 +466,7 @@ public final class PClientTitleScreen extends PcScreen {
 	@Override protected String dock() { return "home"; }
 
 	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!MenuThemes.draw(g, width, height)) extractPanorama(g, delta);
+		if (!MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
 		g.fillGradient(0, 0, width, height, 0x6604050A, 0xB804050A);
 	}
 
@@ -475,9 +476,9 @@ public final class PClientTitleScreen extends PcScreen {
 		int cx = width / 2, w = 168, half = (w - 4) / 2, bh = 18;
 		int y = Math.max(8, height / 2 - 118);
 		float pulse = (float) (Math.sin(System.nanoTime() / 1e9 * 2.0) * 0.5 + 0.5);
-		Theme.notched(g, cx - 30, y, cx + 30, y + 60, 9, Theme.withAlpha(Theme.accent(), (int) (16 + pulse * 20)));
-		Theme.notchedOutline(g, cx - 30, y, cx + 30, y + 60, 9, Theme.withAlpha(Theme.accent(), (int) (70 + pulse * 70)));
-		Theme.logo(g, cx - 20, y + 9, 42);
+		Theme.notched(Gfx26.of(g), cx - 30, y, cx + 30, y + 60, 9, Theme.withAlpha(Theme.accent(), (int) (16 + pulse * 20)));
+		Theme.notchedOutline(Gfx26.of(g), cx - 30, y, cx + 30, y + 60, 9, Theme.withAlpha(Theme.accent(), (int) (70 + pulse * 70)));
+		Theme.logo(Gfx26.of(g), cx - 20, y + 9, 42);
 		y += 68;
 		String p = "P", client = "CLIENT";
 		int tw = font.width(p) + Theme.spacedWidth(client, 2) + 2;
@@ -485,10 +486,10 @@ public final class PClientTitleScreen extends PcScreen {
 		g.pose().translate(cx - tw, y);
 		g.pose().scale(2, 2);
 		g.text(font, p, 0, 0, Theme.accent(), true);
-		Theme.spaced(g, client, font.width(p) + 1, 0, Theme.TEXT, 2);
+		Theme.spaced(Gfx26.of(g), client, font.width(p) + 1, 0, Theme.TEXT, 2);
 		g.pose().popMatrix();
 		y += 22;
-		Theme.spacedCentered(g, L.up("home.tagline"), cx, y, Theme.FAINT, 1);
+		Theme.spacedCentered(Gfx26.of(g), L.up("home.tagline"), cx, y, Theme.FAINT, 1);
 		y += 18;
 
 		int x1 = cx - w / 2, x2 = cx + w / 2;
@@ -512,10 +513,10 @@ public final class PClientTitleScreen extends PcScreen {
 		// Minecraft lisansı gereği telif notu.
 		String legal = "Copyright Mojang AB. Do not distribute!";
 		// Alt menünün arkasına taşmaması için küçük yazılır.
-		Theme.scaledText(g, legal, width - font.width(legal) * 0.75f - 8, height - 13, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), legal, width - font.width(legal) * 0.75f - 8, height - 13, 0.75f, Theme.FAINT, false);
 		String unofficial = L.t("home.unofficial");
 		// Yan panellerin altı ile alt menünün üstü arasındaki boşluğa sığar.
-		Theme.scaledText(g, unofficial, (width - font.width(unofficial) * 0.75f) / 2, height - 45, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), unofficial, (width - font.width(unofficial) * 0.75f) / 2, height - 45, 0.75f, Theme.FAINT, false);
 		accountWidget(g);
 	}
 }

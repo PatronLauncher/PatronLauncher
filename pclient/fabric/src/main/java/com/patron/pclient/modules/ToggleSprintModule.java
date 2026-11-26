@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -43,9 +45,10 @@ public final class ToggleSprintModule extends HudModule {
 
 	@Override public boolean visible(boolean preview) { return showText.on(); }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var p = Minecraft.getInstance().player;
 		String key = !preview && p != null && p.isShiftKeyDown() ? "hud.sneaking" : "hud.sprintToggled";
-		textBox(g, "[" + L.t(key) + "]");
+		textBox(gfx, "[" + L.t(key) + "]");
 	}
 }

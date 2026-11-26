@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Accounts;
 import com.patron.pclient.bridge.Patron;
@@ -51,7 +52,7 @@ public abstract class PcScreen extends Screen {
 	protected String dock() { return ""; }
 
 	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (minecraft.level == null && !MenuThemes.draw(g, width, height)) extractPanorama(g, delta);
+		if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
 		if (PClientConfig.get().blur) extractBlurredBackground(g);
 		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);
 	}
@@ -154,10 +155,10 @@ public abstract class PcScreen extends Screen {
 	protected void textField(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, PcTextField f, int padLeft, String icon) {
 		fields.add(f);
 		boolean foc = focused == f, hov = hit(x1, y1, x2, y2, () -> focus(f));
-		Theme.notched(g, x1, y1, x2, y2, 3, foc ? 0x26FFFFFF : hov ? 0x1CFFFFFF : 0x12FFFFFF);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 3, foc ? Theme.withAlpha(fieldAccent(), 0xA0) : hov ? Theme.LINE_STRONG : Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 3, foc ? 0x26FFFFFF : hov ? 0x1CFFFFFF : 0x12FFFFFF);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 3, foc ? Theme.withAlpha(fieldAccent(), 0xA0) : hov ? Theme.LINE_STRONG : Theme.LINE);
 		int ty = (y1 + y2) / 2 - 4;
-		if (icon != null) PixelIcons.draw(g, icon, x1 + 6, ty + 1, 1, foc ? Theme.TEXT : Theme.MUTED);
+		if (icon != null) PixelIcons.draw(Gfx26.of(g), icon, x1 + 6, ty + 1, 1, foc ? Theme.TEXT : Theme.MUTED);
 		int tx = x1 + 6 + padLeft, room = x2 - tx - 6;
 		String v = f.value();
 		if (v.isEmpty()) {
@@ -248,7 +249,7 @@ public abstract class PcScreen extends Screen {
 		for (FormattedCharSequence l : tooltip) w = Math.max(w, font.width(l));
 		int h = tooltip.size() * 10 + 8, x = Math.min(mouseX + 10, width - w - 14), y = Math.max(4, mouseY - h - 4);
 		g.nextStratum();
-		Theme.notched(g, x, y, x + w + 10, y + h, 3, 0xF20A0B10);
+		Theme.notched(Gfx26.of(g), x, y, x + w + 10, y + h, 3, 0xF20A0B10);
 		g.fill(x + 3, y, x + w + 10, y + 1, Theme.accent());
 		for (int i = 0; i < tooltip.size(); i++) g.text(font, tooltip.get(i), x + 5, y + 5 + i * 10, Theme.TEXT, false);
 	}
@@ -287,18 +288,18 @@ public abstract class PcScreen extends Screen {
 	private void drawDock(GuiGraphicsExtractor g) {
 		List<DockItem> items = dockItems();
 		int size = 22, gap = 4, w = items.size() * (size + gap) - gap + 10, x = (width - w) / 2, y = height - size - 12;
-		Theme.notched(g, x, y - 5, x + w, y + size + 5, 4, 0xD80A0B10);
-		Theme.notchedOutline(g, x, y - 5, x + w, y + size + 5, 4, Theme.LINE);
+		Theme.notched(Gfx26.of(g), x, y - 5, x + w, y + size + 5, 4, 0xD80A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y - 5, x + w, y + size + 5, 4, Theme.LINE);
 		for (int i = 0; i < items.size(); i++) {
 			DockItem d = items.get(i);
 			int bx = x + 5 + i * (size + gap);
 			// Açık sekmenin düğmesine yeniden basınca sekme kapanır.
 			boolean active = d.id.equals(dock()), hov = hit(bx, y, bx + size, y + size, active ? this::closeFromDock : d.action);
 			int bg = active ? Theme.withAlpha(Theme.accent(), 0x40) : hov ? 0x26FFFFFF : 0x0FFFFFFF;
-			Theme.notched(g, bx, y, bx + size, y + size, 3, bg);
-			if (active) Theme.notchedOutline(g, bx, y, bx + size, y + size, 3, Theme.accent());
-			if (d.id.equals("modrinth")) Theme.modrinthLogo(g, bx + size / 2 - 7, y + size / 2 - 7, 14);
-			else PixelIcons.drawCentered(g, d.icon, bx + size / 2, y + size / 2, 1, active || hov ? Theme.TEXT : Theme.MUTED);
+			Theme.notched(Gfx26.of(g), bx, y, bx + size, y + size, 3, bg);
+			if (active) Theme.notchedOutline(Gfx26.of(g), bx, y, bx + size, y + size, 3, Theme.accent());
+			if (d.id.equals("modrinth")) Theme.modrinthLogo(Gfx26.of(g), bx + size / 2 - 7, y + size / 2 - 7, 14);
+			else PixelIcons.drawCentered(Gfx26.of(g), d.icon, bx + size / 2, y + size / 2, 1, active || hov ? Theme.TEXT : Theme.MUTED);
 			if (hov) dockLabel(g, d.label, bx + size / 2, y - 9);
 		}
 	}
@@ -306,9 +307,9 @@ public abstract class PcScreen extends Screen {
 	private void dockLabel(GuiGraphicsExtractor g, String label, int cx, int bottom) {
 		int w = Math.max(font.width(label), font.width("PClient")) + 12, h = 24, x = cx - w / 2, y = bottom - h;
 		g.nextStratum();
-		Theme.notched(g, x, y, x + w, y + h, 3, 0xF20A0B10);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 3, 0xF20A0B10);
 		g.text(font, label, x + 6, y + 4, Theme.TEXT, false);
-		Theme.scaledText(g, "PClient", x + 6, y + 15, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), "PClient", x + 6, y + 15, 0.75f, Theme.FAINT, false);
 	}
 
 	// --- Hesap menüsü (sol üst) ---
@@ -365,19 +366,19 @@ public abstract class PcScreen extends Screen {
 			if (accountOpen && !accountClosing) closeAccount();
 			else openAccount();
 		});
-		Theme.notched(g, x, y, x + w, y + h, 3, hov || accountOpen ? 0xE81A1C26 : 0xC00A0B10);
-		Theme.notchedOutline(g, x, y, x + w, y + h, 3, accountOpen ? Theme.accent() : Theme.LINE);
-		PixelIcons.drawCentered(g, "user", x + 11, y + h / 2, 1, Theme.accent());
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 3, hov || accountOpen ? 0xE81A1C26 : 0xC00A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 3, accountOpen ? Theme.accent() : Theme.LINE);
+		PixelIcons.drawCentered(Gfx26.of(g), "user", x + 11, y + h / 2, 1, Theme.accent());
 		g.text(font, name, x + 20, y + 6, Theme.TEXT, false);
-		PixelIcons.drawCentered(g, "chevron", x + w - 9, y + h / 2, 1, Theme.MUTED);
+		PixelIcons.drawCentered(Gfx26.of(g), "chevron", x + w - 9, y + h / 2, 1, Theme.MUTED);
 		// Hesap eklenebildiğini belli eden + düğmesi; menüyü açar.
 		int px = x + w + 3;
 		boolean add = hit(px, y, px + h, y + h, () -> {
 			if (!accountOpen || accountClosing) openAccount();
 		});
 		float pulse = (float) (Math.sin(System.nanoTime() / 1e9 * 3) * 0.5 + 0.5);
-		Theme.notched(g, px, y, px + h, y + h, 3, add ? Theme.accent() : Theme.withAlpha(Theme.accent(), 0x30 + (int) (pulse * 0x30)));
-		Theme.notchedOutline(g, px, y, px + h, y + h, 3, Theme.accent());
+		Theme.notched(Gfx26.of(g), px, y, px + h, y + h, 3, add ? Theme.accent() : Theme.withAlpha(Theme.accent(), 0x30 + (int) (pulse * 0x30)));
+		Theme.notchedOutline(Gfx26.of(g), px, y, px + h, y + h, 3, Theme.accent());
 		g.fill(px + 6, y + 9, px + 14, y + 11, Theme.TEXT);
 		g.fill(px + 9, y + 6, px + 11, y + 14, Theme.TEXT);
 		if (add) tipNow(L.t("account.add"));
@@ -411,8 +412,8 @@ public abstract class PcScreen extends Screen {
 		int shown = Math.max(1, Math.round(h * progress));
 		y -= Math.round((1f - progress) * 6);
 		g.enableScissor(x - 1, y - 1, x + w + 1, y + shown + 1);
-		Theme.notched(g, x, y, x + w, y + h, 5, 0xF60A0B10);
-		Theme.notchedOutline(g, x, y, x + w, y + h, 5, Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 5, 0xF60A0B10);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 5, Theme.LINE_STRONG);
 		if (!accountClosing) hit(x, y, x + w, y + h, () -> {});
 		int x1 = x + 6, x2 = x + w - 6;
 		patronSection(g, x1, y + 6, x2);
@@ -424,12 +425,12 @@ public abstract class PcScreen extends Screen {
 			Accounts.Entry a = list.get(i);
 			boolean on = a.uuid().equals(current), enabled = !on && !inWorld && !Accounts.busy();
 			boolean hov = enabled ? hit(x1, ry, x2, ry + rowH - 2, () -> Accounts.select(a.id())) : hover(x1, ry, x2, ry + rowH - 2);
-			Theme.notched(g, x1, ry, x2, ry + rowH - 2, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hov && enabled ? 0x1EFFFFFF : 0x08FFFFFF);
-			PixelIcons.drawCentered(g, "user", x1 + 10, ry + 9, 1, on ? Theme.accent() : Theme.FAINT);
+			Theme.notched(Gfx26.of(g), x1, ry, x2, ry + rowH - 2, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hov && enabled ? 0x1EFFFFFF : 0x08FFFFFF);
+			PixelIcons.drawCentered(Gfx26.of(g), "user", x1 + 10, ry + 9, 1, on ? Theme.accent() : Theme.FAINT);
 			String tag = L.up(a.microsoft() ? "account.microsoft" : "account.local");
 			int tagW = (int) Math.ceil(font.width(tag) * 0.7f);
 			g.text(font, Theme.ellipsize(a.name(), x2 - x1 - 26 - tagW), x1 + 20, ry + 5, on ? Theme.TEXT : Theme.MUTED, false);
-			Theme.scaledText(g, tag, x2 - 5 - tagW, ry + 6, 0.7f, a.microsoft() ? 0xFF57B6FF : Theme.FAINT, false);
+			Theme.scaledText(Gfx26.of(g), tag, x2 - 5 - tagW, ry + 6, 0.7f, a.microsoft() ? 0xFF57B6FF : Theme.FAINT, false);
 			ry += rowH;
 		}
 		ry = top + 8 + rows * rowH;
@@ -476,23 +477,23 @@ public abstract class PcScreen extends Screen {
 	 * değilse "PatronLauncher hesabıyla giriş yap" (launcher tarayıcıda onay sayfasını açar).
 	 */
 	private void patronSection(GuiGraphicsExtractor g, int x1, int y, int x2) {
-		Theme.scaledText(g, L.up("patron.title"), x1 + 2, y, 0.7f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), L.up("patron.title"), x1 + 2, y, 0.7f, Theme.FAINT, false);
 		int ry = y + 10;
 		Patron.State st = Patron.state();
 		int accent = Theme.accent();
 		if (st == Patron.State.SIGNED_IN) {
-			Theme.notched(g, x1, ry, x2, ry + 20, 3, 0x183DDC84);
-			Theme.notchedOutline(g, x1, ry, x2, ry + 20, 3, 0x553DDC84);
+			Theme.notched(Gfx26.of(g), x1, ry, x2, ry + 20, 3, 0x183DDC84);
+			Theme.notchedOutline(Gfx26.of(g), x1, ry, x2, ry + 20, 3, 0x553DDC84);
 			String n = Patron.name() == null ? "?" : Patron.name();
 			// Baş harf yerine PatronLauncher'ın piksel logosu (Microsoft düğmesindeki logo gibi).
-			Theme.logo(g, x1 + 4, ry + 3, 14);
+			Theme.logo(Gfx26.of(g), x1 + 4, ry + 3, 14);
 			String label = L.up("patron.profile");
 			int bw = font.width(label) + 10;
 			g.text(font, Theme.ellipsize(n, x2 - x1 - bw - 30), x1 + 21, ry + 6, Theme.TEXT, false);
 			button(g, x2 - bw - 2, ry + 2, x2 - 2, ry + 18, label, Style.GHOST, Patron::openProfile);
 		} else if (st == Patron.State.PENDING) {
-			Theme.notched(g, x1, ry, x2, ry + 20, 3, 0x18FFB454);
-			Theme.notchedOutline(g, x1, ry, x2, ry + 20, 3, 0x55FFB454);
+			Theme.notched(Gfx26.of(g), x1, ry, x2, ry + 20, 3, 0x18FFB454);
+			Theme.notchedOutline(Gfx26.of(g), x1, ry, x2, ry + 20, 3, 0x55FFB454);
 			String c = Patron.code() == null ? "…" : Patron.code();
 			g.text(font, L.t("patron.code"), x1 + 5, ry + 6, Theme.MUTED, false);
 			g.text(font, c, x2 - 5 - font.width(c), ry + 6, 0xFFFFB454, false);
@@ -502,9 +503,9 @@ public abstract class PcScreen extends Screen {
 			button(g, mid + 2, ry, x2, ry + 18, L.up("account.cancel"), Style.GHOST, Patron::cancel);
 		} else {
 			boolean hov = hit(x1, ry, x2, ry + 20, Patron::login);
-			Theme.notched(g, x1, ry, x2, ry + 20, 3, hov ? accent : Theme.withAlpha(accent, 0xC8));
-			Theme.notchedOutline(g, x1, ry, x2, ry + 20, 3, accent);
-			PixelIcons.drawCentered(g, "user", x1 + 11, ry + 10, 1, Theme.TEXT);
+			Theme.notched(Gfx26.of(g), x1, ry, x2, ry + 20, 3, hov ? accent : Theme.withAlpha(accent, 0xC8));
+			Theme.notchedOutline(Gfx26.of(g), x1, ry, x2, ry + 20, 3, accent);
+			PixelIcons.drawCentered(Gfx26.of(g), "user", x1 + 11, ry + 10, 1, Theme.TEXT);
 			g.text(font, Theme.ellipsize(L.t(Patron.busy() ? "patron.opening" : "patron.login"), x2 - x1 - 26), x1 + 21, ry + 6, Theme.TEXT, false);
 		}
 		ry += 22;
@@ -518,8 +519,8 @@ public abstract class PcScreen extends Screen {
 	/** Microsoft'un dört kareli logosuyla giriş düğmesi; tarayıcıda doğrudan giriş sayfası açılır. */
 	private void microsoftButton(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
 		boolean hov = hit(x1, y1, x2, y2, Accounts::startMicrosoft);
-		Theme.notched(g, x1, y1, x2, y2, 3, hov ? 0xFF2B2F3A : 0xFF20232C);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 3, hov ? 0xFF57B6FF : Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 3, hov ? 0xFF2B2F3A : 0xFF20232C);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 3, hov ? 0xFF57B6FF : Theme.LINE_STRONG);
 		int lx = x1 + 7, ly = y1 + 5;
 		g.fill(lx, ly, lx + 4, ly + 4, 0xFFF25022);
 		g.fill(lx + 5, ly, lx + 9, ly + 4, 0xFF7FBA00);
@@ -590,8 +591,8 @@ public abstract class PcScreen extends Screen {
 		float p = easeOut(menuAt, 140);
 		int shown = Math.max(1, Math.round(h * p));
 		g.enableScissor(x - 1, y - 1, x + w + 1, y + shown + 1);
-		Theme.notched(g, x, y, x + w, y + h, 4, 0xF80B0C12);
-		Theme.notchedOutline(g, x, y, x + w, y + h, 4, Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 4, 0xF80B0C12);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 4, Theme.LINE_STRONG);
 		g.fill(x + 4, y, x + 22, y + 1, Theme.accent());
 		hit(x, y, x + w, y + h, () -> {}, () -> {});
 		int ry = y + 3;
@@ -607,9 +608,9 @@ public abstract class PcScreen extends Screen {
 				item.run().run();
 			});
 			int danger = 0xFFFF7A8A;
-			if (hov) Theme.notched(g, x + 3, ry, x + w - 3, ry + rowH, 2, it.danger() ? 0x38E5484D : 0x1EFFFFFF);
+			if (hov) Theme.notched(Gfx26.of(g), x + 3, ry, x + w - 3, ry + rowH, 2, it.danger() ? 0x38E5484D : 0x1EFFFFFF);
 			int color = it.danger() ? danger : hov ? Theme.TEXT : 0xFFD7DBE4;
-			if (it.icon() != null) PixelIcons.drawCentered(g, it.icon(), x + 12, ry + rowH / 2, 1, it.danger() ? danger : hov ? Theme.TEXT : Theme.MUTED);
+			if (it.icon() != null) PixelIcons.drawCentered(Gfx26.of(g), it.icon(), x + 12, ry + rowH / 2, 1, it.danger() ? danger : hov ? Theme.TEXT : Theme.MUTED);
 			g.text(font, it.label(), x + 23, ry + 5, color, false);
 			ry += rowH;
 		}
@@ -628,15 +629,15 @@ public abstract class PcScreen extends Screen {
 		List<FormattedCharSequence> titleLines = font.split(FormattedText.of(c.title()), w - 28);
 		int h = 14 + 26 + 8 + titleLines.size() * 11 + 6 + lines.size() * 10 + 14 + 20 + 14;
 		int x = (width - w) / 2, y = (height - h) / 2 + Math.round((1 - p) * 8);
-		Theme.notched(g, x, y, x + w, y + h, 7, 0xFA101219);
-		Theme.notchedOutline(g, x, y, x + w, y + h, 7, Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 7, 0xFA101219);
+		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 7, Theme.LINE_STRONG);
 		for (int i = 0; i < 7; i++) g.fill(x + 7 - i, y + i, x + 8 - i, y + i + 1, Theme.accent());
 		g.fill(x + 7, y, x + 40, y + 1, Theme.accent());
 		hit(x, y, x + w, y + h, () -> {}, () -> {});
 		int ix = x + 14, iy = y + 14;
-		Theme.notched(g, ix, iy, ix + 26, iy + 26, 3, Theme.withAlpha(Theme.accent(), 0x36));
-		Theme.notchedOutline(g, ix, iy, ix + 26, iy + 26, 3, Theme.withAlpha(Theme.accent(), 0x80));
-		PixelIcons.drawCentered(g, c.icon(), ix + 13, iy + 13, 1, Theme.accent());
+		Theme.notched(Gfx26.of(g), ix, iy, ix + 26, iy + 26, 3, Theme.withAlpha(Theme.accent(), 0x36));
+		Theme.notchedOutline(Gfx26.of(g), ix, iy, ix + 26, iy + 26, 3, Theme.withAlpha(Theme.accent(), 0x80));
+		PixelIcons.drawCentered(Gfx26.of(g), c.icon(), ix + 13, iy + 13, 1, Theme.accent());
 		int ty = iy + 26 + 8;
 		for (FormattedCharSequence l : titleLines) {
 			g.text(font, l, x + 14, ty, Theme.TEXT, false);
@@ -667,11 +668,11 @@ public abstract class PcScreen extends Screen {
 		cur += (selected - cur) * Math.min(1f, dt * 14f);
 		if (Math.abs(selected - cur) < 0.002f) cur = selected;
 		segmentPos.put(id, cur);
-		Theme.notched(g, x1, y1, x2, y2, 3, 0x40000000);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 3, Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 3, 0x40000000);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 3, Theme.LINE);
 		float segW = (x2 - x1 - 4) / (float) n;
 		int tx = Math.round(x1 + 2 + cur * segW);
-		Theme.notched(g, tx, y1 + 2, Math.round(tx + segW), y2 - 2, 2, Theme.accent());
+		Theme.notched(Gfx26.of(g), tx, y1 + 2, Math.round(tx + segW), y2 - 2, 2, Theme.accent());
 		g.fill(tx + 2, y1 + 2, Math.round(tx + segW) - 2, y1 + 3, 0x40FFFFFF);
 		for (int i = 0; i < n; i++) {
 			int sx1 = Math.round(x1 + 2 + i * segW), sx2 = Math.round(x1 + 2 + (i + 1) * segW);
@@ -697,8 +698,8 @@ public abstract class PcScreen extends Screen {
 			case SECONDARY -> hov ? Theme.OFF_HOVER : Theme.OFF;
 			case GHOST -> hov ? 0x1EFFFFFF : 0x00000000;
 		};
-		Theme.notched(g, x1, y1, x2, y2, 3, bg);
-		if (style == Style.GHOST) Theme.notchedOutline(g, x1, y1, x2, y2, 3, hov ? Theme.LINE_STRONG : Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 3, bg);
+		if (style == Style.GHOST) Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 3, hov ? Theme.LINE_STRONG : Theme.LINE);
 		int color = style == Style.PRIMARY || style == Style.DANGER || hov ? Theme.TEXT : Theme.MUTED;
 		fittedLabel(g, label, x1, y1, x2, y2, color);
 		return hov;
@@ -708,18 +709,18 @@ public abstract class PcScreen extends Screen {
 	protected void fittedLabel(GuiGraphicsExtractor g, String label, int x1, int y1, int x2, int y2, int color) {
 		int room = x2 - x1 - 10, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - 4;
 		if (Theme.spacedWidth(label, 1) <= room) {
-			Theme.spacedCentered(g, label, cx, cy, color, 1);
+			Theme.spacedCentered(Gfx26.of(g), label, cx, cy, color, 1);
 			return;
 		}
 		int w = font.width(label);
 		float scale = Math.min(1f, room / (float) w);
-		Theme.scaledText(g, label, cx - w * scale / 2f, cy + (1 - scale) * 4, scale, color, false);
+		Theme.scaledText(Gfx26.of(g), label, cx - w * scale / 2f, cy + (1 - scale) * 4, scale, color, false);
 	}
 
 	protected boolean iconButton(GuiGraphicsExtractor g, int x, int y, int size, String icon, Runnable action) {
 		boolean hov = hit(x, y, x + size, y + size, action);
-		Theme.notched(g, x, y, x + size, y + size, 3, hov ? 0x2EFFFFFF : 0x12FFFFFF);
-		PixelIcons.drawCentered(g, icon, x + size / 2, y + size / 2, 1, hov ? Theme.TEXT : Theme.MUTED);
+		Theme.notched(Gfx26.of(g), x, y, x + size, y + size, 3, hov ? 0x2EFFFFFF : 0x12FFFFFF);
+		PixelIcons.drawCentered(Gfx26.of(g), icon, x + size / 2, y + size / 2, 1, hov ? Theme.TEXT : Theme.MUTED);
 		return hov;
 	}
 
@@ -752,8 +753,8 @@ public abstract class PcScreen extends Screen {
 		placeFrame(maxW, maxH);
 		panel(g, fx, fy, fx + fw, fy + fh);
 		g.fill(fx + 1, fy + FRAME_HEADER, fx + fw - 1, fy + FRAME_HEADER + 1, Theme.LINE);
-		Theme.logo(g, fx + 14, fy + 7, 14);
-		Theme.spaced(g, title, fx + 34, fy + 10, Theme.TEXT, 2);
+		Theme.logo(Gfx26.of(g), fx + 14, fy + 7, 14);
+		Theme.spaced(Gfx26.of(g), title, fx + 34, fy + 10, Theme.TEXT, 2);
 		if (iconButton(g, fx + fw - 26, fy + 6, 16, parent != null ? "back" : "close", this::onClose)) tipNow(L.t(parent != null ? "common.back" : "common.close"));
 	}
 
@@ -771,8 +772,8 @@ public abstract class PcScreen extends Screen {
 
 	/** Ana panel: kesik köşeli koyu zemin, ince çerçeve ve sol üst kesikte vurgu çizgisi. */
 	protected void panel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.notched(g, x1, y1, x2, y2, 8, Theme.PANEL);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 8, Theme.LINE_STRONG);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 8, Theme.PANEL);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 8, Theme.LINE_STRONG);
 		for (int i = 0; i < 8; i++) g.fill(x1 + 8 - i, y1 + i, x1 + 9 - i, y1 + i + 1, Theme.accent());
 		g.fill(x1 + 8, y1, x1 + 40, y1 + 1, Theme.accent());
 	}

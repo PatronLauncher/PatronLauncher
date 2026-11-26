@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -31,8 +33,9 @@ public final class CpsModule extends HudModule {
 		return q.size();
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		int l = preview ? 9 : left(), r = preview ? 4 : right();
-		textBox(g, showRight.on() ? L.t("hud.cps2", l, r) : L.t("hud.cps", l));
+		textBox(gfx, showRight.on() ? L.t("hud.cps2", l, r) : L.t("hud.cps", l));
 	}
 }

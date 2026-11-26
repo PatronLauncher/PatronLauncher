@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.setting.BoolSetting;
@@ -57,16 +59,17 @@ public final class ArmorModule extends HudModule {
 		return f > 0.5f ? color.get() : f > 0.2f ? 0xFFFFD43B : 0xFFFF2A3D;
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var font = Minecraft.getInstance().font;
 		if (worldless(preview)) {
 			int n = mainHand.on() ? 5 : 4;
 			w = 16 + 4 + font.width("1561") + 6;
 			h = n * 18 + 2;
-			if (background.on()) com.patron.pclient.gui.Theme.hudBox(g, 0, 0, w, h);
+			if (background.on()) com.patron.pclient.gui.Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 			for (int i = 0; i < n; i++) {
 				int y = 1 + i * 18;
-				com.patron.pclient.gui.PixelIcons.draw(g, i == 0 && n == 5 ? "speed" : "armor", 4, y + 3, 1, 0xFF7DD3FC);
+				com.patron.pclient.gui.PixelIcons.draw(Gfx26.of(g), i == 0 && n == 5 ? "speed" : "armor", 4, y + 3, 1, 0xFF7DD3FC);
 				g.text(font, SAMPLE[i + 5 - n], 22, y + 5, color.get(), true);
 			}
 			return;
@@ -76,7 +79,7 @@ public final class ArmorModule extends HudModule {
 		for (ItemStack s : list) textW = Math.max(textW, font.width(label(s)));
 		w = 16 + 4 + textW + 6;
 		h = list.size() * 18 + 2;
-		if (background.on()) com.patron.pclient.gui.Theme.hudBox(g, 0, 0, w, h);
+		if (background.on()) com.patron.pclient.gui.Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 		for (int i = 0; i < list.size(); i++) {
 			ItemStack s = list.get(i);
 			int y = 1 + i * 18;

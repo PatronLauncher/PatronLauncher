@@ -10,4 +10,7 @@ public interface Fonts {
 	List<String> split(String s, int maxWidth);
 
 	int lineHeight();
+
+	/** Baştan en çok maxWidth genişliğe sığan kısım (biçim kodları korunmaz). */
+	String substrByWidth(String s, int maxWidth);
 }

@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.PClient;
 import com.patron.pclient.config.PClientConfig;
@@ -24,18 +25,18 @@ public final class PClientHomeScreen extends PcScreen {
 		int cx = width / 2, cy = height / 2 - 18;
 		// Logo ve hafif nefes alan parıltı.
 		float pulse = (float) (Math.sin(System.nanoTime() / 1e9 * 2.2) * 0.5 + 0.5);
-		Theme.notched(g, cx - 34, cy - 82, cx + 34, cy - 14, 10, Theme.withAlpha(Theme.accent(), (int) (14 + pulse * 22)));
-		Theme.notchedOutline(g, cx - 34, cy - 82, cx + 34, cy - 14, 10, Theme.withAlpha(Theme.accent(), (int) (60 + pulse * 70)));
-		Theme.logo(g, cx - 23, cy - 78, 48);
+		Theme.notched(Gfx26.of(g), cx - 34, cy - 82, cx + 34, cy - 14, 10, Theme.withAlpha(Theme.accent(), (int) (14 + pulse * 22)));
+		Theme.notchedOutline(Gfx26.of(g), cx - 34, cy - 82, cx + 34, cy - 14, 10, Theme.withAlpha(Theme.accent(), (int) (60 + pulse * 70)));
+		Theme.logo(Gfx26.of(g), cx - 23, cy - 78, 48);
 		String p = "P", client = "CLIENT";
 		int tw = font.width(p) + Theme.spacedWidth(client, 2) + 2;
 		g.pose().pushMatrix();
 		g.pose().translate(cx - tw, cy - 4);
 		g.pose().scale(2, 2);
 		g.text(font, p, 0, 0, Theme.accent(), true);
-		Theme.spaced(g, client, font.width(p) + 1, 0, Theme.TEXT, 2);
+		Theme.spaced(Gfx26.of(g), client, font.width(p) + 1, 0, Theme.TEXT, 2);
 		g.pose().popMatrix();
-		Theme.spacedCentered(g, L.up("home.tagline"), cx, cy + 18, Theme.FAINT, 1);
+		Theme.spacedCentered(Gfx26.of(g), L.up("home.tagline"), cx, cy + 18, Theme.FAINT, 1);
 
 		// Ana düğme satırı (Lunar düzenine benzer: simge, büyük düğme, simge).
 		int by = cy + 34, bw = 120, bh = 22;

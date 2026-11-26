@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.gui.Theme;
 import com.patron.pclient.module.Category;
@@ -45,9 +47,10 @@ public final class ExtraHudModules {
 			sky = mc.level.getBrightness(LightLayer.SKY, pos);
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			int b = preview ? 12 : block, s = preview ? 15 : sky;
-			textBox(g, L.t("hud.light", Math.max(b, s), b, s));
+			textBox(gfx, L.t("hud.light", Math.max(b, s), b, s));
 		}
 	}
 
@@ -55,10 +58,11 @@ public final class ExtraHudModules {
 	public static final class Rotation extends HudModule {
 		public Rotation() { super("rotation", Category.HUD, "compass", false, 0.22, 0.30); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var p = Minecraft.getInstance().player;
 			double yaw = preview || p == null ? 45.5 : Mth.wrapDegrees(p.getYRot()), pitch = preview || p == null ? -12.3 : p.getXRot();
-			textBox(g, L.t("hud.rotation", tenths(yaw), tenths(pitch)));
+			textBox(gfx, L.t("hud.rotation", tenths(yaw), tenths(pitch)));
 		}
 	}
 
@@ -68,11 +72,12 @@ public final class ExtraHudModules {
 
 		public WorldTime() { super("worldtime", Category.HUD, "clock", false, 0.25, 0.11); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var level = Minecraft.getInstance().level;
 			long t = preview || level == null ? 12_000 : (level.getOverworldClockTime() + DAWN_OFFSET) % DAY;
 			long hour = t / TICKS_PER_HOUR, minute = t % TICKS_PER_HOUR * 60 / TICKS_PER_HOUR;
-			textBox(g, L.t("hud.worldtime", (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute));
+			textBox(gfx, L.t("hud.worldtime", (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute));
 		}
 	}
 
@@ -80,9 +85,10 @@ public final class ExtraHudModules {
 	public static final class Players extends HudModule {
 		public Players() { super("players", Category.SERVER, "user", false, 0.75, 0.11); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var connection = Minecraft.getInstance().getConnection();
-			textBox(g, L.t("hud.players", preview ? 128 : connection == null ? 1 : connection.getOnlinePlayers().size()));
+			textBox(gfx, L.t("hud.players", preview ? 128 : connection == null ? 1 : connection.getOnlinePlayers().size()));
 		}
 	}
 
@@ -107,13 +113,14 @@ public final class ExtraHudModules {
 
 		@Override public boolean visible(boolean preview) { return preview || stack != null; }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var font = Minecraft.getInstance().font;
 			String title = preview ? L.t("hud.targetSample") : name, sub = preview ? "1248 / 1561" : detail;
 			int textX = preview ? 6 : 24;
 			w = textX + Math.max(font.width(title), font.width(sub)) + 6;
 			h = 26;
-			if (background.on()) Theme.hudBox(g, 0, 0, w, h);
+			if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 			if (!preview && stack != null) g.fakeItem(stack, 4, 5);
 			g.text(font, title, textX, 4, color.get(), true);
 			g.text(font, sub, textX, 14, 0xFFAEB3BF, true);
@@ -144,8 +151,9 @@ public final class ExtraHudModules {
 			wasDead = dead;
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
-			linesBox(g, List.of(
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+			linesBox(gfx, List.of(
 				L.t("hud.sessionHits", preview ? 128 : hits),
 				L.t("hud.sessionBlocks", preview ? 342 : blocks),
 				L.t("hud.sessionDeaths", preview ? 3 : deaths)));
@@ -179,8 +187,9 @@ public final class ExtraHudModules {
 
 		@Override public boolean visible(boolean preview) { return preview || !lines.isEmpty(); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
-			linesBox(g, preview ? List.of(L.t("hud.mountSample"), L.t("hud.mountSpeed", "12.4"), L.t("hud.mountHealth", "24.0", "30.0")) : lines);
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+			linesBox(gfx, preview ? List.of(L.t("hud.mountSample"), L.t("hud.mountSpeed", "12.4"), L.t("hud.mountHealth", "24.0", "30.0")) : lines);
 		}
 	}
 
@@ -202,7 +211,8 @@ public final class ExtraHudModules {
 				if (e instanceof PrimedTnt tnt && tnt.distanceToSqr(mc.player) <= RANGE_SQ) nearby.add(tnt);
 		}
 
-		@Override public void renderOverlay(GuiGraphicsExtractor g) {
+		@Override public void renderOverlay(Gfx gfx) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			if (nearby.isEmpty()) return;
 			Minecraft mc = Minecraft.getInstance();
 			Camera cam = mc.gameRenderer.mainCamera();
@@ -252,7 +262,8 @@ public final class ExtraHudModules {
 			}
 		}
 
-		@Override public void renderOverlay(GuiGraphicsExtractor g) {
+		@Override public void renderOverlay(Gfx gfx) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			if (warning == null) return;
 			var font = Minecraft.getInstance().font;
 			g.text(font, warning, (g.guiWidth() - font.width(warning)) / 2, g.guiHeight() - 92, 0xFFFF6B6B, true);
@@ -267,7 +278,8 @@ public final class ExtraHudModules {
 
 		public LowHealth() { super("lowhealth", Category.HUD, "potion", false); }
 
-		@Override public void renderOverlay(GuiGraphicsExtractor g) {
+		@Override public void renderOverlay(Gfx gfx) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var p = Minecraft.getInstance().player;
 			if (p == null || p.isDeadOrDying() || p.getHealth() / p.getMaxHealth() * 100 > threshold.get()) return;
 			double pulse = 0.65 + 0.35 * Math.sin(System.currentTimeMillis() / PULSE_MS);

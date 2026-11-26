@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.module.HudModule;
@@ -78,8 +79,8 @@ public final class ModuleSettingsScreen extends PcScreen {
 
 		// Başlık
 		if (iconButton(g, px + 10, py + 10, 18, "back", this::onClose)) tipNow(L.t("common.back"));
-		Theme.notched(g, px + 34, py + 8, px + 58, py + 32, 4, 0x14FFFFFF);
-		PixelIcons.drawCentered(g, module.icon, px + 46, py + 20, 2, module.isEnabled() ? Theme.accent() : Theme.MUTED);
+		Theme.notched(Gfx26.of(g), px + 34, py + 8, px + 58, py + 32, 4, 0x14FFFFFF);
+		PixelIcons.drawCentered(Gfx26.of(g), module.icon, px + 46, py + 20, 2, module.isEnabled() ? Theme.accent() : Theme.MUTED);
 		g.text(font, L.t(module.nameKey()), px + 66, py + 9, Theme.TEXT, false);
 		boolean on = module.isEnabled();
 		int onW = 72;
@@ -88,7 +89,7 @@ public final class ModuleSettingsScreen extends PcScreen {
 		int previewW = module instanceof VisualModules.Crosshair ? 40 : 0;
 		if (module instanceof VisualModules.Crosshair ch) {
 			int bx = px + pw - 12 - onW - 8 - previewW, by = py + 6;
-			Theme.notched(g, bx, by, bx + previewW, by + 28, 3, 0xFF2B3A4A);
+			Theme.notched(Gfx26.of(g), bx, by, bx + previewW, by + 28, 3, 0xFF2B3A4A);
 			ch.draw(g, bx + previewW / 2, by + 14);
 		}
 		g.text(font, Theme.ellipsize(L.t(module.descKey()), pw - 66 - onW - 22 - previewW), px + 66, py + 21, Theme.MUTED, false);
@@ -128,7 +129,7 @@ public final class ModuleSettingsScreen extends PcScreen {
 			if (!Objects.equals(s.group, group)) {
 				group = s.group;
 				if (group != null) {
-					Theme.spaced(g, L.up(group), x1, y + 7, Theme.accent(), 1);
+					Theme.spaced(Gfx26.of(g), L.up(group), x1, y + 7, Theme.accent(), 1);
 					y += SECTION;
 				}
 			}
@@ -180,14 +181,14 @@ public final class ModuleSettingsScreen extends PcScreen {
 				g.fill(tx1, ty, right, ty + 2, Theme.OFF_HOVER);
 				int fx = tx1 + (int) Math.round(sl.fraction() * tw);
 				g.fill(tx1, ty, fx, ty + 2, Theme.accent());
-				Theme.notched(g, fx - 3, ty - 4, fx + 4, ty + 6, 2, hov || dragging == sl ? 0xFFFFFFFF : 0xFFD9DBE1);
+				Theme.notched(Gfx26.of(g), fx - 3, ty - 4, fx + 4, ty + 6, 2, hov || dragging == sl ? 0xFFFFFFFF : 0xFFD9DBE1);
 			}
 			case ColorSetting c -> swatches(g, right, y + 7, ColorSetting.PALETTE, c.get(), c::set);
 			case ChoiceSetting ch -> {
 				int w = 104, x = right - w;
 				String v = L.t("choice." + ch.id + "." + ch.get());
 				boolean hl = hit(x, y + 4, x + w / 2, y + 20, () -> ch.cycle(-1)), hr = hit(x + w / 2, y + 4, right, y + 20, () -> ch.cycle(1));
-				Theme.notched(g, x, y + 4, right, y + 20, 3, hl || hr ? Theme.OFF_HOVER : Theme.OFF);
+				Theme.notched(Gfx26.of(g), x, y + 4, right, y + 20, 3, hl || hr ? Theme.OFF_HOVER : Theme.OFF);
 				g.text(font, "‹", x + 5, y + 8, hl ? Theme.accent() : Theme.MUTED, false);
 				g.text(font, "›", right - 9, y + 8, hr ? Theme.accent() : Theme.MUTED, false);
 				g.centeredText(font, Theme.ellipsize(v, w - 22), x + w / 2, y + 8, Theme.TEXT);

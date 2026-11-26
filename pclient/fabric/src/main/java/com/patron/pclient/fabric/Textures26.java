@@ -6,12 +6,10 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.patron.pclient.platform.Texture;
 import com.patron.pclient.platform.Textures;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -25,23 +23,27 @@ public final class Textures26 implements Textures {
 
 	@Override public Texture asset(String path) {
 		return assets.computeIfAbsent(path, p -> {
-			Identifier id = Identifier.fromNamespaceAndPath("pclient", p);
+			Identifier id = p.contains(":") ? Identifier.parse(p) : Identifier.fromNamespaceAndPath("pclient", p);
 			int[] size = pngSize(id);
 			return new Tex(id, size[0], size[1]);
 		});
 	}
 
-	@Override public Texture dynamic(String key, byte[] png) {
+	@Override public Object prepare(BufferedImage source) {
+		int w = source.getWidth(), h = source.getHeight();
+		NativeImage pixels = new NativeImage(w, h, false);
+		int[] row = new int[w];
+		for (int y = 0; y < h; y++) {
+			source.getRGB(0, y, w, 1, row, 0, w);
+			for (int x = 0; x < w; x++) pixels.setPixel(x, y, row[x]);
+		}
+		return pixels;
+	}
+
+	@Override public Texture dynamic(String key, Object prepared) {
 		try {
-			BufferedImage source = ImageIO.read(new ByteArrayInputStream(png));
-			if (source == null) return null;
-			int w = source.getWidth(), h = source.getHeight();
-			NativeImage pixels = new NativeImage(w, h, false);
-			int[] row = new int[w];
-			for (int y = 0; y < h; y++) {
-				source.getRGB(0, y, w, 1, row, 0, w);
-				for (int x = 0; x < w; x++) pixels.setPixel(x, y, row[x]);
-			}
+			NativeImage pixels = (NativeImage) prepared;
+			int w = pixels.getWidth(), h = pixels.getHeight();
 			Tex old = dynamic.remove(key);
 			if (old != null) Minecraft.getInstance().getTextureManager().release(old.id());
 			Identifier id = Identifier.fromNamespaceAndPath("pclient", "platform/" + counter++);

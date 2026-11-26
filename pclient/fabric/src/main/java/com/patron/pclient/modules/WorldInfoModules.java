@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.gui.PixelIcons;
 import com.patron.pclient.gui.Theme;
@@ -65,7 +67,8 @@ public final class WorldInfoModules {
 
 		@Override public boolean visible(boolean preview) { return preview || !cached.isEmpty(); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var font = Minecraft.getInstance().font;
 			List<Row> list = preview ? rows(true) : cached;
 			boolean items = Minecraft.getInstance().level != null;
@@ -73,13 +76,13 @@ public final class WorldInfoModules {
 			for (Row r : list) tw = Math.max(tw, font.width(String.valueOf(r.count)));
 			w = 22 + tw + 6;
 			h = list.size() * 18 + 2;
-			if (background.on()) Theme.hudBox(g, 0, 0, w, h);
+			if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 			for (int i = 0; i < list.size(); i++) {
 				Row r = list.get(i);
 				int y = 1 + i * 18;
 				// Dünya yüklenmeden eşya oluşturulamaz; menüdeki önizlemede piksel simge çizilir.
 				if (items) g.fakeItem(new ItemStack(r.icon), 3, y);
-				else PixelIcons.draw(g, "bag", 6, y + 4, 1, 0xFF7DD3FC);
+				else PixelIcons.draw(Gfx26.of(g), "bag", 6, y + 4, 1, 0xFF7DD3FC);
 				g.text(font, String.valueOf(r.count), 22, y + 5, r.count == 0 ? 0xFFFF6B6B : color.get(), true);
 			}
 		}
@@ -123,14 +126,15 @@ public final class WorldInfoModules {
 
 		@Override public boolean visible(boolean preview) { return preview || cached != null; }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var font = Minecraft.getInstance().font;
 			Info i = preview ? info(true) : cached;
 			if (i == null) return;
 			int tx = i.icon != null ? 24 : 6;
 			w = tx + Math.max(font.width(i.name), i.detail == null ? 0 : font.width(i.detail) + (i.health >= 0 ? 10 : 0)) + 6;
 			h = i.detail == null ? 18 : 26;
-			if (background.on()) Theme.hudBox(g, 0, 0, w, h);
+			if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 			if (i.icon != null) g.fakeItem(i.icon, 4, (h - 16) / 2);
 			g.text(font, i.name, tx, 4, color.get(), true);
 			if (i.detail != null) {
@@ -172,6 +176,7 @@ public final class WorldInfoModules {
 
 		@Override public boolean visible(boolean preview) { return preview || !cached.isEmpty(); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) { linesBox(g, preview ? names(true) : cached); }
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx); linesBox(gfx, preview ? names(true) : cached); }
 	}
 }

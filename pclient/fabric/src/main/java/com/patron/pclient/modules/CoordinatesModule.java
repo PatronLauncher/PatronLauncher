@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -19,7 +21,8 @@ public final class CoordinatesModule extends HudModule {
 
 	public CoordinatesModule() { super("coords", Category.HUD, "pin", true, 0.004, 0.006); }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var p = Minecraft.getInstance().player;
 		var level = Minecraft.getInstance().level;
 		int x = preview || p == null ? 500 : p.getBlockX(), y = preview || p == null ? 62 : p.getBlockY(),
@@ -38,7 +41,7 @@ public final class CoordinatesModule extends HudModule {
 			if (!preview && p != null && level != null) name = level.getBiome(p.blockPosition()).getRegisteredName();
 			lines.add(L.t("hud.biome", I18n.get("biome." + name.replace(':', '.'))));
 		}
-		linesBox(g, lines);
+		linesBox(gfx, lines);
 	}
 
 	private static String axis(Direction d) {

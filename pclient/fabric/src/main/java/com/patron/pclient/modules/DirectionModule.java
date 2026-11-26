@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.gui.Theme;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -19,13 +21,14 @@ public final class DirectionModule extends HudModule {
 
 	public DirectionModule() { super("direction", Category.HUD, "compass", false, 0.5, 0.0); }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var font = Minecraft.getInstance().font;
 		var p = Minecraft.getInstance().player;
 		float yaw = preview || p == null ? 168f : Mth.wrapDegrees(p.getYRot());
 		w = (int) Math.round(width.get());
 		h = degrees.on() ? 24 : 14;
-		if (background.on()) Theme.hudBox(g, 0, 0, w, h);
+		if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 		int cx = w / 2;
 		float span = 75f, pxPerDeg = (w / 2f - 8) / span;
 		for (int d = 0; d < 360; d += 15) {

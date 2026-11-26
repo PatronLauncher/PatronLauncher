@@ -41,6 +41,17 @@ public final class Lists {
 		return map(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5);
 	}
 
+	/** Map.entry (Java 9) karşılığı. */
+	public static <K, V> Map.Entry<K, V> entry(K key, V value) { return new java.util.AbstractMap.SimpleImmutableEntry<>(key, value); }
+
+	/** Map.ofEntries (Java 9) karşılığı; sıra korunur. */
+	@SafeVarargs
+	public static <K, V> Map<K, V> mapOfEntries(Map.Entry<? extends K, ? extends V>... entries) {
+		Map<K, V> out = new LinkedHashMap<>();
+		for (Map.Entry<? extends K, ? extends V> e : entries) out.put(e.getKey(), e.getValue());
+		return Collections.unmodifiableMap(out);
+	}
+
 	@SuppressWarnings("unchecked")
 	private static <K, V> Map<K, V> map(Object... kv) {
 		Map<K, V> out = new LinkedHashMap<>();

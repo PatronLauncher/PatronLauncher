@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.gui.Theme;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -131,13 +133,14 @@ public final class MinimapModule extends HudModule {
 		Minecraft.getInstance().getTextureManager().register(ID, texture);
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		Minecraft mc = Minecraft.getInstance();
 		var font = mc.font;
 		int s = (int) Math.round(size.get());
 		w = s;
 		h = s + (coords.on() ? 12 : 0);
-		Theme.hudBox(g, -1, -1, s + 1, s + 1);
+		Theme.hudBox(Gfx26.of(g), -1, -1, s + 1, s + 1);
 		g.outline(-1, -1, s + 2, s + 2, Theme.withAlpha(Theme.accent(), 0xC0));
 		var p = mc.player;
 		boolean live = !preview && p != null && mc.level != null;

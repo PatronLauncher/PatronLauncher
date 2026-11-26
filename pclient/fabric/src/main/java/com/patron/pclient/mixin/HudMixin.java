@@ -22,7 +22,10 @@ public abstract class HudMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractChat(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
 	)
 	private void pclient$hud(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
-		ModuleManager.renderHud(graphics);
+		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
+			ModuleManager.renderHud(com.patron.pclient.fabric.Gfx26.of(graphics));
 		com.patron.pclient.gui.MessageToasts.render(graphics);
 	}
 

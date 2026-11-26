@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.patron.pclient.L;
 import com.patron.pclient.PClient;
@@ -90,8 +91,8 @@ public final class PClientWorldsScreen extends PcScreen {
 		int nw = Theme.spacedWidth(L.up("worlds.create"), 1) + 30;
 		textField(g, x1, top, Math.min(x1 + 190, x2 - nw - 8), top + 18, search, 11, "search");
 		button(g, x2 - nw, top, x2, top + 18, "", Style.PRIMARY, () -> open(new PClientCreateWorldScreen(this)));
-		PixelIcons.draw(g, "plus", x2 - nw + 7, top + 5, 1, Theme.TEXT);
-		Theme.spaced(g, L.up("worlds.create"), x2 - nw + 19, top + 5, Theme.TEXT, 1);
+		PixelIcons.draw(Gfx26.of(g), "plus", x2 - nw + 7, top + 5, 1, Theme.TEXT);
+		Theme.spaced(Gfx26.of(g), L.up("worlds.create"), x2 - nw + 19, top + 5, Theme.TEXT, 1);
 
 		listY1 = top + 26;
 		listY2 = fy + fh - 40;
@@ -141,13 +142,13 @@ public final class PClientWorldsScreen extends PcScreen {
 		boolean sel = w.getLevelId().equals(selected), inList = mouseY >= listY1 && mouseY < listY2;
 		int cy1 = Math.max(y, listY1), cy2 = Math.min(y + ROW, listY2);
 		boolean hov = inList && cy2 > cy1 && hit(x1, cy1, x2, cy2, () -> pick(w));
-		Theme.notched(g, x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0x2A) : hov ? Theme.CARD_HOVER : Theme.CARD);
-		Theme.notchedOutline(g, x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : hov ? Theme.LINE_STRONG : Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0x2A) : hov ? Theme.CARD_HOVER : Theme.CARD);
+		Theme.notchedOutline(Gfx26.of(g), x1, y, x2, y + ROW, 4, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : hov ? Theme.LINE_STRONG : Theme.LINE);
 		int ix = x1 + 4, iy = y + 4;
-		Theme.notched(g, ix, iy, ix + 32, iy + 32, 2, 0xFF16181F);
+		Theme.notched(Gfx26.of(g), ix, iy, ix + 32, iy + 32, 2, 0xFF16181F);
 		FaviconTexture icon = icon(w);
 		if (icon != null) g.blit(RenderPipelines.GUI_TEXTURED, icon.textureLocation(), ix, iy, 0f, 0f, 32, 32, 32, 32);
-		else PixelIcons.drawCentered(g, "grass", ix + 16, iy + 16, 2, Theme.FAINT);
+		else PixelIcons.drawCentered(Gfx26.of(g), "grass", ix + 16, iy + 16, 2, Theme.FAINT);
 		int tx = ix + 40, room = x2 - tx - 8;
 		g.text(font, Theme.ellipsize(w.getLevelName(), room), tx, y + 6, Theme.TEXT, false);
 		String when = w.getLastPlayed() > 0

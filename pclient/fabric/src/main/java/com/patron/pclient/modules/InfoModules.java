@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
@@ -28,10 +30,11 @@ public final class InfoModules {
 	public static final class Day extends HudModule {
 		public Day() { super("day", Category.HUD, "sun", false, 0.75, 0.004); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var level = Minecraft.getInstance().level;
 			long day = preview || level == null ? 42 : level.getOverworldClockTime() / 24000L + 1;
-			textBox(g, L.t("hud.day", day));
+			textBox(gfx, L.t("hud.day", day));
 		}
 	}
 
@@ -39,10 +42,11 @@ public final class InfoModules {
 	public static final class Memory extends HudModule {
 		public Memory() { super("memory", Category.HUD, "chip", false, 0.75, 0.06); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			Runtime r = Runtime.getRuntime();
 			long used = (r.totalMemory() - r.freeMemory()) >> 20, max = Math.max(1, r.maxMemory() >> 20);
-			textBox(g, L.t("hud.memory", used * 100 / max, used, max));
+			textBox(gfx, L.t("hud.memory", used * 100 / max, used, max));
 		}
 	}
 
@@ -56,14 +60,15 @@ public final class InfoModules {
 			return preview || !(hideSingle.on() && Minecraft.getInstance().getCurrentServer() == null);
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			Minecraft mc = Minecraft.getInstance();
 			String text;
 			if (preview) text = "oyna.ornek.net";
 			else if (mc.getCurrentServer() != null) text = mc.getCurrentServer().ip;
 			else if (mc.getSingleplayerServer() != null) text = L.t("hud.singleplayer", mc.getSingleplayerServer().getWorldData().getLevelName());
 			else text = "-";
-			textBox(g, text);
+			textBox(gfx, text);
 		}
 	}
 
@@ -82,8 +87,9 @@ public final class InfoModules {
 			}
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
-			textBox(g, L.t("hud.playtime", duration(preview || since == 0 ? 3_725_000 : System.currentTimeMillis() - since)));
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+			textBox(gfx, L.t("hud.playtime", duration(preview || since == 0 ? 3_725_000 : System.currentTimeMillis() - since)));
 		}
 	}
 
@@ -112,9 +118,10 @@ public final class InfoModules {
 			wasDown = down;
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			long ms = preview ? 83_420 : elapsed + (running ? System.currentTimeMillis() - start : 0);
-			textBox(g, L.t(running || preview ? "hud.stopwatchRun" : "hud.stopwatchStop", duration(ms) + "." + ms / 100 % 10));
+			textBox(gfx, L.t(running || preview ? "hud.stopwatchRun" : "hud.stopwatchStop", duration(ms) + "." + ms / 100 % 10));
 		}
 	}
 
@@ -143,7 +150,8 @@ public final class InfoModules {
 
 		@Override public boolean visible(boolean preview) { return preview || !hideZero.on() || combo > 0; }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) { textBox(g, L.t("hud.combo", preview ? 4 : combo)); }
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx); textBox(gfx, L.t("hud.combo", preview ? 4 : combo)); }
 	}
 
 	/** Son vuruşun mesafesi: gözünden hedefin çarpışma kutusundaki en yakın noktaya. */
@@ -169,8 +177,9 @@ public final class InfoModules {
 			return preview || last >= 0 && (!fade.on() || System.currentTimeMillis() - at < 3000);
 		}
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
-			textBox(g, L.t("hud.reach", String.format(Locale.ROOT, "%.2f", preview ? 2.87 : last)));
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+			textBox(gfx, L.t("hud.reach", String.format(Locale.ROOT, "%.2f", preview ? 2.87 : last)));
 		}
 	}
 
@@ -178,11 +187,12 @@ public final class InfoModules {
 	public static final class Saturation extends HudModule {
 		public Saturation() { super("saturation", Category.HUD, "food", false, 0.996, 0.70); }
 
-		@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+		@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			var p = Minecraft.getInstance().player;
 			int food = preview || p == null ? 18 : p.getFoodData().getFoodLevel();
 			float sat = preview || p == null ? 5.6f : p.getFoodData().getSaturationLevel();
-			textBox(g, L.t("hud.saturation", food, String.format(Locale.ROOT, "%.1f", sat)));
+			textBox(gfx, L.t("hud.saturation", food, String.format(Locale.ROOT, "%.1f", sat)));
 		}
 	}
 }

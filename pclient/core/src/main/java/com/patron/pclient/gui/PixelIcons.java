@@ -1,158 +1,159 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.util.Lists;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.patron.pclient.platform.Gfx;
 
 /** Elle çizilmiş piksel simgeler (dış dosya gerektirmez, Minecraft havasına uyar). */
 public final class PixelIcons {
-	private static final Map<String, String[]> ICONS = Map.ofEntries(
-		Map.entry("fps", new String[] {
+	private static final Map<String, String[]> ICONS = Lists.mapOfEntries(
+		Lists.entry("fps", new String[] {
 			"#########", "#.......#", "#.....#.#", "#...#.#.#", "#.#.#.#.#", "#.......#", "#########", "...###...", ".#######."}),
-		Map.entry("mouse", new String[] {
+		Lists.entry("mouse", new String[] {
 			"..#####..", ".#..#..#.", ".#..#..#.", ".#######.", ".#.....#.", ".#.....#.", ".#.....#.", "..#...#..", "...###..."}),
-		Map.entry("pin", new String[] {
+		Lists.entry("pin", new String[] {
 			"...###...", "..#####..", ".##...##.", ".##...##.", "..#####..", "..#####..", "...###...", "....#....", "....#...."}),
-		Map.entry("keys", new String[] {
+		Lists.entry("keys", new String[] {
 			"....###....", "....#.#....", "....###....", "...........", "###.###.###", "#.#.#.#.#.#", "###.###.###"}),
-		Map.entry("armor", new String[] {
+		Lists.entry("armor", new String[] {
 			"##.....##", "###...###", "#########", ".#######.", ".#######.", ".###.###.", ".#######.", ".#######.", ".#######."}),
-		Map.entry("potion", new String[] {
+		Lists.entry("potion", new String[] {
 			"...###...", "....#....", "...#.#...", "..#...#..", ".#.....#.", ".#######.", ".#######.", ".#######.", "..#####.."}),
-		Map.entry("clock", new String[] {
+		Lists.entry("clock", new String[] {
 			"..#####..", ".#.....#.", "#...#...#", "#...#...#", "#...###.#", "#.......#", "#.......#", ".#.....#.", "..#####.."}),
-		Map.entry("signal", new String[] {
+		Lists.entry("signal", new String[] {
 			".......##", ".......##", ".....#.##", ".....#.##", "...#.#.##", "...#.#.##", ".#.#.#.##", ".#.#.#.##"}),
-		Map.entry("speed", new String[] {
+		Lists.entry("speed", new String[] {
 			"#...#....", ".#...#...", "..#...#..", "...#...#.", "....#...#", "...#...#.", "..#...#..", ".#...#...", "#...#...."}),
-		Map.entry("run", new String[] {
+		Lists.entry("run", new String[] {
 			".....##..", ".....##..", "...###...", "..#.##.#.", "....##...", "...#..#..", "..#....#.", ".#.....#.", "........."}),
-		Map.entry("zoom", new String[] {
+		Lists.entry("zoom", new String[] {
 			".####....", "#....#...", "#....#...", "#....#...", "#....#...", ".####....", ".....##..", "......##.", ".......##"}),
-		Map.entry("sun", new String[] {
+		Lists.entry("sun", new String[] {
 			"....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#", "..#####..", "...###...", ".#.....#.", "....#...."}),
-		Map.entry("music", new String[] {
+		Lists.entry("music", new String[] {
 			"...######", "...#....#", "...#....#", "...#....#", "...#....#", ".###..###", "####.####", "####.####", ".##...##."}),
-		Map.entry("house", new String[] {
+		Lists.entry("house", new String[] {
 			"....#....", "...###...", "..#####..", ".#######.", "#########", ".#.....#.", ".#.##..#.", ".#.##..#.", ".#######."}),
-		Map.entry("map", new String[] {
+		Lists.entry("map", new String[] {
 			"#########", "#..#....#", "#..#.##.#", "####.##.#", "#.......#", "#.###...#", "#.#.#####", "#.#.....#", "#########"}),
-		Map.entry("flag", new String[] {
+		Lists.entry("flag", new String[] {
 			"#........", "#######..", "#######..", "#######..", "#........", "#........", "#........", "#........", "#........"}),
-		Map.entry("rewind", new String[] {
+		Lists.entry("rewind", new String[] {
 			"....#...#", "...##..##", "..###.###", ".########", "..###.###", "...##..##", "....#...#"}),
-		Map.entry("shirt", new String[] {
+		Lists.entry("shirt", new String[] {
 			".##...##.", "####.####", "#########", "#.#####.#", "..#####..", "..#####..", "..#####..", "..#####.."}),
-		Map.entry("gear", new String[] {
+		Lists.entry("gear", new String[] {
 			"....#....", ".#.###.#.", "..#####..", ".###.###.", "###...###", ".###.###.", "..#####..", ".#.###.#.", "....#...."}),
-		Map.entry("hud", new String[] {
+		Lists.entry("hud", new String[] {
 			"#########", "#...#...#", "#...#...#", "#####...#", "#.......#", "#.......#", "#...#####", "#...#...#", "#########"}),
-		Map.entry("grid", new String[] {
+		Lists.entry("grid", new String[] {
 			"###.###", "###.###", "###.###", ".......", "###.###", "###.###", "###.###"}),
-		Map.entry("close", new String[] {
+		Lists.entry("close", new String[] {
 			"#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"}),
-		Map.entry("back", new String[] {
+		Lists.entry("back", new String[] {
 			"...#...", "..#....", ".#.....", "#######", ".#.....", "..#....", "...#..."}),
-		Map.entry("search", new String[] {
+		Lists.entry("search", new String[] {
 			".###...", "#...#..", "#...#..", "#...#..", ".###...", "....##.", ".....##"}),
-		Map.entry("lock", new String[] {
+		Lists.entry("lock", new String[] {
 			"..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"}),
-		Map.entry("play", new String[] {
+		Lists.entry("play", new String[] {
 			"#......", "###....", "#####..", "#######", "#####..", "###....", "#......"}),
-		Map.entry("pause", new String[] {
+		Lists.entry("pause", new String[] {
 			"##.##", "##.##", "##.##", "##.##", "##.##", "##.##", "##.##"}),
-		Map.entry("next", new String[] {
+		Lists.entry("next", new String[] {
 			"#...#.#", "##..#.#", "###.#.#", "#####.#", "###.#.#", "##..#.#", "#...#.#"}),
-		Map.entry("prev", new String[] {
+		Lists.entry("prev", new String[] {
 			"#.#...#", "#.#..##", "#.#.###", "#.#####", "#.#.###", "#.#..##", "#.#...#"}),
-		Map.entry("grass", new String[] {
+		Lists.entry("grass", new String[] {
 			"#########", "#.##.#.##", "###.#####", "#.#.#.#.#", "#.......#", "#..#....#", "#....#..#", "#.#.....#", "#########"}),
-		Map.entry("home", new String[] {
+		Lists.entry("home", new String[] {
 			"....#....", "...###...", "..#####..", ".###.###.", "##.....##", ".#.....#.", ".#..#..#.", ".#..#..#.", ".#######."}),
-		Map.entry("server", new String[] {
+		Lists.entry("server", new String[] {
 			"#########", "#.#.....#", "#########", ".........", "#########", "#.#.....#", "#########", "....#....", "..#####.."}),
-		Map.entry("plus", new String[] {
+		Lists.entry("plus", new String[] {
 			".........", "....#....", "....#....", "....#....", ".#######.", "....#....", "....#....", "....#....", "........."}),
-		Map.entry("trash", new String[] {
+		Lists.entry("trash", new String[] {
 			"...###...", "#########", ".#.....#.", ".#.#.#.#.", ".#.#.#.#.", ".#.#.#.#.", ".#.#.#.#.", ".#.....#.", "..#####.."}),
-		Map.entry("refresh", new String[] {
+		Lists.entry("refresh", new String[] {
 			"..####.#.", ".#....##.", "#....###.", "#........", "#.......#", "........#", ".###....#", ".##....#.", ".#.####.."}),
-		Map.entry("star", new String[] {
+		Lists.entry("star", new String[] {
 			"....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", ".#.....#."}),
-		Map.entry("compass", new String[] {
+		Lists.entry("compass", new String[] {
 			"..#####..", ".#..#..#.", "#...#...#", "#..###..#", "#.#####.#", "#...#...#", "#.......#", ".#.....#.", "..#####.."}),
-		Map.entry("chip", new String[] {
+		Lists.entry("chip", new String[] {
 			".#.#.#.#.", "#########", ".#.....#.", "##.###.##", ".#.###.#.", "##.###.##", ".#.....#.", "#########", ".#.#.#.#."}),
-		Map.entry("hourglass", new String[] {
+		Lists.entry("hourglass", new String[] {
 			"#########", ".#.....#.", "..#...#..", "...#.#...", "....#....", "...#.#...", "..#.#.#..", ".#.###.#.", "#########"}),
-		Map.entry("sword", new String[] {
+		Lists.entry("sword", new String[] {
 			".......##", "......###", ".....###.", "....###..", ".#.###...", "..###....", "..##.....", ".#..#....", "#........"}),
-		Map.entry("ruler", new String[] {
+		Lists.entry("ruler", new String[] {
 			"#########", "#.#.#.#.#", "#.#.#.#.#", "#...#...#", "#.......#", "#########", ".........", ".........", "........."}),
-		Map.entry("food", new String[] {
+		Lists.entry("food", new String[] {
 			"......#..", ".....#...", "..#####..", ".#######.", ".#######.", ".#######.", ".#######.", "..#####..", "...#.#..."}),
-		Map.entry("bag", new String[] {
+		Lists.entry("bag", new String[] {
 			"...###...", "..#...#..", ".#######.", "#########", "#.......#", "#..###..#", "#.......#", "#.......#", "#########"}),
-		Map.entry("eye", new String[] {
+		Lists.entry("eye", new String[] {
 			".........", "..#####..", ".#.....#.", "#..###..#", "#..###..#", "#..###..#", ".#.....#.", "..#####..", "........."}),
-		Map.entry("layers", new String[] {
+		Lists.entry("layers", new String[] {
 			"....#....", "..##.##..", "##.....##", "..##.##..", "#...#...#", ".##...##.", "...###...", ".........", "........."}),
-		Map.entry("chat", new String[] {
+		Lists.entry("chat", new String[] {
 			"#########", "#.......#", "#.#####.#", "#.......#", "#.###...#", "#.......#", "#########", ".##......", ".#......."}),
-		Map.entry("swap", new String[] {
+		Lists.entry("swap", new String[] {
 			"......#..", "#########", "......#..", ".........", "..#......", "#########", "..#......", ".........", "........."}),
-		Map.entry("crosshair", new String[] {
+		Lists.entry("crosshair", new String[] {
 			"....#....", "....#....", ".........", ".........", "##..#..##", ".........", ".........", "....#....", "....#...."}),
-		Map.entry("shake", new String[] {
+		Lists.entry("shake", new String[] {
 			"#.......#", ".#.###.#.", "..#####..", ".#######.", "#.#####.#", ".#######.", "..#####..", ".#.###.#.", "#.......#"}),
-		Map.entry("fire", new String[] {
+		Lists.entry("fire", new String[] {
 			"....#....", "...##....", "...###.#.", "..#####..", ".###.###.", ".##...##.", "##.....##", ".##...##.", "..#####.."}),
-		Map.entry("box", new String[] {
+		Lists.entry("box", new String[] {
 			"#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"}),
-		Map.entry("cloud", new String[] {
+		Lists.entry("cloud", new String[] {
 			".........", "...###...", "..#####..", ".#######.", "#########", "#########", ".#######.", ".........", "........."}),
-		Map.entry("user", new String[] {
+		Lists.entry("user", new String[] {
 			"...###...", "..#####..", "..#####..", "...###...", ".........", ".#######.", "#########", "#########", "#########"}),
-		Map.entry("undo", new String[] {
+		Lists.entry("undo", new String[] {
 			"..#......", ".##......", "#########", ".##.....#", "..#.....#", "........#", "........#", ".#######.", "........."}),
-		Map.entry("redo", new String[] {
+		Lists.entry("redo", new String[] {
 			"......#..", "......##.", "#########", "#.....##.", "#.....#..", "#........", "#........", ".#######.", "........."}),
-		Map.entry("wand", new String[] {
+		Lists.entry("wand", new String[] {
 			"#...#...#", "....#....", "..#####..", "....#.#..", "#...#..#.", "......#.#", ".......#.", "........#", "........."}),
-		Map.entry("magnet", new String[] {
+		Lists.entry("magnet", new String[] {
 			".#######.", "#########", "###...###", "###...###", "###...###", ".........", "###...###", "###...###", "........."}),
-		Map.entry("help", new String[] {
+		Lists.entry("help", new String[] {
 			"..#####..", ".##...##.", "......##.", ".....##..", "....##...", "....##...", ".........", "....##...", "....##..."}),
-		Map.entry("shuffle", new String[] {
+		Lists.entry("shuffle", new String[] {
 			"......#..", "##...####", "..#.#.#..", "...#.....", "..#.#.#..", "##...####", "......#..", ".........", "........."}),
-		Map.entry("volume", new String[] {
+		Lists.entry("volume", new String[] {
 			"....#....", "...##..#.", "#####...#", "#####.#.#", "#####.#.#", "#####...#", "...##..#.", "....#....", "........."}),
-		Map.entry("image", new String[] {
+		Lists.entry("image", new String[] {
 			"#########", "#.......#", "#.##....#", "#.##..#.#", "#....###.", "#.#.#####", "#.#######", "#.......#", "#########"}),
-		Map.entry("puzzle", new String[] {
+		Lists.entry("puzzle", new String[] {
 			"...###...", ".##...##.", "#.......#", "####.####", "#..###..#", "#...#...#", "#...#...#", ".##.#.##.", "...###..."}),
-		Map.entry("list", new String[] {
+		Lists.entry("list", new String[] {
 			"#.#######", ".........", "#.#######", ".........", "#.#######", ".........", "#.#######"}),
-		Map.entry("sort", new String[] {
+		Lists.entry("sort", new String[] {
 			"..#......", ".###..###", "#.#.#....", "..#...##.", "..#......", "..#...#..", "..#......"}),
-		Map.entry("sortaz", new String[] {
+		Lists.entry("sortaz", new String[] {
 			".#..#....", "#.#.#....", "###.#.###", "#.#.#...#", "#.#.#..#.", "....#.#..", "...###.##", "....#....", "........."}),
-		Map.entry("sortza", new String[] {
+		Lists.entry("sortza", new String[] {
 			"###.#....", "..#.#....", ".#..#..#.", "#...#.#.#", "###.#.###", "....#.#.#", "...###..#", "....#....", "........."}),
-		Map.entry("sorttime", new String[] {
+		Lists.entry("sorttime", new String[] {
 			"..#####..", ".#..#..#.", "#...#...#", "#...#...#", "#...####.", "#........", "#.......#", ".#.....#.", "..#####.."}),
-		Map.entry("share", new String[] {
+		Lists.entry("share", new String[] {
 			"......##.", ".....####", "......##.", "..##.#...", "####.....", "..##.#...", "......##.", ".....####", "......##."}),
-		Map.entry("save", new String[] {
+		Lists.entry("save", new String[] {
 			"########.", "#.#####.#", "#.#####.#", "#.......#", "#.......#", "#.#####.#", "#.#...#.#", "#.#...#.#", "#########"}),
-		Map.entry("folder", new String[] {
+		Lists.entry("folder", new String[] {
 			".........", ".####....", "#....####", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "........."}),
-		Map.entry("external", new String[] {
+		Lists.entry("external", new String[] {
 			".....####", "........#", "......#.#", "###..#..#", "#...#....", "#..#....#", "#........", "#.......#", "#########"}),
-		Map.entry("download", new String[] {
+		Lists.entry("download", new String[] {
 			"....#....", "....#....", "....#....", "..#####..", "...###...", "....#....", ".........", "#.......#", "#########"}),
-		Map.entry("chevron", new String[] {
+		Lists.entry("chevron", new String[] {
 			"#.....#", ".#...#.", "..#.#..", "...#..."}),
-		Map.entry("pencil", new String[] {
+		Lists.entry("pencil", new String[] {
 			"......##.", ".....#..#", "....#..#.", "...#..#..", "..#..#...", ".#..#....", "#.##.....", "##.......", "........."})
 	);
 
@@ -168,7 +169,7 @@ public final class PixelIcons {
 	}
 
 	/** Simgeyi sol üst köşeden çizer; yatay dolu dizileri tek dikdörtgende birleştirir. */
-	public static void draw(GuiGraphicsExtractor g, String name, int x, int y, int px, int color) {
+	public static void draw(Gfx g, String name, int x, int y, int px, int color) {
 		String[] rows = ICONS.getOrDefault(name, ICONS.get("grid"));
 		for (int r = 0; r < rows.length; r++) {
 			String row = rows[r];
@@ -185,7 +186,7 @@ public final class PixelIcons {
 		}
 	}
 
-	public static void drawCentered(GuiGraphicsExtractor g, String name, int cx, int cy, int px, int color) {
+	public static void drawCentered(Gfx g, String name, int cx, int cy, int px, int color) {
 		draw(g, name, cx - width(name, px) / 2, cy - height(name, px) / 2, px, color);
 	}
 }

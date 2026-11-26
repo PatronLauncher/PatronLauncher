@@ -13,9 +13,11 @@ public final class Platform26 {
 
 	public static void install() {
 		Platform.init(new Game26(), new Screens26(), new Textures26(), Fonts26.INSTANCE, FabricLoader.getInstance().getConfigDir());
+		Platform.setDevShots(com.patron.pclient.DevShots.active());
 		Platform.setLog(new Log() {
 			@Override public void info(String message, Object... args) { PClient.LOG.info(message, args); }
 			@Override public void warn(String message, Object... args) { PClient.LOG.warn(message, args); }
+			@Override public void error(String message, Object... args) { PClient.LOG.error(message, args); }
 			@Override public void debug(String message, Object... args) { PClient.LOG.debug(message, args); }
 		});
 		// Gelen mesaj bildirimleri (MessageToasts çekirdeğe taşınana kadar burada bağlanır).

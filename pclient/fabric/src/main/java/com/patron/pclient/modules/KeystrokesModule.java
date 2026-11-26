@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.gui.Theme;
 import com.patron.pclient.module.Category;
@@ -20,7 +22,8 @@ public final class KeystrokesModule extends HudModule {
 
 	public KeystrokesModule() { super("keystrokes", Category.HUD, "keys", true, 0.004, 0.62); }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var o = Minecraft.getInstance().options;
 		long now = System.nanoTime();
 		dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);

@@ -24,7 +24,7 @@ public final class PClient implements ClientModInitializer {
 		version = FabricLoader.getInstance().getModContainer(ID)
 			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		long started = System.nanoTime();
-		ModuleManager.init();
+		ModuleManager.init(com.patron.pclient.fabric.Modules26.create());
 		PClientConfig.load();
 		PClientConfig.installPresets();
 		// Arkadaş mesajları ve durumları: launcher açıksa anlık olaylar dinlenir (değilse sessizce bekler).

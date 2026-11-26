@@ -17,6 +17,8 @@ public final class Fonts26 implements Fonts {
 
 	@Override public int lineHeight() { return Minecraft.getInstance().font.lineHeight; }
 
+	@Override public String substrByWidth(String s, int maxWidth) { return Minecraft.getInstance().font.plainSubstrByWidth(s, maxWidth); }
+
 	@Override public List<String> split(String s, int maxWidth) {
 		List<String> out = new ArrayList<>();
 		for (FormattedCharSequence line : Minecraft.getInstance().font.split(FormattedText.of(s), maxWidth)) out.add(text(line));

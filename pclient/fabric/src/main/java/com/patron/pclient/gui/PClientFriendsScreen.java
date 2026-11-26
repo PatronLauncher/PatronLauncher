@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Patron;
 import com.patron.pclient.bridge.Social;
@@ -98,7 +99,7 @@ public final class PClientFriendsScreen extends PcScreen {
 
 	private void signInPrompt(GuiGraphicsExtractor g, int top, int bottom) {
 		int cx = fx + fw / 2, y = top + (bottom - top) / 2 - 40;
-		PixelIcons.drawCentered(g, "chat", cx, y, 3, Theme.accent());
+		PixelIcons.drawCentered(Gfx26.of(g), "chat", cx, y, 3, Theme.accent());
 		y += 26;
 		for (FormattedCharSequence l : font.split(FormattedText.of(L.t("friends.signin")), fw - 80)) {
 			g.text(font, l, cx - font.width(l) / 2, y, Theme.TEXT, false);
@@ -185,7 +186,7 @@ public final class PClientFriendsScreen extends PcScreen {
 	/** Satırın sağındaki "⋯" düğmesi; menüyü düğmenin altında açar. */
 	private void moreButton(GuiGraphicsExtractor g, int x, int y, String username, String display) {
 		boolean hov = hit(x, y, x + 14, y + 14, () -> openMenu(x, y + 16, personMenu(username, display)));
-		Theme.notched(g, x, y, x + 14, y + 14, 2, hov ? 0x2EFFFFFF : 0x00000000);
+		Theme.notched(Gfx26.of(g), x, y, x + 14, y + 14, 2, hov ? 0x2EFFFFFF : 0x00000000);
 		int c = hov ? Theme.TEXT : Theme.MUTED;
 		for (int i = 0; i < 3; i++) g.fill(x + 3 + i * 3, y + 6, x + 5 + i * 3, y + 8, c);
 		if (hov) tipNow(L.t("friends.more"));
@@ -195,9 +196,9 @@ public final class PClientFriendsScreen extends PcScreen {
 	private int tag(GuiGraphicsExtractor g, int right, int y, String text, int color) {
 		String t = L.upper(text);
 		int w = (int) Math.ceil(font.width(t) * 0.7f) + 8, left = right - w;
-		Theme.notched(g, left, y, right, y + 10, 2, Theme.withAlpha(color, 0x26));
-		Theme.notchedOutline(g, left, y, right, y + 10, 2, Theme.withAlpha(color, 0x80));
-		Theme.scaledText(g, t, left + 4, y + 2, 0.7f, color, false);
+		Theme.notched(Gfx26.of(g), left, y, right, y + 10, 2, Theme.withAlpha(color, 0x26));
+		Theme.notchedOutline(Gfx26.of(g), left, y, right, y + 10, 2, Theme.withAlpha(color, 0x80));
+		Theme.scaledText(Gfx26.of(g), t, left + 4, y + 2, 0.7f, color, false);
 		return left;
 	}
 
@@ -219,7 +220,7 @@ public final class PClientFriendsScreen extends PcScreen {
 				tab = t;
 				listScroll = 0;
 			});
-			Theme.notched(g, tx1, y, tx2, y + 16, 2, on ? Theme.withAlpha(Theme.accent(), 0x40) : hov ? 0x1EFFFFFF : 0x0CFFFFFF);
+			Theme.notched(Gfx26.of(g), tx1, y, tx2, y + 16, 2, on ? Theme.withAlpha(Theme.accent(), 0x40) : hov ? 0x1EFFFFFF : 0x0CFFFFFF);
 			String fit = Theme.ellipsize(label, tx2 - tx1 - 6);
 			g.text(font, fit, (tx1 + tx2) / 2 - font.width(fit) / 2, y + 4, on ? Theme.TEXT : Theme.MUTED, false);
 		}
@@ -261,7 +262,7 @@ public final class PClientFriendsScreen extends PcScreen {
 	}
 
 	private void avatar(GuiGraphicsExtractor g, int x, int y, String name, Integer dotColor, boolean dim) {
-		Theme.notched(g, x, y, x + 16, y + 16, 2, dim ? 0x18FFFFFF : Theme.withAlpha(Theme.accent(), 0x40));
+		Theme.notched(Gfx26.of(g), x, y, x + 16, y + 16, 2, dim ? 0x18FFFFFF : Theme.withAlpha(Theme.accent(), 0x40));
 		String c = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
 		g.text(font, c, x + 8 - font.width(c) / 2, y + 4, dim ? Theme.FAINT : Theme.TEXT, false);
 		if (dotColor != null) g.fill(x + 12, y + 12, x + 17, y + 17, dotColor);
@@ -295,7 +296,7 @@ public final class PClientFriendsScreen extends PcScreen {
 			// Sol tık sohbeti açar (engelliyse menü), sağ tık seçenekleri açar.
 			boolean hov = hit(x1, y, x2, y + rh, f.blocked() ? menuAtMouse(f.username(), f.display()) : () -> Social.open(f.username()),
 				menuAtMouse(f.username(), f.display()));
-			Theme.notched(g, x1, y, x2, y + rh, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? 0x14FFFFFF : 0x06FFFFFF);
+			Theme.notched(Gfx26.of(g), x1, y, x2, y + rh, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? 0x14FFFFFF : 0x06FFFFFF);
 			avatar(g, x1 + 4, y + 4, f.display(), f.blocked() ? null : presenceColor(f.presence()), f.blocked());
 			int right = x2 - 4;
 			if (hov || on) {
@@ -308,22 +309,22 @@ public final class PClientFriendsScreen extends PcScreen {
 					String label = L.upper(L.t("friends.join"));
 					int bw = (int) Math.ceil(font.width(label) * 0.75f) + 10;
 					boolean jh = hit(right - bw, y + 5, right, y + 19, () -> joinFriend(f));
-					Theme.notched(g, right - bw, y + 5, right, y + 19, 2, jh ? 0xFF3DDC84 : 0x403DDC84);
-					Theme.notchedOutline(g, right - bw, y + 5, right, y + 19, 2, 0xC03DDC84);
-					Theme.scaledText(g, label, right - bw + 5, y + 9, 0.75f, jh ? 0xFF06140C : 0xFF7EF0AE, false);
+					Theme.notched(Gfx26.of(g), right - bw, y + 5, right, y + 19, 2, jh ? 0xFF3DDC84 : 0x403DDC84);
+					Theme.notchedOutline(Gfx26.of(g), right - bw, y + 5, right, y + 19, 2, 0xC03DDC84);
+					Theme.scaledText(Gfx26.of(g), label, right - bw + 5, y + 9, 0.75f, jh ? 0xFF06140C : 0xFF7EF0AE, false);
 					if (jh) tipNow(L.t("friends.joinTip", server));
 					right -= bw + 4;
 				}
 			}
 			if (f.blocked()) right = tag(g, right, y + 7, L.t("friends.blockedTag"), 0xFFFF7A8A) - 4;
 			else if (f.muted()) {
-				PixelIcons.drawCentered(g, "volume", right - 5, y + 12, 1, Theme.FAINT);
+				PixelIcons.drawCentered(Gfx26.of(g), "volume", right - 5, y + 12, 1, Theme.FAINT);
 				right -= 13;
 			}
 			int room = right - (x1 + 25);
 			g.text(font, Theme.ellipsize(f.display(), room), x1 + 25, y + 3, f.blocked() ? Theme.MUTED : Theme.TEXT, false);
 			String sub = f.blocked() ? L.t("friends.blockedTag") : presenceText(f.presence());
-			Theme.scaledText(g, Theme.ellipsize(sub, (int) (room / 0.75f)), x1 + 25, y + 14, 0.75f,
+			Theme.scaledText(Gfx26.of(g), Theme.ellipsize(sub, (int) (room / 0.75f)), x1 + 25, y + 14, 0.75f,
 				!f.blocked() && f.presence() != null && f.presence().playing() ? 0xFF3DDC84 : Theme.MUTED, false);
 			y += rh + 2;
 		}
@@ -336,20 +337,20 @@ public final class PClientFriendsScreen extends PcScreen {
 			return y + 16;
 		}
 		for (Social.Person p : Social.incoming()) {
-			Theme.notched(g, x1, y, x2, y + 24, 3, 0x0CFFFFFF);
+			Theme.notched(Gfx26.of(g), x1, y, x2, y + 24, 3, 0x0CFFFFFF);
 			avatar(g, x1 + 4, y + 4, p.display(), null, false);
 			g.text(font, Theme.ellipsize(p.display(), x2 - x1 - 90), x1 + 25, y + 3, Theme.TEXT, false);
-			Theme.scaledText(g, L.t("friends.wantsYou"), x1 + 25, y + 14, 0.75f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), L.t("friends.wantsYou"), x1 + 25, y + 14, 0.75f, Theme.MUTED, false);
 			if (button(g, x2 - 63, y + 4, x2 - 45, y + 20, "✓", Style.PRIMARY, () -> Social.friendAction("accept", p.username()))) tipNow(L.t("friends.accept"));
 			if (button(g, x2 - 42, y + 4, x2 - 24, y + 20, "✕", Style.GHOST, () -> Social.friendAction("decline", p.username()))) tipNow(L.t("friends.decline"));
 			if (iconButton(g, x2 - 21, y + 4, 16, "lock", () -> confirmBlock(p.username(), p.display()))) tipNow(L.t("friends.block"));
 			y += 26;
 		}
 		for (Social.Person p : Social.outgoing()) {
-			Theme.notched(g, x1, y, x2, y + 24, 3, 0x06FFFFFF);
+			Theme.notched(Gfx26.of(g), x1, y, x2, y + 24, 3, 0x06FFFFFF);
 			avatar(g, x1 + 4, y + 4, p.display(), null, false);
 			g.text(font, Theme.ellipsize(p.display(), x2 - x1 - 50), x1 + 25, y + 3, Theme.TEXT, false);
-			Theme.scaledText(g, L.t("friends.sent"), x1 + 25, y + 14, 0.75f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), L.t("friends.sent"), x1 + 25, y + 14, 0.75f, Theme.MUTED, false);
 			if (button(g, x2 - 21, y + 4, x2 - 3, y + 20, "✕", Style.GHOST, () -> Social.friendAction("cancel", p.username()))) tipNow(L.t("friends.cancel"));
 			y += 26;
 		}
@@ -415,21 +416,21 @@ public final class PClientFriendsScreen extends PcScreen {
 		int h = 50;
 		float glow = key.equals(savedKey) ? Math.max(0f, 1f - (System.nanoTime() - savedAt) / 1e9f / 1.6f) : 0f;
 		boolean hov = hover(x1, y, x2, y + h);
-		Theme.notched(g, x1, y, x2, y + h, 4, hov ? 0x14FFFFFF : 0x0AFFFFFF);
+		Theme.notched(Gfx26.of(g), x1, y, x2, y + h, 4, hov ? 0x14FFFFFF : 0x0AFFFFFF);
 		int outline = glow > 0 ? Theme.mix(Theme.LINE, 0xFF3DDC84, glow) : hov ? Theme.withAlpha(Theme.accent(), 0x70) : Theme.LINE;
-		Theme.notchedOutline(g, x1, y, x2, y + h, 4, outline);
+		Theme.notchedOutline(Gfx26.of(g), x1, y, x2, y + h, 4, outline);
 		g.fill(x1 + 4, y, x1 + 22, y + 1, Theme.accent());
-		Theme.notched(g, x1 + 6, y + 6, x1 + 20, y + 20, 2, Theme.withAlpha(Theme.accent(), 0x30));
-		PixelIcons.drawCentered(g, icon, x1 + 13, y + 13, 1, Theme.accent());
+		Theme.notched(Gfx26.of(g), x1 + 6, y + 6, x1 + 20, y + 20, 2, Theme.withAlpha(Theme.accent(), 0x30));
+		PixelIcons.drawCentered(Gfx26.of(g), icon, x1 + 13, y + 13, 1, Theme.accent());
 		int tx = x1 + 25, room = x2 - tx - 6;
 		if (glow > 0) {
 			String ok = L.t("friends.saved");
 			int ow = (int) Math.ceil(font.width(ok) * 0.75f);
-			Theme.scaledText(g, ok, x2 - 6 - ow, y + 6, 0.75f, Theme.withAlpha(0xFF3DDC84, (int) (255 * Math.min(1f, glow * 2))), false);
+			Theme.scaledText(Gfx26.of(g), ok, x2 - 6 - ow, y + 6, 0.75f, Theme.withAlpha(0xFF3DDC84, (int) (255 * Math.min(1f, glow * 2))), false);
 			room -= ow + 6;
 		}
 		g.text(font, Theme.ellipsize(L.t(titleKey), room), tx, y + 5, Theme.TEXT, false);
-		Theme.scaledText(g, Theme.ellipsize(L.t(helpKey), (int) ((x2 - tx - 6) / 0.7f)), tx, y + 15, 0.7f, Theme.MUTED, false);
+		Theme.scaledText(Gfx26.of(g), Theme.ellipsize(L.t(helpKey), (int) ((x2 - tx - 6) / 0.7f)), tx, y + 15, 0.7f, Theme.MUTED, false);
 		String[] labels = new String[options.length];
 		for (int i = 0; i < options.length; i++) labels[i] = L.t("friends.policy." + (options[i].equals("friends") ? "friendsShort" : options[i]));
 		segmented(g, x1 + 6, y + 27, x2 - 6, y + h - 6, key, labels, indexOf(value, options), i -> {
@@ -443,8 +444,8 @@ public final class PClientFriendsScreen extends PcScreen {
 	// --- Sağ: sohbet ---
 
 	private void right(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.notched(g, x1, y1, x2, y2, 4, 0x40000000);
-		Theme.notchedOutline(g, x1, y1, x2, y2, 4, Theme.LINE);
+		Theme.notched(Gfx26.of(g), x1, y1, x2, y2, 4, 0x40000000);
+		Theme.notchedOutline(Gfx26.of(g), x1, y1, x2, y2, 4, Theme.LINE);
 		String active = Social.active();
 		if (active == null) {
 			chatList(g, x1, y1, x2, y2);
@@ -458,7 +459,7 @@ public final class PClientFriendsScreen extends PcScreen {
 		hit(x1 + 22, y1 + 2, x2 - 24, y1 + 22, () -> {}, menuAtMouse(active, name));
 		avatar(g, x1 + 24, y1 + 4, name, f == null || blocked ? null : presenceColor(f.presence()), blocked);
 		g.text(font, Theme.ellipsize(name, x2 - x1 - 80), x1 + 46, y1 + 5, Theme.TEXT, false);
-		if (f != null) Theme.scaledText(g, blocked ? L.t("friends.blockedTag") : presenceText(f.presence()), x1 + 46, y1 + 15, 0.75f, blocked ? 0xFFFF7A8A : Theme.MUTED, false);
+		if (f != null) Theme.scaledText(Gfx26.of(g), blocked ? L.t("friends.blockedTag") : presenceText(f.presence()), x1 + 46, y1 + 15, 0.75f, blocked ? 0xFFFF7A8A : Theme.MUTED, false);
 		moreButton(g, x2 - 20, y1 + 5, active, name);
 		g.fill(x1 + 1, y1 + 24, x2 - 1, y1 + 25, Theme.LINE);
 		int composerTop = y2 - 26;
@@ -469,15 +470,15 @@ public final class PClientFriendsScreen extends PcScreen {
 		} else if (Social.iBlocked()) {
 			String unblock = L.t("friends.unblock");
 			int bw = font.width(unblock) + 14;
-			Theme.scaledText(g, Theme.ellipsize(L.t("friends.youBlocked"), (int) ((x2 - x1 - 24 - bw) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), Theme.ellipsize(L.t("friends.youBlocked"), (int) ((x2 - x1 - 24 - bw) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, Theme.MUTED, false);
 			button(g, x2 - 6 - bw, composerTop + 4, x2 - 6, composerTop + 22, unblock, Style.GHOST, () -> Social.friendAction("unblock", active));
 		} else {
-			Theme.scaledText(g, Theme.ellipsize(L.t("friends.cannotSend"), (int) ((x2 - x1 - 12) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), Theme.ellipsize(L.t("friends.cannotSend"), (int) ((x2 - x1 - 12) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, Theme.MUTED, false);
 		}
 	}
 
 	private void chatList(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.scaledText(g, L.up("friends.chats"), x1 + 8, y1 + 8, 0.75f, Theme.FAINT, false);
+		Theme.scaledText(Gfx26.of(g), L.up("friends.chats"), x1 + 8, y1 + 8, 0.75f, Theme.FAINT, false);
 		int y = y1 + 20;
 		if (Social.chats().isEmpty()) {
 			for (FormattedCharSequence l : font.split(FormattedText.of(L.t("friends.pick")), x2 - x1 - 16)) {
@@ -489,21 +490,21 @@ public final class PClientFriendsScreen extends PcScreen {
 		for (Social.Chat c : Social.chats()) {
 			if (y + 26 > y2) break;
 			boolean hov = hit(x1 + 4, y, x2 - 4, y + 24, () -> Social.open(c.username()), menuAtMouse(c.username(), c.display()));
-			Theme.notched(g, x1 + 4, y, x2 - 4, y + 24, 3, hov ? 0x14FFFFFF : 0x06FFFFFF);
+			Theme.notched(Gfx26.of(g), x1 + 4, y, x2 - 4, y + 24, 3, hov ? 0x14FFFFFF : 0x06FFFFFF);
 			Social.Person f = Social.friend(c.username());
 			boolean blocked = f != null && f.blocked();
 			avatar(g, x1 + 8, y + 4, c.display(), f == null || blocked ? null : presenceColor(f.presence()), blocked);
 			int badge = c.unread() > 0 ? font.width(String.valueOf(c.unread())) + 8 : 0;
 			int right = x2 - 8 - badge;
 			if (c.muted()) {
-				PixelIcons.drawCentered(g, "volume", right - 6, y + 12, 1, Theme.FAINT);
+				PixelIcons.drawCentered(Gfx26.of(g), "volume", right - 6, y + 12, 1, Theme.FAINT);
 				right -= 14;
 			}
 			int room = right - (x1 + 29) - 2;
 			g.text(font, Theme.ellipsize(c.display(), room), x1 + 29, y + 3, Theme.TEXT, false);
-			Theme.scaledText(g, Theme.ellipsize(c.preview(), (int) (room / 0.75f)), x1 + 29, y + 14, 0.75f, Theme.MUTED, false);
+			Theme.scaledText(Gfx26.of(g), Theme.ellipsize(c.preview(), (int) (room / 0.75f)), x1 + 29, y + 14, 0.75f, Theme.MUTED, false);
 			if (badge > 0) {
-				Theme.notched(g, x2 - 10 - badge, y + 7, x2 - 8, y + 17, 2, c.muted() ? 0x40FFFFFF : Theme.accent());
+				Theme.notched(Gfx26.of(g), x2 - 10 - badge, y + 7, x2 - 8, y + 17, 2, c.muted() ? 0x40FFFFFF : Theme.accent());
 				g.text(font, String.valueOf(c.unread()), x2 - 6 - badge, y + 8, Theme.TEXT, false);
 			}
 			y += 26;
@@ -524,7 +525,7 @@ public final class PClientFriendsScreen extends PcScreen {
 			int h = lines.size() * 10 + 6;
 			y -= h;
 			int bx1 = m.mine() ? x2 - w - 10 : x1, bx2 = m.mine() ? x2 : x1 + w + 10;
-			Theme.notched(g, bx1, y, bx2, y + h, 3, m.mine() ? Theme.withAlpha(Theme.accent(), 0xCC) : 0x26FFFFFF);
+			Theme.notched(Gfx26.of(g), bx1, y, bx2, y + h, 3, m.mine() ? Theme.withAlpha(Theme.accent(), 0xCC) : 0x26FFFFFF);
 			int ly = y + 3;
 			for (FormattedCharSequence l : lines) {
 				g.text(font, l, bx1 + 5, ly, Theme.TEXT, false);

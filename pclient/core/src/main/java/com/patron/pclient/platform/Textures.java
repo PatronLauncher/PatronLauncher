@@ -2,11 +2,14 @@ package com.patron.pclient.platform;
 
 /** Doku kaydı: PClient varlıkları (assets/pclient/...) ve çalışırken üretilen PNG'ler (sunucu simgesi, kapak). */
 public interface Textures {
-	/** assets/pclient/ altındaki bir dosya, ör. "textures/gui/logo.png". */
+	/** Oyunun kaynaklarındaki bir doku: "textures/gui/logo.png" (pclient) ya da "minecraft:textures/...". */
 	Texture asset(String path);
 
-	/** Aynı anahtar yeniden verilirse eski doku değiştirilir; PNG okunamazsa null. */
-	Texture dynamic(String key, byte[] png);
+	/** Görseli oyunun piksel biçimine hazırlar; ağır iş olduğu için arka plan iş parçacığında çağrılır. */
+	Object prepare(java.awt.image.BufferedImage image);
+
+	/** prepare() sonucunu doku olarak yükler (ana iş parçacığında); aynı anahtar eski dokunun yerini alır. Olmazsa null. */
+	Texture dynamic(String key, Object prepared);
 
 	void release(Texture t);
 }

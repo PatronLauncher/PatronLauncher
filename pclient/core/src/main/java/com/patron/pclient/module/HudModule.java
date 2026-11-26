@@ -5,8 +5,8 @@ import com.patron.pclient.module.setting.BoolSetting;
 import com.patron.pclient.module.setting.ColorSetting;
 import com.patron.pclient.module.setting.SliderSetting;
 import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.patron.pclient.platform.Fonts;
+import com.patron.pclient.platform.Gfx;
 
 /**
  * Ekranda konumlandırılabilen modül. Konum, ekranın boş alanına göre 0..1 oranıyla tutulur;
@@ -46,7 +46,7 @@ public abstract class HudModule extends Module {
 	}
 
 	/** Öğeyi (0,0) noktasına ölçeksiz çizer ve boyutunu w/h olarak günceller. preview: örnek veriyle çiz. */
-	protected abstract void draw(GuiGraphicsExtractor g, boolean preview);
+	protected abstract void draw(Gfx g, boolean preview);
 
 	/** Gösterilecek bir şey yoksa false (ör. etkin iksir yokken). Önizlemede her zaman görünür. */
 	public boolean visible(boolean preview) { return true; }
@@ -65,35 +65,35 @@ public abstract class HudModule extends Module {
 		fy = Math.max(0, Math.min(1, y / (double) fh));
 	}
 
-	public final void render(GuiGraphicsExtractor g, boolean preview) {
+	public final void render(Gfx g, boolean preview) {
 		if (!visible(preview)) return;
 		float s = scale.get().floatValue();
-		g.pose().pushMatrix();
-		g.pose().translate(x(g.guiWidth()), y(g.guiHeight()));
-		g.pose().scale(s, s);
+		g.push();
+		g.translate(x(g.width()), y(g.height()));
+		g.scale(s, s);
 		draw(g, preview);
-		g.pose().popMatrix();
+		g.pop();
 	}
 
 	// --- Ortak çizim yardımcıları ---
 
 	/** Tek satırlık kutu: arka plan + metin; boyutu günceller. */
-	protected void textBox(GuiGraphicsExtractor g, String text) {
-		var font = Minecraft.getInstance().font;
+	protected void textBox(Gfx g, String text) {
+		Fonts font = g.fonts();
 		w = font.width(text) + 10;
 		h = 16;
 		if (background.on()) Theme.hudBox(g, 0, 0, w, h);
-		g.text(font, text, 5, 4, color.get(), true);
+		g.text(text, 5, 4, color.get(), true);
 	}
 
 	/** Çok satırlı kutu. */
-	protected void linesBox(GuiGraphicsExtractor g, List<String> lines) {
-		var font = Minecraft.getInstance().font;
+	protected void linesBox(Gfx g, List<String> lines) {
+		Fonts font = g.fonts();
 		int width = 0;
 		for (String l : lines) width = Math.max(width, font.width(l));
 		w = width + 10;
 		h = lines.size() * 10 + 6;
 		if (background.on()) Theme.hudBox(g, 0, 0, w, h);
-		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), 5, 4 + i * 10, color.get(), true);
+		for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), 5, 4 + i * 10, color.get(), true);
 	}
 }

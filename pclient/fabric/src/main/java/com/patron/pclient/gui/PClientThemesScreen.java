@@ -1,5 +1,6 @@
 package com.patron.pclient.gui;
 
+import com.patron.pclient.fabric.Gfx26;
 import com.patron.pclient.L;
 import com.patron.pclient.config.PClientConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,7 +14,7 @@ public final class PClientThemesScreen extends PcScreen {
 
 	/** Oyun içindeyken de temalar görünsün diye arka plan bu ekranda hep temadır. */
 	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!MenuThemes.draw(g, width, height)) extractPanorama(g, delta);
+		if (!MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
 		g.fillGradient(0, 0, width, height, 0x7004050A, 0xB804050A);
 	}
 
@@ -28,7 +29,7 @@ public final class PClientThemesScreen extends PcScreen {
 			String id = MenuThemes.ALL.get(i);
 			int x = start + i % cols * (cardW + gap), y = top + i / cols * (thumbH + 18 + gap);
 			boolean active = id.equals(c.menuTheme), hov = hit(x, y, x + cardW, y + thumbH + 18, () -> c.menuTheme = id);
-			if (!MenuThemes.thumbnail(g, id, x + 1, y + 1, cardW - 2, thumbH)) g.fill(x + 1, y + 1, x + cardW - 1, y + thumbH + 1, 0xFF14161E);
+			if (!MenuThemes.thumbnail(Gfx26.of(g), id, x + 1, y + 1, cardW - 2, thumbH)) g.fill(x + 1, y + 1, x + cardW - 1, y + thumbH + 1, 0xFF14161E);
 			g.fill(x + 1, y + thumbH + 1, x + cardW - 1, y + thumbH + 17, hov || active ? Theme.CARD_HOVER : Theme.CARD);
 			g.text(font, Theme.ellipsize(L.t("themes." + id), cardW - 30), x + 7, y + thumbH + 5, active ? Theme.TEXT : Theme.MUTED, false);
 			int dotX = x + cardW - 13, dotY = y + thumbH + 6;

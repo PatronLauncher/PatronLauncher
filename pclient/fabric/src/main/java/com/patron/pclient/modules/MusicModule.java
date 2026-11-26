@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Media;
@@ -36,17 +38,18 @@ public final class MusicModule extends HudModule {
 
 	@Override public boolean visible(boolean preview) { return preview || Media.track() != null; }
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 		var font = Minecraft.getInstance().font;
 		Media.Track t = Media.track();
 		String title = t != null ? t.title() : L.t("music.previewTitle"), artists = t != null ? t.artists() : L.t("music.previewArtist");
 		w = WIDTH;
 		h = HEIGHT;
-		if (background.on()) Theme.hudBox(g, 0, 0, w, h);
+		if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 		int textX = 6;
 		if (showCover.on()) {
 			PcTextures.Image cover = t == null || t.image().isEmpty() ? null : cover(t.image());
-			if (cover != null) cover.blit(g, 4, 4, 30, 30);
+			if (cover != null) cover.blit(Gfx26.of(g), 4, 4, 30, 30);
 			else g.fill(4, 4, 34, 34, 0x30FFFFFF);
 			textX = 39;
 		}

@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
@@ -37,7 +39,8 @@ public final class VisualModules {
 
 		public static boolean replacesVanilla() { return ModuleManager.get(Crosshair.class).isEnabled(); }
 
-		@Override public void renderOverlay(GuiGraphicsExtractor g) {
+		@Override public void renderOverlay(Gfx gfx) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.player == null || !mc.options.getCameraType().isFirstPerson() || mc.gui.screen() != null && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) return;
 			draw(g, g.guiWidth() / 2, g.guiHeight() / 2);

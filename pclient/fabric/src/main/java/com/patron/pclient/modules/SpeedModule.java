@@ -1,5 +1,7 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -30,7 +32,8 @@ public final class SpeedModule extends HudModule {
 		last = now;
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, boolean preview) {
-		textBox(g, L.t("hud.speed", String.format(java.util.Locale.ROOT, "%.2f", preview ? 5.61 : speed)));
+	@Override protected void draw(Gfx gfx, boolean preview) {
+		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+		textBox(gfx, L.t("hud.speed", String.format(java.util.Locale.ROOT, "%.2f", preview ? 5.61 : speed)));
 	}
 }

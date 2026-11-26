@@ -1,8 +1,8 @@
 package com.patron.pclient.module;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.patron.pclient.platform.Gfx;
 
 /** Konumu sabit olmayan, tüm ekrana çizen modüller (nişangah, yol noktası işaretleri). */
 public interface Overlay {
-	void renderOverlay(GuiGraphicsExtractor g);
+	void renderOverlay(Gfx g);
 }
