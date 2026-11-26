@@ -7,3 +7,6 @@ pluginManagement {
 }
 
 rootProject.name = 'pclient'
+
+// core: Minecraft'tan bağımsız PClient (Java 8). fabric: Minecraft 26.3 katmanı.
+include 'core', 'fabric'

@@ -35,7 +35,7 @@ public final class MenuThemes {
 		PcTextures.Image image = image(id);
 		if (image == null) return false;
 		// Çok yavaş kayma: manzaradaki gibi canlı dursun.
-		float drift = (float) (Math.sin(System.currentTimeMillis() / 26000.0) * 0.5 + 0.5);
+		float drift = (float) (Math.sin(now() / 26000.0) * 0.5 + 0.5);
 		float scale = Math.max((width * 1.05f) / image.width(), (height * 1.05f) / image.height());
 		int w = Math.round(image.width() * scale), h = Math.round(image.height() * scale);
 		g.pose().pushMatrix();
@@ -45,6 +45,9 @@ public final class MenuThemes {
 		if (PClientConfig.get().animatedThemes) effects(g, id, width, height);
 		return true;
 	}
+
+	/** Animasyon saati; ekran görüntüsü modunda sabit (çekimler arasında karşılaştırma için). */
+	private static long now() { return com.patron.pclient.DevShots.active() ? 0L : System.currentTimeMillis(); }
 
 	/** i. parçacığın k. sabit rastgele değeri (0..1). */
 	private static double seed(int i, int k) {
@@ -56,7 +59,7 @@ public final class MenuThemes {
 
 	/** Görselin üstünde çizilen ışık ve parçacıklar; dokusuz dikdörtgenler olduğu için maliyeti çok düşüktür. */
 	private static void effects(GuiGraphicsExtractor g, String id, int width, int height) {
-		double t = System.currentTimeMillis() / 1000.0;
+		double t = now() / 1000.0;
 		switch (id) {
 			case "crimson" -> {
 				aurora(g, t, width, height, 0xFF2040);

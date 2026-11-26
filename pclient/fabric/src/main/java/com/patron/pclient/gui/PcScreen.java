@@ -63,6 +63,11 @@ public abstract class PcScreen extends Screen {
 		hits.clear();
 		fields.clear();
 		tooltip = null;
+		// Ekran görüntüsü modunda imleç ekran dışında sayılır: çekimler fareye göre değişmesin.
+		if (com.patron.pclient.DevShots.active()) {
+			mx = -1000;
+			my = -1000;
+		}
 		mouseX = mx;
 		mouseY = my;
 		// Açılışta hafif yukarı kayarak belirme.

@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Sürümler tek yerden okunur: launcher package.json'dan, PClient pclient-fabric/gradle.properties'ten.
+// Sürümler tek yerden okunur: launcher package.json'dan, PClient pclient/gradle.properties'ten.
 const appVersion: string = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const pclientVersion =
-  /^version=(.+)$/m.exec(readFileSync(new URL("../pclient-fabric/gradle.properties", import.meta.url), "utf8"))?.[1].trim() ?? "?";
+  /^version=(.+)$/m.exec(readFileSync(new URL("../pclient/gradle.properties", import.meta.url), "utf8"))?.[1].trim() ?? "?";
 
 export default defineConfig({
   plugins: [react()],

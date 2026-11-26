@@ -34,12 +34,12 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.20.1", loader: FABRIC_LOADER, ready: false },
 ];
 pub const PROFILE_NAME: &str = "PClient";
-/// PClient'ın derlendiği Fabric Loader sürümü (pclient-fabric/gradle.properties loader_version).
+/// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
 /// Sabit tutulur: ilk açılış Fabric sunucusundan sürüm listesi beklemez.
 pub const FABRIC_LOADER: &str = "0.20.1";
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
-/// Derleme sırasında gömülen mod (pclient-fabric çıktısı).
+/// Derleme sırasında gömülen mod (pclient/fabric çıktısı).
 const JAR: &[u8] = include_bytes!("../resources/pclient/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
 
@@ -599,7 +599,7 @@ mod tests {
 
     #[test]
     fn pinned_loader_matches_the_mod_build() {
-        let props = include_str!("../../../pclient-fabric/gradle.properties");
+        let props = include_str!("../../../pclient/gradle.properties");
         assert!(props.lines().any(|l| l.trim() == format!("loader_version={FABRIC_LOADER}")));
         assert!(props.lines().any(|l| l.trim() == format!("minecraft_version={MINECRAFT}")));
     }

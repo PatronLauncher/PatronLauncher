@@ -1,0 +1,20 @@
+# Gözle kontrol edilen ekranlar: oyun dünyası ya da ağdan gelen canlı içerik (sunucu oyuncu sayısı, Modrinth) görünür;
+# çekimden çekime değiştikleri için ShotDiff bunlarda başarısız olmaz, "EYE" yazar ve diff-<ad>.png bırakır.
+00-title.png
+16-pause-ingame.png
+21-hud-ingame.png
+23-modules-ingame.png
+29-modrinth.png
+30-music-overlay.png
+36-modrinth-filtered.png
+43-modrinth-installed.png
+44-badge.png
+46-modrinth-installed-search.png
+52-title-profile.png
+06-hud-editor.png
+22-waypoints.png
+28-hud-arrange.png
+32-preset-UHC.png
+34-preset-Survival.png
+41-title-panels.png
+42-title-panels-loaded.png

@@ -13,7 +13,7 @@ This repository contains two products with **independent version numbers**:
 | Product | What | Current version | Where it is shown |
 | --- | --- | --- | --- |
 | **PatronLauncher** | Windows launcher (`patronlauncher-tauri/`) | 1.1.0 | Launcher settings, installer file name |
-| **PClient** | In-game client, a Fabric mod (`pclient-fabric/`) | 1.2.0 (Minecraft 26.3) | In-game main menu and PClient settings |
+| **PClient** | In-game client, a Fabric mod (`pclient/`: shared `core` + per-version adapters) | 1.2.0 (Minecraft 26.3) | In-game main menu and PClient settings |
 
 - PClient is not downloaded separately; it ships inside PatronLauncher and updates with it.
 - That is why every GitHub release is a **PatronLauncher** release (e.g. `v1.1.0`). The release notes
@@ -41,7 +41,7 @@ produces the release EXE and:
 
 The Rust toolchain is used from the local install under `.tools/`; the global PATH is not changed.
 
-PClient (the in-game client, `pclient-fabric/`) is rebuilt and embedded in the launcher when
+PClient (the in-game client, `pclient/`) is rebuilt and embedded in the launcher when
 Gradle 9.8+ and JDK 25 are available; otherwise `src-tauri/resources/pclient/PClient.jar` is used.
 
 ### Values embedded at build time

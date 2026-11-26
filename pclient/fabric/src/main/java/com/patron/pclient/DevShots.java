@@ -24,6 +24,9 @@ public final class DevShots {
 	private static final String DEV_ACCOUNT = "11111111-1111-4111-8111-111111111111";
 	private static int tick = -1;
 
+	/** Ekran görüntüsü modu açık mı (yalnızca -Pdevshots ile). Açıkken menü arka planı saati sabitler ki çekimler karşılaştırılabilsin. */
+	public static boolean active() { return DIR != null; }
+
 	private record Shot(String name, Supplier<Screen> screen) {}
 
 	private static final List<Shot> SHOTS = List.of(

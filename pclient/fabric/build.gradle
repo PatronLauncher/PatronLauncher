@@ -5,6 +5,8 @@ plugins {
 base { archivesName = 'PClient' }
 
 dependencies {
+	// Çekirdek sınıfları geliştirme sınıf yoluna girer ve jar'ın içine gömülür (aşağıdaki jar bloğu).
+	implementation project(':core')
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	// Tam Fabric API'ye bağımlı değiliz. Yalnızca mod kaynaklarını (dil, doku) oyuna tanıtan modül
@@ -29,6 +31,10 @@ processResources {
 	def version = project.version
 	inputs.property "version", version
 	filesMatching("fabric.mod.json") { expand "version": version }
+}
+
+jar {
+	from(project(':core').sourceSets.main.output)
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }

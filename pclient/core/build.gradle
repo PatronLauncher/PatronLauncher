@@ -1,0 +1,24 @@
+// PClient çekirdeği: Minecraft sınıfı kullanmaz, Java 8 için derlenir (1.8.9 dahil her sürüm katmanı bunu gömer).
+plugins {
+	id 'java-library'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 8
+	it.options.encoding = 'UTF-8'
+	it.options.compilerArgs << '-Xlint:-options'
+}
+
+test {
+	useJUnitPlatform()
+	// Çekirdek testleri gerçek Java 8 ile de çalıştırılabilir: -Ptest.java=<java.exe yolu>
+	if (project.hasProperty('test.java')) executable = project.property('test.java')
+}

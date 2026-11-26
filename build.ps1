@@ -42,9 +42,9 @@ try {
         Invoke-Native 'npm.cmd' @('ci')
         if ($LASTEXITCODE -ne 0) { throw "npm ci başarısız: $LASTEXITCODE" }
     }
-    # PClient (Fabric modu) launcher'a gömülür. Gradle 9.8+ ve JDK 25 varsa mod yeniden
+    # PClient launcher'a gömülür (pclient/: core + fabric katmanı). Gradle 9.8+ ve JDK 25 varsa mod yeniden
     # derlenip kopyalanır; yoksa son derlenmiş jar (src-tauri/resources/pclient) kullanılır.
-    $pclientRoot = Join-Path $projectRoot 'pclient-fabric'
+    $pclientRoot = Join-Path $projectRoot 'pclient'
     $pclientJar = Join-Path $appRoot 'src-tauri/resources/pclient/PClient.jar'
     $gradle = @($env:PATRON_GRADLE, (Join-Path $env:LOCALAPPDATA 'PatronDev/gradle/gradle-9.8.2/bin/gradle.bat')) |
         Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
@@ -55,10 +55,10 @@ try {
         if (-not $validHome -and (Test-Path -LiteralPath $jdk -PathType Container)) { $env:JAVA_HOME = $jdk }
         Push-Location -LiteralPath $pclientRoot
         try {
-            Invoke-Native $gradle @('build', '--console=plain', '-q')
+            Invoke-Native $gradle @(':core:test', ':fabric:build', '--console=plain', '-q')
             if ($LASTEXITCODE -ne 0) { throw "PClient derlemesi başarısız: $LASTEXITCODE" }
         } finally { Pop-Location }
-        $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot 'build/libs') -Filter 'PClient-*.jar' |
+        $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot 'fabric/build/libs') -Filter 'PClient-*.jar' |
             Where-Object { $_.Name -notmatch '-sources\.jar$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
         if (-not $built) { throw 'PClient jar çıktısı bulunamadı.' }
         Copy-Item -LiteralPath $built.FullName -Destination $pclientJar -Force
