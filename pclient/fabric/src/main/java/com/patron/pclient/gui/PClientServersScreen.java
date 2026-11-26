@@ -43,7 +43,7 @@ import net.minecraft.util.FormattedCharSequence;
  * oyun klasörüne yazar) bölge, etiket ve sıralama seçenekleriyle gösterir; "Sunucularım" sekmesi
  * Minecraft'ın kendi kayıtlı sunucularıdır. Sağdaki panel seçili sunucunun ayrıntılarıdır.
  */
-public final class PClientServersScreen extends PcScreen {
+public final class PClientServersScreen extends PcScreen26 {
 	private enum Tab { FEATURED, MINE }
 
 	private enum Sort { FEATURED, PLAYERS, PING, NAME }

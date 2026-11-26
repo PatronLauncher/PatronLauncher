@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /** PClient yeni dünya ekranı: ad, oyun modu, zorluk, dünya türü, tohum ve temel seçenekler. */
-public final class PClientCreateWorldScreen extends PcScreen {
+public final class PClientCreateWorldScreen extends PcScreen26 {
 	private enum Mode { SURVIVAL, HARDCORE, CREATIVE }
 
 	private record Kind(String key, ResourceKey<WorldPreset> preset) {}

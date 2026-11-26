@@ -25,7 +25,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 /** Tek bir modülün ayarları: bölüm başlıkları, arama, anahtar, kaydırıcı, renk, seçenek, tuş ve metin. */
-public final class ModuleSettingsScreen extends PcScreen {
+public final class ModuleSettingsScreen extends PcScreen26 {
 	private static final int ROW = 24, SECTION = 18;
 	private final Module module;
 	private final PcTextField search = new PcTextField(32, L.t("search.settings")).clearOnEscape();

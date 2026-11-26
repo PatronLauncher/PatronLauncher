@@ -10,7 +10,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 /** Oyun sürerken imleci açan hafif müzik kontrol katmanı. Aynı tuş ya da ESC ile oyuna dönülür. */
-public final class MusicOverlayScreen extends PcScreen {
+public final class MusicOverlayScreen extends PcScreen26 {
 	private final MusicPanel panel = new MusicPanel(this);
 
 	public MusicOverlayScreen() { super("title.music", null); }

@@ -29,7 +29,7 @@ import net.minecraft.util.FormattedCharSequence;
  * PClient menüsü. Solda profiller; üstte Modüller, Ayarlar ve Yol Noktaları sekmeleri.
  * Modüller sekmesinde kategori çipleri, arama ve kompakt modül kartları bulunur.
  */
-public final class ModulesScreen extends PcScreen {
+public final class ModulesScreen extends PcScreen26 {
 	public enum Tab { MODULES, SETTINGS, WAYPOINTS }
 
 	private enum Sub { GENERAL, PERFORMANCE, CONTROLS }

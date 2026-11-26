@@ -39,7 +39,7 @@ public final class DevShots {
 		new Shot("05-module-zoom", () -> new ModuleSettingsScreen(ModuleManager.byId("zoom"), null)),
 		new Shot("06-hud-editor", () -> new HudEditorScreen(null)),
 		new Shot("07-music", () -> new com.patron.pclient.gui.PClientMusicScreen(null)),
-		new Shot("24-themes", () -> new com.patron.pclient.gui.PClientThemesScreen(null)),
+		new Shot("24-themes", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
 		new Shot("25-mods", () -> new com.patron.pclient.gui.PClientModsScreen(null)),
 		new Shot("26-modules-grid", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "grid";
@@ -133,7 +133,7 @@ public final class DevShots {
 			} else if ("menu".equals(mode)) {
 				var menu = type.getDeclaredMethod("personMenu", String.class, String.class);
 				menu.setAccessible(true);
-				var open = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("openMenu", int.class, int.class, List.class);
+				var open = com.patron.pclient.gui.PcScreen26.class.getDeclaredMethod("openMenu", int.class, int.class, List.class);
 				open.setAccessible(true);
 				open.invoke(screen, 150, 110, menu.invoke(screen, "justt2", "justt2"));
 			} else if ("confirm".equals(mode)) {
@@ -249,9 +249,10 @@ public final class DevShots {
 		// Açık sekmenin düğmesi sekmeyi kapatmalı.
 		if (t == 28 && shot.equals("24-themes")) {
 			try {
+				// Temalar ekranı çekirdekte: kapat düğmesi barındırılan çekirdek ekranda denenir.
 				var close = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("closeFromDock");
 				close.setAccessible(true);
-				close.invoke(mc.gui.screen());
+				close.invoke(((com.patron.pclient.fabric.HostScreen) mc.gui.screen()).screen());
 				PClient.LOG.info("devshot dock close -> {}", mc.gui.screen().getClass().getSimpleName());
 			} catch (ReflectiveOperationException e) {
 				PClient.LOG.error("devshot dock", e);
@@ -453,7 +454,7 @@ public final class DevShots {
 		if (t == 26 && SHOTS.get(i).name.equals("00-title")) com.patron.pclient.bridge.Accounts.select(DEV_ACCOUNT);
 		if (t == 20 && SHOTS.get(i).name.equals("01-home")) {
 			try {
-				var open = com.patron.pclient.gui.PcScreen.class.getDeclaredField("accountOpen");
+				var open = com.patron.pclient.gui.PcScreen26.class.getDeclaredField("accountOpen");
 				open.setAccessible(true);
 				open.setBoolean(null, true);
 				com.patron.pclient.bridge.Accounts.refresh();

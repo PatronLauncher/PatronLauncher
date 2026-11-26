@@ -9,7 +9,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 /** Sunucu ekleme, düzenleme ve doğrudan bağlanma formu (PClient tasarımı). */
-public final class PClientServerEditScreen extends PcScreen {
+public final class PClientServerEditScreen extends PcScreen26 {
 	private enum Kind { ADD, EDIT, DIRECT }
 
 	private final Kind kind;

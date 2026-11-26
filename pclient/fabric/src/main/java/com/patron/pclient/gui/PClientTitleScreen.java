@@ -42,7 +42,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 
 /** PClient ana menüsü: tek/çok oyunculu (PClient ekranları), modüller, Minecraft ayarları ve çıkış. */
-public final class PClientTitleScreen extends PcScreen {
+public final class PClientTitleScreen extends PcScreen26 {
 	/** Bu oturumda çarpıyla kapatıldı. */
 	private static boolean noticeClosed;
 	private static Boolean launcherHidNotice;

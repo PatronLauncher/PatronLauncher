@@ -26,7 +26,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  * aralarındaki eşit boşluklara mıknatıslanır. Her değişiklik geri alınabilir. "Otomatik hizala", öğeleri
  * bulundukları bölgeye göre eşit aralıklarla dizer.
  */
-public final class HudEditorScreen extends PcScreen {
+public final class HudEditorScreen extends PcScreen26 {
 	private static final int SNAP = 4, STACK_GAP = 3, MARGIN = 4, HOTBAR_MARGIN = 58, HISTORY = 64, TOOLBAR_H = 26;
 	private static final long SCROLL_MERGE_MS = 450;
 

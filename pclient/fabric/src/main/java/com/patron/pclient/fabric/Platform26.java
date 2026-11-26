@@ -13,6 +13,7 @@ public final class Platform26 {
 
 	public static void install() {
 		Platform.init(new Game26(), new Screens26(), new Textures26(), Fonts26.INSTANCE, FabricLoader.getInstance().getConfigDir());
+		Nav26.register();
 		Platform.setDevShots(com.patron.pclient.DevShots.active());
 		Platform.setLog(new Log() {
 			@Override public void info(String message, Object... args) { PClient.LOG.info(message, args); }

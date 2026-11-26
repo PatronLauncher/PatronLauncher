@@ -23,12 +23,19 @@ public final class Screens26 implements Screens {
 	public static Screen unwrap(ScreenRef ref) {
 		if (ref == null) return null;
 		if (ref instanceof Vanilla v) return v.screen();
+		if (ref instanceof com.patron.pclient.gui.PcScreen pc) return HostScreen.of(pc);
 		throw new IllegalArgumentException("Bilinmeyen ekran: " + ref);
 	}
 
 	@Override public void open(ScreenRef screen) { mc().gui.setScreen(unwrap(screen)); }
 
-	@Override public ScreenRef current() { return mc().gui.screen() == null ? null : new Vanilla(mc().gui.screen()); }
+	/** Minecraft ekranını çekirdeğe verir: barındırılan PClient ekranıysa ekranın kendisi. */
+	public static ScreenRef wrap(Screen screen) {
+		if (screen == null) return null;
+		return screen instanceof HostScreen h ? h.screen() : new Vanilla(screen);
+	}
+
+	@Override public ScreenRef current() { return wrap(mc().gui.screen()); }
 
 	@Override public void close() { if (mc().gui.screen() != null) mc().gui.screen().onClose(); }
 

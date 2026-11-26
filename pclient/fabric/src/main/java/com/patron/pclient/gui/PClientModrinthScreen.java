@@ -24,7 +24,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 
 /** Oyun içi Modrinth: filtreli gezinme, proje sayfası (açıklama, galeri, sürümler) ve kurulu paketler. */
-public final class PClientModrinthScreen extends PcScreen {
+public final class PClientModrinthScreen extends PcScreen26 {
 	private enum Tab { RESOURCE, SHADER, INSTALLED }
 
 	private enum Page { BODY, GALLERY, VERSIONS }

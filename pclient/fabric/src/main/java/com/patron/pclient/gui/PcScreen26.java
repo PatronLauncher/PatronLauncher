@@ -22,7 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
  * Tüm PClient ekranlarının temeli. Anlık (immediate-mode) çizim: her karede tıklanabilir alanlar
  * yeniden kaydedilir, tıklama son karedeki alanlara göre işlenir. Alt kısımda ortak menü çubuğu (dock) bulunur.
  */
-public abstract class PcScreen extends Screen {
+public abstract class PcScreen26 extends Screen {
 	protected final Screen parent;
 	private final List<Hit> hits = new ArrayList<>();
 	private final long openedAt = System.nanoTime();
@@ -41,7 +41,7 @@ public abstract class PcScreen extends Screen {
 	/** Son karede çizilen metin kutuları (Tab ile geçiş için). */
 	private final List<PcTextField> fields = new ArrayList<>();
 
-	protected PcScreen(String titleKey, Screen parent) {
+	protected PcScreen26(String titleKey, Screen parent) {
 		super(Component.literal(L.t(titleKey)));
 		this.parent = parent;
 	}
@@ -269,7 +269,7 @@ public abstract class PcScreen extends Screen {
 		if (!menu) items.add(new DockItem("friends", "chat", L.t("dock.friends"), () -> open(new PClientFriendsScreen(this))));
 		items.addAll(List.of(
 			new DockItem("music", "music", L.t("module.music.name"), () -> open(new PClientMusicScreen(this))),
-			new DockItem("themes", "image", L.t("dock.themes"), () -> open(new PClientThemesScreen(this))),
+			new DockItem("themes", "image", L.t("dock.themes"), () -> com.patron.pclient.gui.Nav.open("themes", com.patron.pclient.fabric.Screens26.wrap(this))),
 			new DockItem("mods", "puzzle", L.t("dock.mods"), () -> open(new PClientModsScreen(this))),
 			new DockItem("modrinth", "download", L.t("dock.modrinth"), () -> open(new PClientModrinthScreen(this))),
 			new DockItem("schematics", "house", L.t("module.schematics.name"), () -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), this)))));

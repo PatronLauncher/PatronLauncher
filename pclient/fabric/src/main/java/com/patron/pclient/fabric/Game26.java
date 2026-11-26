@@ -40,6 +40,10 @@ public final class Game26 implements Game {
 		return true;
 	}
 
+	@Override public String playerName() { return mc().getUser().getName(); }
+	@Override public java.util.UUID playerUuid() { return mc().getUser().getProfileId(); }
+	/** 26.3 (SDL): karakter olayları için metin girişi açıkça başlatılmalıdır. */
+	@Override public void textInput(boolean on) { if (mc().gui.screen() != null) mc().onTextInputFocusChange(mc().gui.screen(), on); }
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) {
 		SessionSwap.run(name, uuid, token, xuid, local, done);
 	}

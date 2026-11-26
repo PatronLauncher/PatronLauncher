@@ -20,7 +20,7 @@ import net.minecraft.util.FormattedCharSequence;
  * istekler ve gizlilik; sağda canlı sohbet. Veriler site hesabından gelir; site ve launcher'la aynı kutudur.
  * Discord gibi: satıra sağ tık (ya da "⋯") mesaj, profil, sessize alma, sohbeti kapatma, kopyalama, çıkarma ve engelleme.
  */
-public final class PClientFriendsScreen extends PcScreen {
+public final class PClientFriendsScreen extends PcScreen26 {
 	private enum Tab { FRIENDS, REQUESTS, PRIVACY }
 
 	private Tab tab = Tab.FRIENDS;

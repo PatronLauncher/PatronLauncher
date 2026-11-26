@@ -1,0 +1,91 @@
+package com.patron.pclient.fabric;
+
+import com.patron.pclient.config.PClientConfig;
+import com.patron.pclient.gui.MenuThemes;
+import com.patron.pclient.gui.MessageToasts;
+import com.patron.pclient.gui.PcScreen;
+import com.patron.pclient.platform.Keys;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Bir çekirdek PcScreen'i Minecraft 26.3 ekranı olarak barındırır: boyut, çizim ve girdi olaylarını çekirdeğe iletir.
+ * Yalnızca Minecraft'a özgü kısımlar (dönen manzara, bulanıklaştırma, mesaj bildirimleri) burada kalır.
+ */
+public final class HostScreen extends Screen {
+	private static final Map<PcScreen, HostScreen> HOSTS = new WeakHashMap<>();
+	private final PcScreen screen;
+
+	private HostScreen(PcScreen screen) {
+		super(Component.literal(screen.title()));
+		this.screen = screen;
+	}
+
+	/** Çekirdek ekranın (varsa mevcut) barındırıcısı; aynı ekran için hep aynı Minecraft ekranı döner. */
+	public static synchronized HostScreen of(PcScreen screen) {
+		return HOSTS.computeIfAbsent(screen, HostScreen::new);
+	}
+
+	public PcScreen screen() { return screen; }
+
+	@Override protected void init() { screen.resize(width, height); }
+
+	@Override public boolean isPauseScreen() { return screen.isPauseScreen(); }
+
+	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (screen.background() == PcScreen.Background.THEME) {
+			// Temalar ekranı: oyun içindeyken de tema görünür, bulanıklaştırma yok.
+			if (!MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
+			g.fillGradient(0, 0, width, height, 0x7004050A, 0xB804050A);
+			return;
+		}
+		if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
+		if (PClientConfig.get().blur) extractBlurredBackground(g);
+		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);
+	}
+
+	@Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		screen.render(Gfx26.of(g), mx, my);
+		MessageToasts.render(g);
+	}
+
+	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
+		return screen.mouseClicked(e.x(), e.y(), e.button()) || super.mouseClicked(e, doubleClick);
+	}
+
+	@Override public boolean mouseReleased(MouseButtonEvent e) {
+		return screen.mouseReleased(e.x(), e.y(), e.button()) || super.mouseReleased(e);
+	}
+
+	@Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+		return screen.mouseDragged(e.x(), e.y(), e.button(), dx, dy) || super.mouseDragged(e, dx, dy);
+	}
+
+	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
+		return screen.mouseScrolled(x, y, h, v) || super.mouseScrolled(x, y, h, v);
+	}
+
+	private static int mods(KeyEvent e) {
+		return (e.hasControlDown() ? Keys.MOD_CONTROL : 0) | (e.hasShiftDown() ? Keys.MOD_SHIFT : 0);
+	}
+
+	@Override public boolean keyPressed(KeyEvent e) {
+		// ESC'yi çekirdek ekran işler (önce menü/hesap paneli, sonra üst ekrana dönüş).
+		return screen.keyPressed(e.key(), 0, mods(e)) || super.keyPressed(e);
+	}
+
+	@Override public boolean charTyped(CharacterEvent e) {
+		String s = e.codepointAsString();
+		return !s.isEmpty() && screen.charTyped(s.codePointAt(0), 0) || super.charTyped(e);
+	}
+
+	@Override public void removed() { screen.removed(); }
+
+	@Override public void onClose() { screen.onClose(); }
+}

@@ -11,7 +11,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 
 /** ESC menüsü: oyuna dönüş, Minecraft ayarları, PClient kısayolları ve çıkış. */
-public final class PClientPauseScreen extends PcScreen {
+public final class PClientPauseScreen extends PcScreen26 {
 	private final MusicPanel music = new MusicPanel(this);
 
 	public PClientPauseScreen() { super("title.pause", null); }

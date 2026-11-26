@@ -49,5 +49,13 @@ public interface Game {
 	 * Oyun oturumunu launcher'dan gelen hesaba geçirir. Ağ gerektiren hazırlık çağıran iş parçacığında, oyun durumu
 	 * ana iş parçacığında değişir; bir dünyadaysa değişmez. Bitince done ana iş parçacığında çağrılır.
 	 */
+	/** Oyundaki (Minecraft) hesabın adı ve UUID'si. */
+	String playerName();
+
+	java.util.UUID playerUuid();
+
+	/** Metin kutusu odağı değişti: bazı sürümler (26.x/SDL) karakter girişini açıkça açıp kapatmayı ister. */
+	void textInput(boolean on);
+
 	void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done);
 }

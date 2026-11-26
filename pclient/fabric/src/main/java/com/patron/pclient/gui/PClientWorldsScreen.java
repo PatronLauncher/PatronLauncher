@@ -21,7 +21,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.world.level.storage.LevelSummary;
 
 /** PClient tek oyunculu ekranı: dünya listesi, arama, oyna, sil ve yeni dünya. */
-public final class PClientWorldsScreen extends PcScreen {
+public final class PClientWorldsScreen extends PcScreen26 {
 	private static final int ROW = 40;
 	private final PcTextField search = new PcTextField(32, L.t("worlds.search")).clearOnEscape();
 	private CompletableFuture<List<LevelSummary>> loading;

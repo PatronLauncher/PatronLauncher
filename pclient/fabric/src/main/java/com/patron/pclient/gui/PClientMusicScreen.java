@@ -11,7 +11,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.FormattedText;
 
 /** Oyun içi müzik (bilgisayarda çalan oynatıcı): çalan şarkı, kapak, oynatma kontrolleri, ses ve HUD ayarları. */
-public final class PClientMusicScreen extends PcScreen {
+public final class PClientMusicScreen extends PcScreen26 {
 	private final MusicPanel panel = new MusicPanel(this);
 
 	public PClientMusicScreen(Screen parent) { super("title.music", parent); }

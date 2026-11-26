@@ -1,0 +1,30 @@
+package com.patron.pclient.gui;
+
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.ScreenRef;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Ekranlara kimlikle ulaşma: alt çubuk ve menüler başka ekranları sınıf adıyla değil kimlikle açar. Böylece çekirdek,
+ * henüz sürüm katmanında duran ekranları da açabilir. Kimlikler: home, title, modules, settings, hud, friends, music,
+ * themes, mods, modrinth, schematics, cosmetics, minecraft.
+ */
+public final class Nav {
+	/** Üst ekranı (geri dönülecek ekran) alıp açılacak ekranı veren yapıcı. */
+	public interface Factory {
+		ScreenRef create(ScreenRef parent);
+	}
+
+	private static final Map<String, Factory> FACTORIES = new HashMap<>();
+
+	private Nav() {}
+
+	public static void register(String id, Factory factory) { FACTORIES.put(id, factory); }
+
+	/** Kayıtlı ekranı açar; kayıt yoksa hiçbir şey yapmaz. */
+	public static void open(String id, ScreenRef parent) {
+		Factory f = FACTORIES.get(id);
+		if (f != null) Platform.screens().open(f.create(parent));
+	}
+}

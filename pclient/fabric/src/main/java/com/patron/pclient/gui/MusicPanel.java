@@ -11,12 +11,12 @@ import net.minecraft.client.input.MouseButtonEvent;
 /** Bilgisayarda çalan oynatıcının denetimleri: müzik ekranı, ESC menüsü ve oyun içi kontrol katmanı aynı paneli kullanır. */
 final class MusicPanel {
 	static final int GREEN = 0xFF1ED760;
-	private final PcScreen s;
+	private final PcScreen26 s;
 	private boolean seeking, changingVolume;
 	private int seekX1, seekX2, volumeX1, volumeX2;
 	private long value;
 
-	MusicPanel(PcScreen screen) { s = screen; }
+	MusicPanel(PcScreen26 screen) { s = screen; }
 
 	/** Çizer; cover kapak boyutu, kompakt olmayan düzende cihaz adı da gösterilir. */
 	void draw(GuiGraphicsExtractor g, Media.Track t, int x1, int y, int x2, int size, boolean full) {

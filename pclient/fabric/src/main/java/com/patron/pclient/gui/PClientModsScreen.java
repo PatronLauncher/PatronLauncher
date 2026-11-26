@@ -20,7 +20,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 
 /** Yüklü Fabric modları: arama, simge, sürüm, açıklama, yazarlar, lisans ve bağlantılar. */
-public final class PClientModsScreen extends PcScreen {
+public final class PClientModsScreen extends PcScreen26 {
 	private enum Kind { MOD, LIBRARY, GAME }
 
 	private record Entry(ModContainer container, Kind kind, String name, String version) {

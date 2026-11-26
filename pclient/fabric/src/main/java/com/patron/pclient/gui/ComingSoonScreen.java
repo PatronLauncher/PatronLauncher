@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
  * Geliştirme aşamasındaki özelliklerin tanıtım sayfası. Görseller "Önizleme" olarak etiketlidir;
  * özellik hazır olana kadar hiçbir şey çalışıyormuş gibi gösterilmez.
  */
-public final class ComingSoonScreen extends PcScreen {
+public final class ComingSoonScreen extends PcScreen26 {
 	private final SoonModule module;
 
 	public ComingSoonScreen(SoonModule module, Screen parent) {

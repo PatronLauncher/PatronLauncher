@@ -11,7 +11,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 /** Menü tuşuyla açılan giriş ekranı: logo, büyük "MODÜLLER" düğmesi ve kısayollar. */
-public final class PClientHomeScreen extends PcScreen {
+public final class PClientHomeScreen extends PcScreen26 {
 	public PClientHomeScreen() { super("title.home", null); }
 
 	@Override protected String dock() { return "home"; }
