@@ -1,0 +1,42 @@
+package com.patron.pclient.fabric;
+
+import com.patron.pclient.platform.Fonts;
+import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Texture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.world.item.ItemStack;
+
+/** Minecraft 26.3 çizim yüzeyi (GuiGraphicsExtractor). */
+public final class Gfx26 implements Gfx {
+	private final GuiGraphicsExtractor g;
+
+	private Gfx26(GuiGraphicsExtractor g) { this.g = g; }
+
+	public static Gfx26 of(GuiGraphicsExtractor g) { return new Gfx26(g); }
+
+	public GuiGraphicsExtractor raw() { return g; }
+
+	@Override public int width() { return g.guiWidth(); }
+	@Override public int height() { return g.guiHeight(); }
+	@Override public void fill(int x1, int y1, int x2, int y2, int argb) { g.fill(x1, y1, x2, y2, argb); }
+	@Override public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { g.fillGradient(x1, y1, x2, y2, top, bottom); }
+	@Override public void outline(int x, int y, int w, int h, int argb) { g.outline(x, y, w, h, argb); }
+	@Override public void text(String s, int x, int y, int argb, boolean shadow) { g.text(Minecraft.getInstance().font, s, x, y, argb, shadow); }
+	@Override public void push() { g.pose().pushMatrix(); }
+	@Override public void pop() { g.pose().popMatrix(); }
+	@Override public void translate(float x, float y) { g.pose().translate(x, y); }
+	@Override public void scale(float x, float y) { g.pose().scale(x, y); }
+	@Override public void rotate(float radians) { g.pose().rotate(radians); }
+	@Override public void scissor(int x1, int y1, int x2, int y2) { g.enableScissor(x1, y1, x2, y2); }
+	@Override public void endScissor() { g.disableScissor(); }
+
+	@Override public void blit(Texture t, int x, int y, float u, float v, int w, int h, int regionW, int regionH, int texW, int texH) {
+		g.blit(RenderPipelines.GUI_TEXTURED, ((Textures26.Tex) t).id(), x, y, u, v, w, h, regionW, regionH, texW, texH);
+	}
+
+	@Override public void item(Object stack, int x, int y) { g.fakeItem((ItemStack) stack, x, y); }
+	@Override public void nextLayer() { g.nextStratum(); }
+	@Override public Fonts fonts() { return Fonts26.INSTANCE; }
+}

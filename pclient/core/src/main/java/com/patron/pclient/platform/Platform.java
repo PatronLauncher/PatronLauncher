@@ -1,0 +1,32 @@
+package com.patron.pclient.platform;
+
+import java.nio.file.Path;
+
+/** Sürüm katmanının açılışta bir kez kurduğu bağlantı noktası. */
+public final class Platform {
+	private static Game game;
+	private static Screens screens;
+	private static Textures textures;
+	private static Fonts fonts;
+	private static Path configDir;
+
+	private Platform() {}
+
+	public static void init(Game game, Screens screens, Textures textures, Fonts fonts, Path configDir) {
+		Platform.game = game;
+		Platform.screens = screens;
+		Platform.textures = textures;
+		Platform.fonts = fonts;
+		Platform.configDir = configDir;
+	}
+
+	public static Game game() { return game; }
+
+	public static Screens screens() { return screens; }
+
+	public static Textures textures() { return textures; }
+
+	public static Fonts fonts() { return fonts; }
+
+	public static Path configDir() { return configDir; }
+}
