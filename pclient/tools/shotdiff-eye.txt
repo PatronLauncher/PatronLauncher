@@ -18,3 +18,4 @@
 34-preset-Survival.png
 41-title-panels.png
 42-title-panels-loaded.png
+12-servers.png

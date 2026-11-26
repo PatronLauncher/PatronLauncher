@@ -390,6 +390,8 @@ public final class DevShots {
 			if (!(mc.gui.screen() instanceof TitleScreen || mc.gui.screen() instanceof com.patron.pclient.gui.PClientTitleScreen)) return;
 			tick = 0;
 		}
+		// Kaynaklar yeniden yüklenirken (yükleme ekranı) beklenir: yavaş makinede çekimler yükleme ekranına denk geliyordu.
+		if (mc.gui.overlay() != null) return;
 		tick++;
 		int phase = tick - 80;
 		if (phase < 0) return;
