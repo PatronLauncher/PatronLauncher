@@ -19,3 +19,4 @@
 41-title-panels.png
 42-title-panels-loaded.png
 12-servers.png
+15-vanilla-multiplayer.png
