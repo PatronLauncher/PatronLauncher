@@ -1,15 +1,18 @@
 package com.patron.pclient.bridge;
 
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.util.Strings;
+import com.patron.pclient.platform.Async;
+import com.patron.pclient.platform.Http;
+import com.patron.pclient.platform.Platform;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.patron.pclient.L;
-import com.patron.pclient.PClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.client.Minecraft;
 
 /**
  * Arkadaşlar ve mesajlar (oyun içi). Veriler PatronLauncher sitesindedir; oyun launcher köprüsü üzerinden ister
@@ -17,19 +20,153 @@ import net.minecraft.client.Minecraft;
  * ({@code /v1/social/events}). Site ve launcher'la aynı kutu: bir yerde okunan her yerde okunur.
  */
 public final class Social {
-	public record Presence(boolean online, String version, String server) {
+	public static final class Presence {
+		private final boolean online;
+		private final String version;
+		private final String server;
+
+		public Presence(boolean online, String version, String server) {
+			this.online = online;
+			this.version = version;
+			this.server = server;
+		}
+
+		public boolean online() { return online; }
+
+		public String version() { return version; }
+
+		public String server() { return server; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Presence)) return false;
+			Presence other = (Presence) o;
+			return java.util.Objects.equals(online, other.online) && java.util.Objects.equals(version, other.version) && java.util.Objects.equals(server, other.server);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(online, version, server); }
+
+		@Override public String toString() { return "Presence[" + "online=" + online + ", " + "version=" + version + ", " + "server=" + server + "]"; }
+
 		public boolean playing() { return version != null || server != null; }
+	
 	}
 	/** blocked: bu kişiyi ben engelledim (arkadaşlık sürer, mesaj ve durum kapalı). muted: bildirimleri sessizde. */
-	public record Person(String id, String username, String display, Presence presence, boolean blocked, boolean muted) {}
-	public record Message(long id, String from, String body, long at) {
-		public boolean mine() { return "me".equals(from); }
-	}
-	public record Chat(String username, String display, String preview, int unread, boolean muted) {}
+	public static final class Person {
+		private final String id;
+		private final String username;
+		private final String display;
+		private final Presence presence;
+		private final boolean blocked;
+		private final boolean muted;
 
-	private static volatile List<Person> friends = List.of(), incoming = List.of(), outgoing = List.of(), blocked = List.of();
-	private static volatile List<Chat> chats = List.of();
-	private static volatile List<Message> messages = List.of();
+		public Person(String id, String username, String display, Presence presence, boolean blocked, boolean muted) {
+			this.id = id;
+			this.username = username;
+			this.display = display;
+			this.presence = presence;
+			this.blocked = blocked;
+			this.muted = muted;
+		}
+
+		public String id() { return id; }
+
+		public String username() { return username; }
+
+		public String display() { return display; }
+
+		public Presence presence() { return presence; }
+
+		public boolean blocked() { return blocked; }
+
+		public boolean muted() { return muted; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Person)) return false;
+			Person other = (Person) o;
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(username, other.username) && java.util.Objects.equals(display, other.display) && java.util.Objects.equals(presence, other.presence) && java.util.Objects.equals(blocked, other.blocked) && java.util.Objects.equals(muted, other.muted);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(id, username, display, presence, blocked, muted); }
+
+		@Override public String toString() { return "Person[" + "id=" + id + ", " + "username=" + username + ", " + "display=" + display + ", " + "presence=" + presence + ", " + "blocked=" + blocked + ", " + "muted=" + muted + "]"; }
+	}
+	public static final class Message {
+		private final long id;
+		private final String from;
+		private final String body;
+		private final long at;
+
+		public Message(long id, String from, String body, long at) {
+			this.id = id;
+			this.from = from;
+			this.body = body;
+			this.at = at;
+		}
+
+		public long id() { return id; }
+
+		public String from() { return from; }
+
+		public String body() { return body; }
+
+		public long at() { return at; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Message)) return false;
+			Message other = (Message) o;
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(from, other.from) && java.util.Objects.equals(body, other.body) && java.util.Objects.equals(at, other.at);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(id, from, body, at); }
+
+		@Override public String toString() { return "Message[" + "id=" + id + ", " + "from=" + from + ", " + "body=" + body + ", " + "at=" + at + "]"; }
+
+		public boolean mine() { return "me".equals(from); }
+	
+	}
+	public static final class Chat {
+		private final String username;
+		private final String display;
+		private final String preview;
+		private final int unread;
+		private final boolean muted;
+
+		public Chat(String username, String display, String preview, int unread, boolean muted) {
+			this.username = username;
+			this.display = display;
+			this.preview = preview;
+			this.unread = unread;
+			this.muted = muted;
+		}
+
+		public String username() { return username; }
+
+		public String display() { return display; }
+
+		public String preview() { return preview; }
+
+		public int unread() { return unread; }
+
+		public boolean muted() { return muted; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Chat)) return false;
+			Chat other = (Chat) o;
+			return java.util.Objects.equals(username, other.username) && java.util.Objects.equals(display, other.display) && java.util.Objects.equals(preview, other.preview) && java.util.Objects.equals(unread, other.unread) && java.util.Objects.equals(muted, other.muted);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(username, display, preview, unread, muted); }
+
+		@Override public String toString() { return "Chat[" + "username=" + username + ", " + "display=" + display + ", " + "preview=" + preview + ", " + "unread=" + unread + ", " + "muted=" + muted + "]"; }
+	}
+
+	private static volatile List<Person> friends = Lists.of(), incoming = Lists.of(), outgoing = Lists.of(), blocked = Lists.of();
+	private static volatile List<Chat> chats = Lists.of();
+	private static volatile List<Message> messages = Lists.of();
 	private static volatile String active, activeDisplay, note;
 	private static volatile boolean canSend, iBlocked, signedIn = true, live, started;
 	private static volatile String dmPolicy = "friends", presencePolicy = "friends", friendPolicy = "everyone";
@@ -131,17 +268,19 @@ public final class Social {
 			out.add(new Person(str(o, "id"), str(o, "username"), str(o, "displayUsername"), withPresence ? presence(o.get("presence")) : null,
 				bool(o, "blocked"), bool(o, "muted")));
 		}
-		return List.copyOf(out);
+		return Lists.copyOf(out);
 	}
 
 	public static void refreshFriends() {
-		call("GET", "/api/social/friends", null).thenAccept(json -> {
-			JsonObject o = json.getAsJsonObject();
-			friends = people(o.getAsJsonArray("friends"), true);
-			incoming = people(o.getAsJsonArray("incoming"), false);
-			outgoing = people(o.getAsJsonArray("outgoing"), false);
-			blocked = people(o.getAsJsonArray("blocked"), false);
-		}).exceptionally(t -> null);
+		call("GET", "/api/social/friends", null).thenAccept(json -> applyFriends(json.getAsJsonObject())).exceptionally(t -> null);
+	}
+
+	/** Sitenin /api/social/friends yanıtını listelere yazar. */
+	static void applyFriends(JsonObject o) {
+		friends = people(o.getAsJsonArray("friends"), true);
+		incoming = people(o.getAsJsonArray("incoming"), false);
+		outgoing = people(o.getAsJsonArray("outgoing"), false);
+		blocked = people(o.getAsJsonArray("blocked"), false);
 	}
 
 	public static void refreshChats() {
@@ -157,7 +296,7 @@ public final class Social {
 				}
 				out.add(new Chat(str(c, "username"), str(c, "displayUsername"), preview, c.get("unread").getAsInt(), bool(c, "muted")));
 			}
-			chats = List.copyOf(out);
+			chats = Lists.copyOf(out);
 		}).exceptionally(t -> null);
 	}
 
@@ -180,18 +319,18 @@ public final class Social {
 	public static void close() {
 		active = null;
 		activeDisplay = null;
-		messages = List.of();
+		messages = Lists.of();
 	}
 
 	public static void open(String username) {
 		active = username;
 		activeDisplay = username;
-		messages = List.of();
+		messages = Lists.of();
 		call("GET", "/api/social/messages?with=" + username, null).thenAccept(json -> {
 			JsonObject o = json.getAsJsonObject();
 			List<Message> out = new ArrayList<>();
 			for (JsonElement e : o.getAsJsonArray("messages")) out.add(message(e.getAsJsonObject()));
-			messages = List.copyOf(out);
+			messages = Lists.copyOf(out);
 			canSend = o.get("canSend").getAsBoolean();
 			iBlocked = bool(o, "iBlocked");
 			activeDisplay = str(o.getAsJsonObject("with"), "displayUsername");
@@ -214,7 +353,7 @@ public final class Social {
 
 	public static void send(String body) {
 		String to = active;
-		if (to == null || body.isBlank()) return;
+		if (to == null || Strings.isBlank(body)) return;
 		JsonObject b = new JsonObject();
 		b.addProperty("to", to);
 		b.addProperty("body", body);
@@ -229,7 +368,7 @@ public final class Social {
 		if (!with.equals(active) || messages.stream().anyMatch(x -> x.id() == m.id())) return;
 		List<Message> next = new ArrayList<>(messages);
 		next.add(m);
-		messages = List.copyOf(next);
+		messages = Lists.copyOf(next);
 	}
 
 	/** request | accept | decline | cancel | remove | block | unblock */
@@ -278,8 +417,7 @@ public final class Social {
 
 	/** Kullanıcı adını panoya kopyalar. */
 	public static void copyName(String username) {
-		Minecraft mc = Minecraft.getInstance();
-		mc.execute(() -> mc.keyboardHandler.setClipboard(username));
+		Platform.game().execute(() -> Platform.game().setClipboard(username));
 		note = L.t("friends.copied", username);
 	}
 
@@ -331,7 +469,7 @@ public final class Social {
 		String type = str(ev, "type");
 		if (type == null) return;
 		switch (type) {
-			case "message" -> {
+			case "message": {
 				String with = str(ev, "with");
 				if (with == null || !ev.has("message")) return;
 				Message m = message(ev.getAsJsonObject("message"));
@@ -343,32 +481,34 @@ public final class Social {
 				// Sessize alınan kişiden gelen mesaj gelir ama kart/ses gösterilmez.
 				boolean muted = ev.has("muted") && !ev.get("muted").isJsonNull() && ev.get("muted").getAsBoolean();
 				if (!m.mine() && !screenOpen && !muted) notifyChat(with, m.body());
-			}
-			case "read" -> refreshChats();
-			case "friends", "presence" -> {
+			} break;
+			case "read": refreshChats(); break;
+			case "friends": case "presence": {
 				refreshFriends();
 				if ("friends".equals(type) && active != null) open(active);
-			}
-			case "prefs" -> {
+			} break;
+			case "prefs": {
 				refreshFriends();
 				refreshChats();
-			}
-			case "privacy" -> refreshPrivacy();
-			case "connection" -> {
+			} break;
+			case "privacy": refreshPrivacy(); break;
+			case "connection": {
 				if (ev.has("online") && ev.get("online").getAsBoolean()) refreshAll();
-			}
-			default -> {}
+			} break;
+			default: break;
 		}
 	}
 
 	/** Gelen mesaj sağ üstte bildirim kartı olarak gösterilir (sohbete yazılmaz). Ayarlardan kapatılabilir. */
+	/** Bildirim kartını gösteren (sürüm katmanının ayarladığı) işlev; ayarlanmadıysa bildirim gösterilmez. */
+	public static volatile java.util.function.BiConsumer<String, String> toastSink = (from, body) -> {};
+
 	private static void notifyChat(String from, String body) {
-		Minecraft mc = Minecraft.getInstance();
-		mc.execute(() -> {
+		Platform.game().execute(() -> {
 			try {
-				com.patron.pclient.gui.MessageToasts.show(from, body);
+				toastSink.accept(from, body);
 			} catch (RuntimeException e) {
-				PClient.LOG.warn("Mesaj bildirimi gösterilemedi: {}", e.toString());
+				Platform.log().warn("Mesaj bildirimi gösterilemedi: {}", e.toString());
 			}
 		});
 	}

@@ -12,13 +12,68 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * HUD aynı durumu okur.
  */
 public final class Media {
-	public record Track(String title, String artists, String image, long durationMs, long progressMs, boolean playing, boolean shuffle,
-		String device, int volume, long receivedAt) {
+	public static final class Track {
+		private final String title;
+		private final String artists;
+		private final String image;
+		private final long durationMs;
+		private final long progressMs;
+		private final boolean playing;
+		private final boolean shuffle;
+		private final String device;
+		private final int volume;
+		private final long receivedAt;
+
+		public Track(String title, String artists, String image, long durationMs, long progressMs, boolean playing, boolean shuffle, String device, int volume, long receivedAt) {
+			this.title = title;
+			this.artists = artists;
+			this.image = image;
+			this.durationMs = durationMs;
+			this.progressMs = progressMs;
+			this.playing = playing;
+			this.shuffle = shuffle;
+			this.device = device;
+			this.volume = volume;
+			this.receivedAt = receivedAt;
+		}
+
+		public String title() { return title; }
+
+		public String artists() { return artists; }
+
+		public String image() { return image; }
+
+		public long durationMs() { return durationMs; }
+
+		public long progressMs() { return progressMs; }
+
+		public boolean playing() { return playing; }
+
+		public boolean shuffle() { return shuffle; }
+
+		public String device() { return device; }
+
+		public int volume() { return volume; }
+
+		public long receivedAt() { return receivedAt; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Track)) return false;
+			Track other = (Track) o;
+			return java.util.Objects.equals(title, other.title) && java.util.Objects.equals(artists, other.artists) && java.util.Objects.equals(image, other.image) && java.util.Objects.equals(durationMs, other.durationMs) && java.util.Objects.equals(progressMs, other.progressMs) && java.util.Objects.equals(playing, other.playing) && java.util.Objects.equals(shuffle, other.shuffle) && java.util.Objects.equals(device, other.device) && java.util.Objects.equals(volume, other.volume) && java.util.Objects.equals(receivedAt, other.receivedAt);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(title, artists, image, durationMs, progressMs, playing, shuffle, device, volume, receivedAt); }
+
+		@Override public String toString() { return "Track[" + "title=" + title + ", " + "artists=" + artists + ", " + "image=" + image + ", " + "durationMs=" + durationMs + ", " + "progressMs=" + progressMs + ", " + "playing=" + playing + ", " + "shuffle=" + shuffle + ", " + "device=" + device + ", " + "volume=" + volume + ", " + "receivedAt=" + receivedAt + "]"; }
+
 		/** İki sorgu arasında ilerleme çubuğu akıcı kalsın diye tahmini konum. */
 		public long position() {
 			long p = progressMs + (playing ? System.currentTimeMillis() - receivedAt : 0);
 			return durationMs > 0 ? Math.min(p, durationMs) : p;
 		}
+	
 	}
 
 	private static final AtomicBoolean POLLING = new AtomicBoolean();
@@ -99,14 +154,14 @@ public final class Media {
 		Track t = track;
 		if (t != null) {
 			long now = System.currentTimeMillis();
-			track = switch (action) {
-				case "play" -> new Track(t.title, t.artists, t.image, t.durationMs, t.position(), true, t.shuffle, t.device, t.volume, now);
-				case "pause" -> new Track(t.title, t.artists, t.image, t.durationMs, t.position(), false, t.shuffle, t.device, t.volume, now);
-				case "shuffle" -> new Track(t.title, t.artists, t.image, t.durationMs, t.position(), t.playing, value != null && value == 1, t.device, t.volume, now);
-				case "volume" -> new Track(t.title, t.artists, t.image, t.durationMs, t.position(), t.playing, t.shuffle, t.device, value == null ? t.volume : value.intValue(), now);
-				case "seek" -> new Track(t.title, t.artists, t.image, t.durationMs, value == null ? t.position() : value, t.playing, t.shuffle, t.device, t.volume, now);
-				default -> t;
-			};
+			switch (action) {
+				case "play": track = new Track(t.title, t.artists, t.image, t.durationMs, t.position(), true, t.shuffle, t.device, t.volume, now); break;
+				case "pause": track = new Track(t.title, t.artists, t.image, t.durationMs, t.position(), false, t.shuffle, t.device, t.volume, now); break;
+				case "shuffle": track = new Track(t.title, t.artists, t.image, t.durationMs, t.position(), t.playing, value != null && value == 1, t.device, t.volume, now); break;
+				case "volume": track = new Track(t.title, t.artists, t.image, t.durationMs, t.position(), t.playing, t.shuffle, t.device, value == null ? t.volume : value.intValue(), now); break;
+				case "seek": track = new Track(t.title, t.artists, t.image, t.durationMs, value == null ? t.position() : value, t.playing, t.shuffle, t.device, t.volume, now); break;
+				default: track = t; break;
+			}
 		}
 		error = null;
 		Bridge.post("/v1/media/control", body, 15_000).thenRun(() -> lastPoll = System.currentTimeMillis() - 100_000).exceptionally(e -> {

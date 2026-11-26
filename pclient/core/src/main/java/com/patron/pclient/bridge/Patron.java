@@ -1,5 +1,7 @@
 package com.patron.pclient.bridge;
 
+import com.patron.pclient.platform.Async;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.concurrent.CompletableFuture;
@@ -37,11 +39,11 @@ public final class Patron {
 
 	private static void read(JsonElement json) {
 		JsonObject o = json.getAsJsonObject();
-		state = switch (String.valueOf(text(o, "state"))) {
-			case "signed_in" -> State.SIGNED_IN;
-			case "pending" -> State.PENDING;
-			default -> State.SIGNED_OUT;
-		};
+		switch (String.valueOf(text(o, "state"))) {
+			case "signed_in": state = State.SIGNED_IN; break;
+			case "pending": state = State.PENDING; break;
+			default: state = State.SIGNED_OUT; break;
+		}
 		String display = text(o, "display");
 		name = display != null ? display : text(o, "username");
 		code = text(o, "code");
@@ -90,7 +92,7 @@ public final class Patron {
 	private static void poll() {
 		if (polling) return;
 		polling = true;
-		CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> Bridge.get("/v1/patron").thenAccept(json -> {
+		Async.later(2, TimeUnit.SECONDS, () -> Bridge.get("/v1/patron").thenAccept(json -> {
 			polling = false;
 			read(json);
 		}).exceptionally(t -> {

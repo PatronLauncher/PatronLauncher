@@ -384,6 +384,8 @@ public final class DevShots {
 	public static void tick() {
 		if (DIR == null) return;
 		Minecraft mc = Minecraft.getInstance();
+		// Pencere arka plana düşerse oyun duraklamasın (oyun içi çekimler duraklatma menüsüne dönüşüyordu).
+		mc.options.pauseOnLostFocus = false;
 		if (tick < 0) {
 			if (!(mc.gui.screen() instanceof TitleScreen || mc.gui.screen() instanceof com.patron.pclient.gui.PClientTitleScreen)) return;
 			tick = 0;

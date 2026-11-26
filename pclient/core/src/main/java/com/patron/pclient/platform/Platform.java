@@ -9,6 +9,7 @@ public final class Platform {
 	private static Textures textures;
 	private static Fonts fonts;
 	private static Path configDir;
+	private static Log log = Log.STDERR;
 
 	private Platform() {}
 
@@ -29,4 +30,8 @@ public final class Platform {
 	public static Fonts fonts() { return fonts; }
 
 	public static Path configDir() { return configDir; }
+
+	public static Log log() { return log; }
+
+	public static void setLog(Log log) { Platform.log = log; }
 }

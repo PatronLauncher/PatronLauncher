@@ -1,33 +1,57 @@
 package com.patron.pclient.bridge;
 
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.platform.Async;
+import com.patron.pclient.platform.Http;
+import com.patron.pclient.platform.Platform;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
-import com.mojang.util.UndashedUuid;
-import com.patron.pclient.PClient;
-import com.patron.pclient.mixin.MinecraftSessionAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.User;
-import net.minecraft.client.multiplayer.ProfileKeyPairManager;
-import net.minecraft.client.multiplayer.chat.report.ReportEnvironment;
-import net.minecraft.client.multiplayer.chat.report.ReportingContext;
-import net.minecraft.util.Util;
 
 /**
  * Oyun içi hesap menüsünün verisi. Hesap listesi ve Microsoft girişi launcher'dadır; burası yalnızca
  * köprü üzerinden ister ve seçilen hesabın oturumunu çalışan oyuna uygular.
  */
 public final class Accounts {
-	public record Entry(String id, String name, UUID uuid, boolean microsoft) {}
+	public static final class Entry {
+		private final String id;
+		private final String name;
+		private final UUID uuid;
+		private final boolean microsoft;
 
-	private static volatile List<Entry> list = List.of();
+		public Entry(String id, String name, UUID uuid, boolean microsoft) {
+			this.id = id;
+			this.name = name;
+			this.uuid = uuid;
+			this.microsoft = microsoft;
+		}
+
+		public String id() { return id; }
+
+		public String name() { return name; }
+
+		public UUID uuid() { return uuid; }
+
+		public boolean microsoft() { return microsoft; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Entry)) return false;
+			Entry other = (Entry) o;
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(name, other.name) && java.util.Objects.equals(uuid, other.uuid) && java.util.Objects.equals(microsoft, other.microsoft);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(id, name, uuid, microsoft); }
+
+		@Override public String toString() { return "Entry[" + "id=" + id + ", " + "name=" + name + ", " + "uuid=" + uuid + ", " + "microsoft=" + microsoft + "]"; }
+	}
+
+	private static volatile List<Entry> list = Lists.of();
 	private static volatile String selected;
 	private static volatile boolean reachable = true, busy, loginActive;
 	private static volatile String error, loginCode, loginUrl;
@@ -51,7 +75,10 @@ public final class Accounts {
 	public static void clearError() { error = null; }
 
 	private static UUID parseUuid(String text) {
-		return text.contains("-") ? UUID.fromString(text) : UndashedUuid.fromStringLenient(text);
+		if (text.contains("-")) return UUID.fromString(text);
+		// Tiresiz 32 karakterlik UUID (Mojang biçimi).
+		if (text.length() != 32) return UUID.fromString(text);
+		return UUID.fromString(text.substring(0, 8) + "-" + text.substring(8, 12) + "-" + text.substring(12, 16) + "-" + text.substring(16, 20) + "-" + text.substring(20));
 	}
 
 	private static void read(JsonElement json) {
@@ -63,10 +90,10 @@ public final class Accounts {
 				out.add(new Entry(a.get("id").getAsString(), a.get("name").getAsString(), parseUuid(a.get("uuid").getAsString()),
 					"Microsoft".equals(a.get("kind").getAsString())));
 			} catch (RuntimeException skip) {
-				PClient.LOG.warn("Hesap kaydı atlandı: {}", a.has("name") ? a.get("name") : "?");
+				Platform.log().warn("Hesap kaydı atlandı: {}", a.has("name") ? a.get("name") : "?");
 			}
 		}
-		list = List.copyOf(out);
+		list = Lists.copyOf(out);
 		selected = o.get("selected").isJsonNull() ? null : o.get("selected").getAsString();
 		reachable = true;
 	}
@@ -110,11 +137,10 @@ public final class Accounts {
 			JsonObject reply = json.getAsJsonObject();
 			read(reply.get("state"));
 			JsonObject session = reply.getAsJsonObject("session");
-			Prepared prepared = prepare(session);
-			Minecraft.getInstance().execute(() -> {
-				apply(prepared);
-				busy = false;
-			});
+			// Oturumu oyuna sürüm katmanı uygular (ağ hazırlığı bu iş parçacığında, oyun durumu ana iş parçacığında).
+			Platform.game().switchSession(session.get("name").getAsString(), session.get("uuid").getAsString(),
+				session.get("access_token").getAsString(), session.get("xuid").getAsString(),
+				"Local".equals(session.get("kind").getAsString()), () -> busy = false);
 		});
 	}
 
@@ -134,7 +160,7 @@ public final class Accounts {
 	}
 
 	private static void pollLogin() {
-		CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> Bridge.get("/v1/accounts/microsoft/status").thenAccept(json -> {
+		Async.later(1, TimeUnit.SECONDS, () -> Bridge.get("/v1/accounts/microsoft/status").thenAccept(json -> {
 			JsonObject o = json.getAsJsonObject();
 			if (!o.get("code").isJsonNull()) loginCode = o.get("code").getAsString();
 			loginUrl = o.get("url").getAsString();
@@ -157,54 +183,5 @@ public final class Accounts {
 			loginActive = false;
 			return failed(t);
 		}));
-	}
-
-	private record Prepared(User user, UserApiService api, boolean local) {}
-
-	/** Ağ gerektiren hazırlık arka planda yapılır; oyun durumu yalnızca oyun iş parçacığında değişir. */
-	private static Prepared prepare(JsonObject session) {
-		Minecraft mc = Minecraft.getInstance();
-		String token = session.get("access_token").getAsString();
-		String xuid = session.get("xuid").getAsString();
-		boolean local = "Local".equals(session.get("kind").getAsString());
-		User user = new User(session.get("name").getAsString(), parseUuid(session.get("uuid").getAsString()), token,
-			xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId());
-		UserApiService api = UserApiService.OFFLINE;
-		if (!local) {
-			try {
-				api = MinecraftServicesDiscoveryService.create(mc.getProxy()).createUserApiService(token);
-			} catch (RuntimeException e) {
-				// Sohbet imzası olmadan da oyuna girilebilir; oturumun kendisi geçerlidir.
-				PClient.LOG.warn("Hesap servisleri başlatılamadı", e);
-			}
-		}
-		return new Prepared(user, api, local);
-	}
-
-	private static void apply(Prepared p) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level != null) {
-			error = null;
-			return;
-		}
-		MinecraftSessionAccessor a = (MinecraftSessionAccessor) mc;
-		UserApiService api = p.api;
-		User user = p.user;
-		a.pclient$setUser(user);
-		a.pclient$setUserApiService(api);
-		a.pclient$setProfileFuture(CompletableFuture.supplyAsync(
-			() -> mc.services().sessionService().fetchProfile(user.getProfileId(), true), Util.nonCriticalIoPool()));
-		a.pclient$setUserPropertiesFuture(CompletableFuture.supplyAsync(() -> {
-			try {
-				return api.fetchProperties();
-			} catch (Exception e) {
-				PClient.LOG.warn("Hesap özellikleri alınamadı", e);
-				return UserApiService.OFFLINE_PROPERTIES;
-			}
-		}, Util.nonCriticalIoPool()));
-		a.pclient$setProfileKeyPairManager(p.local ? ProfileKeyPairManager.EMPTY_KEY_MANAGER
-			: ProfileKeyPairManager.create(api, user, mc.gameDirectory.toPath()));
-		a.pclient$setReportingContext(ReportingContext.create(ReportEnvironment.local(), api));
-		PClient.LOG.info("PClient hesabı değişti: {}", user.getName());
 	}
 }

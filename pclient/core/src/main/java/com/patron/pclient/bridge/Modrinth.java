@@ -1,5 +1,10 @@
 package com.patron.pclient.bridge;
 
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.util.Strings;
+import com.patron.pclient.platform.Async;
+import com.patron.pclient.platform.Http;
+import com.patron.pclient.platform.Platform;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +12,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.patron.pclient.L;
-import com.patron.pclient.PClient;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,17 +26,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.SharedConstants;
-import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 
 /**
  * Oyun içinden Modrinth: arama ve kaynak/shader paketi kurulumu. Dosyalar yalnızca Modrinth CDN'inden
@@ -51,19 +50,252 @@ public final class Modrinth {
 		}
 	}
 
-	public record Hit(String id, String title, String author, String description, String icon, long downloads, long follows, List<String> categories, Kind kind) {}
+	public static final class Hit {
+		private final String id;
+		private final String title;
+		private final String author;
+		private final String description;
+		private final String icon;
+		private final long downloads;
+		private final long follows;
+		private final List<String> categories;
+		private final Kind kind;
 
-	public record Page(List<Hit> hits, int total) {}
+		public Hit(String id, String title, String author, String description, String icon, long downloads, long follows, List<String> categories, Kind kind) {
+			this.id = id;
+			this.title = title;
+			this.author = author;
+			this.description = description;
+			this.icon = icon;
+			this.downloads = downloads;
+			this.follows = follows;
+			this.categories = categories;
+			this.kind = kind;
+		}
 
-	record Remote(String url, String file, String sha512, long size) {}
+		public String id() { return id; }
+
+		public String title() { return title; }
+
+		public String author() { return author; }
+
+		public String description() { return description; }
+
+		public String icon() { return icon; }
+
+		public long downloads() { return downloads; }
+
+		public long follows() { return follows; }
+
+		public List<String> categories() { return categories; }
+
+		public Kind kind() { return kind; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Hit)) return false;
+			Hit other = (Hit) o;
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(title, other.title) && java.util.Objects.equals(author, other.author) && java.util.Objects.equals(description, other.description) && java.util.Objects.equals(icon, other.icon) && java.util.Objects.equals(downloads, other.downloads) && java.util.Objects.equals(follows, other.follows) && java.util.Objects.equals(categories, other.categories) && java.util.Objects.equals(kind, other.kind);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(id, title, author, description, icon, downloads, follows, categories, kind); }
+
+		@Override public String toString() { return "Hit[" + "id=" + id + ", " + "title=" + title + ", " + "author=" + author + ", " + "description=" + description + ", " + "icon=" + icon + ", " + "downloads=" + downloads + ", " + "follows=" + follows + ", " + "categories=" + categories + ", " + "kind=" + kind + "]"; }
+	}
+
+	public static final class Page {
+		private final List<Hit> hits;
+		private final int total;
+
+		public Page(List<Hit> hits, int total) {
+			this.hits = hits;
+			this.total = total;
+		}
+
+		public List<Hit> hits() { return hits; }
+
+		public int total() { return total; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Page)) return false;
+			Page other = (Page) o;
+			return java.util.Objects.equals(hits, other.hits) && java.util.Objects.equals(total, other.total);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(hits, total); }
+
+		@Override public String toString() { return "Page[" + "hits=" + hits + ", " + "total=" + total + "]"; }
+	}
+
+	static final class Remote {
+		private final String url;
+		private final String file;
+		private final String sha512;
+		private final long size;
+
+		public Remote(String url, String file, String sha512, long size) {
+			this.url = url;
+			this.file = file;
+			this.sha512 = sha512;
+			this.size = size;
+		}
+
+		public String url() { return url; }
+
+		public String file() { return file; }
+
+		public String sha512() { return sha512; }
+
+		public long size() { return size; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Remote)) return false;
+			Remote other = (Remote) o;
+			return java.util.Objects.equals(url, other.url) && java.util.Objects.equals(file, other.file) && java.util.Objects.equals(sha512, other.sha512) && java.util.Objects.equals(size, other.size);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(url, file, sha512, size); }
+
+		@Override public String toString() { return "Remote[" + "url=" + url + ", " + "file=" + file + ", " + "sha512=" + sha512 + ", " + "size=" + size + "]"; }
+	}
 
 	/** Projenin Minecraft sürümüne uyan bir dosyası. */
-	public record Release(String id, String name, String number, String type, String date, long downloads, Remote file) {}
+	public static final class Release {
+		private final String id;
+		private final String name;
+		private final String number;
+		private final String type;
+		private final String date;
+		private final long downloads;
+		private final Remote file;
 
-	public record Shot(String url, String full, String title) {}
+		public Release(String id, String name, String number, String type, String date, long downloads, Remote file) {
+			this.id = id;
+			this.name = name;
+			this.number = number;
+			this.type = type;
+			this.date = date;
+			this.downloads = downloads;
+			this.file = file;
+		}
 
-	public record Project(String body, List<Shot> gallery, String license, String published, String updated, long followers,
-		String source, String issues, String wiki, String discord, List<Release> releases) {}
+		public String id() { return id; }
+
+		public String name() { return name; }
+
+		public String number() { return number; }
+
+		public String type() { return type; }
+
+		public String date() { return date; }
+
+		public long downloads() { return downloads; }
+
+		public Remote file() { return file; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Release)) return false;
+			Release other = (Release) o;
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(name, other.name) && java.util.Objects.equals(number, other.number) && java.util.Objects.equals(type, other.type) && java.util.Objects.equals(date, other.date) && java.util.Objects.equals(downloads, other.downloads) && java.util.Objects.equals(file, other.file);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(id, name, number, type, date, downloads, file); }
+
+		@Override public String toString() { return "Release[" + "id=" + id + ", " + "name=" + name + ", " + "number=" + number + ", " + "type=" + type + ", " + "date=" + date + ", " + "downloads=" + downloads + ", " + "file=" + file + "]"; }
+	}
+
+	public static final class Shot {
+		private final String url;
+		private final String full;
+		private final String title;
+
+		public Shot(String url, String full, String title) {
+			this.url = url;
+			this.full = full;
+			this.title = title;
+		}
+
+		public String url() { return url; }
+
+		public String full() { return full; }
+
+		public String title() { return title; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Shot)) return false;
+			Shot other = (Shot) o;
+			return java.util.Objects.equals(url, other.url) && java.util.Objects.equals(full, other.full) && java.util.Objects.equals(title, other.title);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(url, full, title); }
+
+		@Override public String toString() { return "Shot[" + "url=" + url + ", " + "full=" + full + ", " + "title=" + title + "]"; }
+	}
+
+	public static final class Project {
+		private final String body;
+		private final List<Shot> gallery;
+		private final String license;
+		private final String published;
+		private final String updated;
+		private final long followers;
+		private final String source;
+		private final String issues;
+		private final String wiki;
+		private final String discord;
+		private final List<Release> releases;
+
+		public Project(String body, List<Shot> gallery, String license, String published, String updated, long followers, String source, String issues, String wiki, String discord, List<Release> releases) {
+			this.body = body;
+			this.gallery = gallery;
+			this.license = license;
+			this.published = published;
+			this.updated = updated;
+			this.followers = followers;
+			this.source = source;
+			this.issues = issues;
+			this.wiki = wiki;
+			this.discord = discord;
+			this.releases = releases;
+		}
+
+		public String body() { return body; }
+
+		public List<Shot> gallery() { return gallery; }
+
+		public String license() { return license; }
+
+		public String published() { return published; }
+
+		public String updated() { return updated; }
+
+		public long followers() { return followers; }
+
+		public String source() { return source; }
+
+		public String issues() { return issues; }
+
+		public String wiki() { return wiki; }
+
+		public String discord() { return discord; }
+
+		public List<Release> releases() { return releases; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Project)) return false;
+			Project other = (Project) o;
+			return java.util.Objects.equals(body, other.body) && java.util.Objects.equals(gallery, other.gallery) && java.util.Objects.equals(license, other.license) && java.util.Objects.equals(published, other.published) && java.util.Objects.equals(updated, other.updated) && java.util.Objects.equals(followers, other.followers) && java.util.Objects.equals(source, other.source) && java.util.Objects.equals(issues, other.issues) && java.util.Objects.equals(wiki, other.wiki) && java.util.Objects.equals(discord, other.discord) && java.util.Objects.equals(releases, other.releases);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(body, gallery, license, published, updated, followers, source, issues, wiki, discord, releases); }
+
+		@Override public String toString() { return "Project[" + "body=" + body + ", " + "gallery=" + gallery + ", " + "license=" + license + ", " + "published=" + published + ", " + "updated=" + updated + ", " + "followers=" + followers + ", " + "source=" + source + ", " + "issues=" + issues + ", " + "wiki=" + wiki + ", " + "discord=" + discord + ", " + "releases=" + releases + "]"; }
+	}
 
 	private static final String API = "https://api.modrinth.com/v2/";
 	private static final long MAX_FILE = 1024L * 1024 * 1024;
@@ -82,11 +314,11 @@ public final class Modrinth {
 	/** İndirme yüzdesi; indirilmiyorsa -1. */
 	public static int progress(String id) { return PROGRESS.getOrDefault(id, -1); }
 
-	private static String gameVersion() { return SharedConstants.getCurrentVersion().name(); }
+	private static String gameVersion() { return Platform.game().minecraftVersion(); }
 
-	private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+	private static String enc(String s) { return Strings.urlEncode(s); }
 
-	private static String userAgent() { return "PatronLauncher-PClient/" + PClient.version; }
+	private static String userAgent() { return "PatronLauncher-PClient/" + Platform.game().modVersion(); }
 
 	private static JsonElement getJson(String url) throws IOException {
 		HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
@@ -94,19 +326,19 @@ public final class Modrinth {
 		c.setReadTimeout(15_000);
 		c.setRequestProperty("User-Agent", userAgent());
 		try (InputStream in = c.getInputStream()) {
-			return JsonParser.parseString(new String(in.readNBytes(8 * 1024 * 1024), StandardCharsets.UTF_8));
+			return new JsonParser().parse(new String(Http.readUpTo(in, 8 * 1024 * 1024), StandardCharsets.UTF_8));
 		} finally {
 			c.disconnect();
 		}
 	}
 
 	public static CompletableFuture<Page> search(Kind kind, String query, int offset) {
-		return search(kind, query, offset, query.isBlank() ? "downloads" : "relevance", List.of());
+		return search(kind, query, offset, Strings.isBlank(query) ? "downloads" : "relevance", Lists.of());
 	}
 
 	private static JsonArray facet(String... values) {
 		JsonArray group = new JsonArray();
-		for (String value : values) group.add(value);
+		for (String value : values) group.add(new com.google.gson.JsonPrimitive(value));
 		return group;
 	}
 
@@ -130,7 +362,7 @@ public final class Modrinth {
 			} catch (IOException e) {
 				throw new IllegalStateException(e);
 			}
-		}, Util.nonCriticalIoPool());
+		}, Async.io());
 	}
 
 	private static long number(JsonObject o, String key) {
@@ -140,7 +372,8 @@ public final class Modrinth {
 
 	private static List<String> strings(JsonObject o, String key) {
 		List<String> out = new ArrayList<>();
-		if (o.get(key) instanceof JsonArray list) list.forEach(e -> out.add(e.getAsString()));
+		JsonElement value = o.get(key);
+		if (value instanceof JsonArray) for (JsonElement e : (JsonArray) value) out.add(e.getAsString());
 		return out;
 	}
 
@@ -175,13 +408,15 @@ public final class Modrinth {
 					JsonObject g = e.getAsJsonObject();
 					gallery.add(new Shot(text(g, "url"), g.has("raw_url") ? text(g, "raw_url") : text(g, "url"), text(g, "title")));
 				}
-				String license = o.get("license") instanceof JsonObject l ? (text(l, "name").isEmpty() ? text(l, "id") : text(l, "name")) : "";
+				JsonElement licenseJson = o.get("license");
+				JsonObject l = licenseJson instanceof JsonObject ? (JsonObject) licenseJson : null;
+				String license = l != null ? (text(l, "name").isEmpty() ? text(l, "id") : text(l, "name")) : "";
 				return new Project(text(o, "body"), gallery, license, shortDate(text(o, "published")), shortDate(text(o, "updated")), number(o, "followers"),
 					text(o, "source_url"), text(o, "issues_url"), text(o, "wiki_url"), text(o, "discord_url"), releases(hit.id, hit.kind.loaders, ".zip"));
 			} catch (IOException e) {
 				throw new IllegalStateException(e);
 			}
-		}, Util.nonCriticalIoPool());
+		}, Async.io());
 	}
 
 	private static String text(JsonObject o, String key) {
@@ -203,7 +438,7 @@ public final class Modrinth {
 	private static Release latest(String project, String loaders, String extension) throws IOException {
 		List<Release> list = releases(project, loaders, extension);
 		if (list.isEmpty()) throw new IOException("Bu Minecraft sürümü için yayımlanmış dosya yok.");
-		return list.stream().filter(r -> r.type.equals("release")).findFirst().orElse(list.getFirst());
+		return list.stream().filter(r -> r.type.equals("release")).findFirst().orElse(list.get(0));
 	}
 
 	private static void download(Remote r, Path dir, String id) throws IOException, NoSuchAlgorithmException {
@@ -234,7 +469,7 @@ public final class Modrinth {
 		} finally {
 			c.disconnect();
 		}
-		if (!HexFormat.of().formatHex(digest.digest()).equalsIgnoreCase(r.sha512)) {
+		if (!Strings.hex(digest.digest()).equalsIgnoreCase(r.sha512)) {
 			Files.deleteIfExists(temp);
 			throw new IOException("Dosya doğrulanamadı (SHA-512 eşleşmiyor).");
 		}
@@ -243,19 +478,19 @@ public final class Modrinth {
 
 	// ---------------- Kurulu paketler ----------------
 
-	private static Path registry() { return FabricLoader.getInstance().getConfigDir().resolve("pclient").resolve("modrinth.json"); }
+	private static Path registry() { return Platform.configDir().resolve("pclient").resolve("modrinth.json"); }
 
-	private static Path folder(Kind kind) { return Minecraft.getInstance().gameDirectory.toPath().resolve(kind.folder); }
+	private static Path folder(Kind kind) { return Platform.game().gameDir().resolve(kind.folder); }
 
 	private static synchronized Map<String, JsonObject> records() {
 		if (installed != null) return installed;
 		installed = new LinkedHashMap<>();
 		try {
 			if (Files.isRegularFile(registry()))
-				for (var e : JsonParser.parseString(Files.readString(registry(), StandardCharsets.UTF_8)).getAsJsonObject().entrySet())
-					if (e.getValue() instanceof JsonObject o) installed.put(e.getKey(), o);
+				for (java.util.Map.Entry<String, JsonElement> e : new JsonParser().parse(new String(Files.readAllBytes(registry()), StandardCharsets.UTF_8)).getAsJsonObject().entrySet())
+					if (e.getValue() instanceof JsonObject) installed.put(e.getKey(), (JsonObject) e.getValue());
 		} catch (IOException | RuntimeException e) {
-			PClient.LOG.warn("modrinth.json okunamadı", e);
+			Platform.log().warn("modrinth.json okunamadı", e);
 		}
 		return installed;
 	}
@@ -265,9 +500,9 @@ public final class Modrinth {
 		records().forEach(root::add);
 		try {
 			Files.createDirectories(registry().getParent());
-			Files.writeString(registry(), GSON.toJson(root), StandardCharsets.UTF_8);
+			Files.write(registry(), (GSON.toJson(root)).getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
-			PClient.LOG.warn("modrinth.json yazılamadı", e);
+			Platform.log().warn("modrinth.json yazılamadı", e);
 		}
 	}
 
@@ -282,10 +517,10 @@ public final class Modrinth {
 
 	public static synchronized List<Hit> installedHits() {
 		List<Hit> out = new ArrayList<>();
-		for (var e : records().entrySet()) {
+		for (Map.Entry<String, JsonObject> e : records().entrySet()) {
 			if (installedFile(e.getKey()) == null) continue;
 			JsonObject o = e.getValue();
-			out.add(new Hit(e.getKey(), text(o, "title"), text(o, "author"), text(o, "description"), text(o, "icon"), 0, 0, List.of(), Kind.valueOf(text(o, "kind"))));
+			out.add(new Hit(e.getKey(), text(o, "title"), text(o, "author"), text(o, "description"), text(o, "icon"), 0, 0, Lists.of(), Kind.valueOf(text(o, "kind"))));
 		}
 		return out;
 	}
@@ -365,7 +600,7 @@ public final class Modrinth {
 			} finally {
 				PROGRESS.remove(hit.id);
 			}
-		}, Util.nonCriticalIoPool());
+		}, Async.io());
 	}
 
 	public static synchronized void remove(Hit hit) {
@@ -384,26 +619,18 @@ public final class Modrinth {
 	private static String packId(String file) { return "file/" + file; }
 
 	public static boolean resourceActive(String file) {
-		return Minecraft.getInstance().getResourcePackRepository().getSelectedIds().contains(packId(file));
+		return Platform.game().resourcePackActive(packId(file));
 	}
 
 	/** Kaynak paketini açar/kapatır ve kaynakları oyunda hemen yeniden yükler. */
 	public static void toggleResource(String file) {
-		Minecraft mc = Minecraft.getInstance();
-		var repository = mc.getResourcePackRepository();
-		repository.reload();
 		String id = packId(file);
-		if (repository.getSelectedIds().contains(id)) repository.removePack(id);
-		else if (!repository.addPack(id)) {
-			error = id;
-			return;
-		}
-		mc.options.updateResourcePacks(repository);
+		if (!Platform.game().toggleResourcePack(id)) error = id;
 	}
 
-	public static boolean irisLoaded() { return FabricLoader.getInstance().isModLoaded("iris"); }
+	public static boolean irisLoaded() { return Platform.game().isModLoaded("iris"); }
 
-	public static boolean sodiumLoaded() { return FabricLoader.getInstance().isModLoaded("sodium"); }
+	public static boolean sodiumLoaded() { return Platform.game().isModLoaded("sodium"); }
 
 	/** Iris indirildi, etkinleşmesi için oyun yeniden başlatılmalı. */
 	public static boolean irisInstalled() { return irisInstalled; }
@@ -450,7 +677,7 @@ public final class Modrinth {
 			config.getClass().getMethod("save").invoke(config);
 			Class.forName("net.irisshaders.iris.Iris").getMethod("reload").invoke(null);
 		} catch (ReflectiveOperationException e) {
-			PClient.LOG.warn("Shader değiştirilemedi", e);
+			Platform.log().warn("Shader değiştirilemedi", e);
 			error = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
 		}
 	}

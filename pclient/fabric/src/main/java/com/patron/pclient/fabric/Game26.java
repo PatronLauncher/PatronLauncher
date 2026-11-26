@@ -1,6 +1,10 @@
 package com.patron.pclient.fabric;
 
+import com.mojang.blaze3d.Blaze3D;
+import com.patron.pclient.PClient;
 import com.patron.pclient.platform.Game;
+import java.net.URI;
+import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Path;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.SharedConstants;
@@ -20,4 +24,23 @@ public final class Game26 implements Game {
 	@Override public int fps() { return mc().getFps(); }
 	@Override public boolean isKeyDown(int key) { return key != InputConstants.UNKNOWN.getValue() && InputConstants.isKeyDown(key); }
 	@Override public String keyName(int key) { return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString(); }
+	@Override public void execute(Runnable task) { mc().execute(task); }
+	@Override public void openUri(String uri) { Blaze3D.openUri(URI.create(uri)); }
+	@Override public void openPath(Path path) { Blaze3D.openPath(path); }
+	@Override public boolean isModLoaded(String modId) { return FabricLoader.getInstance().isModLoaded(modId); }
+	@Override public String modVersion() { return PClient.version; }
+	@Override public boolean resourcePackActive(String id) { return mc().getResourcePackRepository().getSelectedIds().contains(id); }
+
+	@Override public boolean toggleResourcePack(String id) {
+		var repository = mc().getResourcePackRepository();
+		repository.reload();
+		if (repository.getSelectedIds().contains(id)) repository.removePack(id);
+		else if (!repository.addPack(id)) return false;
+		mc().options.updateResourcePacks(repository);
+		return true;
+	}
+
+	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) {
+		SessionSwap.run(name, uuid, token, xuid, local, done);
+	}
 }

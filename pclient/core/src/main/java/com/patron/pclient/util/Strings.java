@@ -18,4 +18,20 @@ public final class Strings {
 	}
 
 	public static boolean isBlank(String s) { return strip(s).isEmpty(); }
+
+	/** HexFormat.of().formatHex (Java 17) karşılığı: küçük harfli onaltılık. */
+	public static String hex(byte[] bytes) {
+		StringBuilder b = new StringBuilder(bytes.length * 2);
+		for (byte x : bytes) b.append(Character.forDigit(x >> 4 & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+		return b.toString();
+	}
+
+	/** URLEncoder.encode(s, UTF_8) (Java 10) karşılığı. */
+	public static String urlEncode(String s) {
+		try {
+			return java.net.URLEncoder.encode(s, "UTF-8");
+		} catch (java.io.UnsupportedEncodingException e) {
+			throw new IllegalStateException(e);
+		}
+	}
 }

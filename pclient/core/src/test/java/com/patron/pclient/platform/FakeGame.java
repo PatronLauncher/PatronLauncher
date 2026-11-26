@@ -29,4 +29,12 @@ public class FakeGame implements Game {
 	@Override public int fps() { return 60; }
 	@Override public boolean isKeyDown(int key) { return keysDown.contains(key); }
 	@Override public String keyName(int key) { return Keys.name(key); }
+	@Override public void execute(Runnable task) { task.run(); }
+	@Override public void openUri(String uri) {}
+	@Override public void openPath(Path path) {}
+	@Override public boolean isModLoaded(String modId) { return false; }
+	@Override public String modVersion() { return "test"; }
+	@Override public boolean resourcePackActive(String id) { return false; }
+	@Override public boolean toggleResourcePack(String id) { return true; }
+	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) { done.run(); }
 }
