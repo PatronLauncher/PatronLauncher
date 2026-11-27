@@ -2,7 +2,6 @@ package com.patron.pclient.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.patron.pclient.modules.InterfaceModules;
-import com.patron.pclient.modules.PerformanceModules;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.gui.components.toasts.Toast;
@@ -43,7 +42,8 @@ public final class RenderLimitMixins {
 	public abstract static class Entities {
 		@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 		private void pclient$limit(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick, CallbackInfoReturnable<Boolean> cir) {
-			if (PerformanceModules.FpsBoost.skipEntity(entity, camX, camY, camZ)) cir.setReturnValue(false);
+			if (com.patron.pclient.platform.Hooks.fpsBoost() && com.patron.pclient.platform.Hooks.skipEntity(entity instanceof net.minecraft.world.entity.player.Player,
+				entity instanceof net.minecraft.world.entity.decoration.ArmorStand, entity.distanceToSqr(camX, camY, camZ))) cir.setReturnValue(false);
 		}
 	}
 
@@ -51,7 +51,8 @@ public final class RenderLimitMixins {
 	public abstract static class BlockEntities {
 		@Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
 		private void pclient$limit(BlockEntity blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay overlay, boolean flag, CallbackInfoReturnable<Object> cir) {
-			if (PerformanceModules.FpsBoost.skipBlockEntity(blockEntity)) cir.setReturnValue(null);
+			if (com.patron.pclient.platform.Hooks.fpsBoost() && com.patron.pclient.platform.Hooks.skipBlockEntity(blockEntity instanceof net.minecraft.world.level.block.entity.BeaconBlockEntity,
+				blockEntity.getBlockPos().getX(), blockEntity.getBlockPos().getY(), blockEntity.getBlockPos().getZ())) cir.setReturnValue(null);
 		}
 	}
 
@@ -59,7 +60,7 @@ public final class RenderLimitMixins {
 	public abstract static class Particles {
 		@Inject(method = "add", at = @At("HEAD"), cancellable = true)
 		private void pclient$limit(Particle particle, CallbackInfo ci) {
-			if (PerformanceModules.Particles.drop()) ci.cancel();
+			if (com.patron.pclient.platform.Hooks.dropParticle()) ci.cancel();
 		}
 	}
 

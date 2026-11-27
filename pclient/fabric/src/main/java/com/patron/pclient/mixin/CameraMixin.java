@@ -1,7 +1,5 @@
 package com.patron.pclient.mixin;
 
-import com.patron.pclient.modules.CameraModules;
-import com.patron.pclient.modules.ZoomModule;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,13 +15,12 @@ public abstract class CameraMixin {
 
 	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
 	private void pclient$zoom(float partialTick, CallbackInfoReturnable<Float> cir) {
-		cir.setReturnValue(ZoomModule.instance().modifyFov(cir.getReturnValueF()));
+		cir.setReturnValue(com.patron.pclient.platform.Hooks.zoomFov(cir.getReturnValueF()));
 	}
 
 	@Redirect(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
 	private void pclient$freelook(Camera camera, float yRot, float xRot) {
-		CameraModules.Freelook f = CameraModules.Freelook.instance();
-		if (f.active()) setRotation(f.yaw(), f.pitch());
+		if (com.patron.pclient.platform.Hooks.freelook()) setRotation(com.patron.pclient.platform.Hooks.freelookYaw(), com.patron.pclient.platform.Hooks.freelookPitch());
 		else setRotation(yRot, xRot);
 	}
 }

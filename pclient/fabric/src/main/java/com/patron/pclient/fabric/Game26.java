@@ -356,4 +356,78 @@ public final class Game26 implements Game {
 		}
 		return out;
 	}
+
+	@Override public boolean smoothCamera() { return mc().options.smoothCamera; }
+
+	@Override public void setSmoothCamera(boolean on) { mc().options.smoothCamera = on; }
+
+	@Override public String cameraView() {
+		var type = mc().options.getCameraType();
+		return type == net.minecraft.client.CameraType.FIRST_PERSON ? "first" : type == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? "front" : "back";
+	}
+
+	@Override public void setCameraView(String view) {
+		mc().options.setCameraType(view.equals("first") ? net.minecraft.client.CameraType.FIRST_PERSON
+			: view.equals("front") ? net.minecraft.client.CameraType.THIRD_PERSON_FRONT : net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+	}
+
+	@Override public double[] cameraPos() {
+		var camera = mc().gameRenderer.mainCamera();
+		if (!camera.isInitialized()) return null;
+		var p = camera.position();
+		return new double[] { p.x, p.y, p.z };
+	}
+
+	private final org.joml.Matrix4f projMatrix = new org.joml.Matrix4f();
+	private final org.joml.Vector4f projVec = new org.joml.Vector4f();
+
+	@Override public int[] project(double x, double y, double z, int screenWidth, int screenHeight) {
+		var cam = mc().gameRenderer.mainCamera();
+		if (!cam.isInitialized()) return null;
+		cam.getViewRotationProjectionMatrix(projMatrix);
+		var cp = cam.position();
+		projVec.set((float) (x - cp.x), (float) (y - cp.y), (float) (z - cp.z), 1f);
+		projMatrix.transform(projVec);
+		if (projVec.w <= 0.05f) return null;
+		float nx = projVec.x / projVec.w, ny = projVec.y / projVec.w;
+		if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) return null;
+		return new int[] { Math.round((nx + 1) / 2 * screenWidth), Math.round((1 - ny) / 2 * screenHeight) };
+	}
+
+	@Override public void actionBar(String text) {
+		if (mc().player != null) mc().player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(text));
+	}
+
+	private static Identifier debugEntry(String entry) {
+		return entry.equals("entity_hitboxes") ? net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES
+			: net.minecraft.client.gui.components.debug.DebugScreenEntries.CHUNK_BORDERS;
+	}
+
+	@Override public Object debugStatus(String entry) {
+		var entries = mc().debugEntries;
+		return entries == null ? null : entries.getStatus(debugEntry(entry));
+	}
+
+	@Override public void forceDebug(String entry) {
+		var entries = mc().debugEntries;
+		if (entries == null) return;
+		var on = net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.ALWAYS_ON;
+		if (entries.getStatus(debugEntry(entry)) != on) entries.setStatus(debugEntry(entry), on);
+	}
+
+	@Override public void setDebugStatus(String entry, Object status) {
+		var entries = mc().debugEntries;
+		if (entries != null) entries.setStatus(debugEntry(entry), (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) status);
+	}
+
+	@Override public void clearWeather() {
+		var level = mc().level;
+		if (level == null) return;
+		level.setRainLevel(0);
+		level.setThunderLevel(0);
+	}
+
+	@Override public float attackStrength() { return mc().player == null ? 1f : mc().player.getAttackStrengthScale(0f); }
+
+	@Override public boolean chatScreenOpen() { return mc().gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen; }
 }

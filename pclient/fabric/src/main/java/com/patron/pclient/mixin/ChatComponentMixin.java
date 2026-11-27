@@ -1,7 +1,6 @@
 package com.patron.pclient.mixin;
 
 import com.patron.pclient.modules.InterfaceModules;
-import com.patron.pclient.modules.VisualModules;
 import java.util.List;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
@@ -32,7 +31,9 @@ public abstract class ChatComponentMixin {
 		}
 		// Rozet önce eklenir; saat damgasındaki ":" gönderen kısmını şaşırtmasın.
 		Component badged = com.patron.pclient.modules.PClientBadge.chat(message);
-		return VisualModules.ChatTweaks.decorate(InterfaceModules.ChatPlus.decorate(badged, repeat));
+		Component decorated = InterfaceModules.ChatPlus.decorate(badged, repeat);
+		String time = com.patron.pclient.platform.Hooks.chatTimePrefix();
+		return time == null || decorated == null ? decorated : Component.literal(time).withColor(com.patron.pclient.platform.Hooks.chatTimeColor()).append(decorated.copy());
 	}
 
 	@ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100))

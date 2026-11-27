@@ -148,4 +148,19 @@ public class FakeGame implements Game {
 	@Override public ItemInfo item(String id) { return null; }
 	@Override public void trackTnt(double range) {}
 	@Override public java.util.List<int[]> tntMarks(int screenWidth, int screenHeight) { return new java.util.ArrayList<>(); }
+	public boolean smoothCamera;
+	public String cameraView = "first";
+	@Override public boolean smoothCamera() { return smoothCamera; }
+	@Override public void setSmoothCamera(boolean on) { smoothCamera = on; }
+	@Override public String cameraView() { return cameraView; }
+	@Override public void setCameraView(String view) { cameraView = view; }
+	@Override public double[] cameraPos() { return inWorld ? new double[] { 0, 65.6, 0 } : null; }
+	@Override public int[] project(double x, double y, double z, int screenWidth, int screenHeight) { return null; }
+	@Override public void actionBar(String text) { calls.add("actionbar " + text); }
+	@Override public Object debugStatus(String entry) { return null; }
+	@Override public void forceDebug(String entry) {}
+	@Override public void setDebugStatus(String entry, Object status) {}
+	@Override public void clearWeather() {}
+	@Override public float attackStrength() { return 1f; }
+	@Override public boolean chatScreenOpen() { return false; }
 }

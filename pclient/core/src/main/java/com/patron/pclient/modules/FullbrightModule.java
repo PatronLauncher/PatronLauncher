@@ -1,5 +1,6 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;

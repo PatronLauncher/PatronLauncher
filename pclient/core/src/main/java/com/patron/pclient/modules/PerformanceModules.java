@@ -1,18 +1,12 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.setting.BoolSetting;
 import com.patron.pclient.module.setting.SliderSetting;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Kare hızını artıran modüller. Bu yollar kare başına binlerce kez çağrılır; bu yüzden değerler
@@ -48,24 +42,27 @@ public final class PerformanceModules {
 
 		@Override public void tick() {
 			refreshLimits();
-			var camera = Minecraft.getInstance().gameRenderer.mainCamera();
-			if (!camera.isInitialized()) return;
-			Vec3 p = camera.position();
-			camX = p.x;
-			camY = p.y;
-			camZ = p.z;
+			double[] p = Platform.game().cameraPos();
+			if (p == null) return;
+			camX = p[0];
+			camY = p[1];
+			camZ = p[2];
 		}
 
-		public static boolean skipEntity(Entity entity, double camX, double camY, double camZ) {
-			if (!on || entity instanceof Player) return false;
-			if (hideStands && entity instanceof ArmorStand) return true;
-			return entity.distanceToSqr(camX, camY, camZ) > entitySq;
+		/** Modül açık mı (karışımlar pahalı okumaları yalnızca o zaman yapar). */
+		public static boolean active() { return on; }
+
+		/** Varlık çizilmesin mi? Tür ve kameraya uzaklığın karesi sürüm katmanından gelir. */
+		public static boolean skipEntity(boolean player, boolean armorStand, double distanceSq) {
+			if (!on || player) return false;
+			if (hideStands && armorStand) return true;
+			return distanceSq > entitySq;
 		}
 
-		public static boolean skipBlockEntity(BlockEntity blockEntity) {
-			if (!on || blockEntity instanceof BeaconBlockEntity) return false;
-			BlockPos pos = blockEntity.getBlockPos();
-			double dx = pos.getX() + 0.5 - camX, dy = pos.getY() + 0.5 - camY, dz = pos.getZ() + 0.5 - camZ;
+		/** Blok varlığı (blok konumu x, y, z) çizilmesin mi? İşaret ışıkları her zaman çizilir. */
+		public static boolean skipBlockEntity(boolean beacon, int x, int y, int z) {
+			if (!on || beacon) return false;
+			double dx = x + 0.5 - camX, dy = y + 0.5 - camY, dz = z + 0.5 - camZ;
 			return dx * dx + dy * dy + dz * dz > blockSq;
 		}
 	}

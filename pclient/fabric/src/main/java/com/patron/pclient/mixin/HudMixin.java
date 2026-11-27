@@ -2,7 +2,6 @@ package com.patron.pclient.mixin;
 
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.modules.InterfaceModules;
-import com.patron.pclient.modules.VisualModules;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -32,7 +31,7 @@ public abstract class HudMixin {
 	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */
 	@Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
 	private void pclient$crosshair(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
-		if (VisualModules.Crosshair.replacesVanilla()) ci.cancel();
+		if (com.patron.pclient.platform.Hooks.customCrosshair()) ci.cancel();
 	}
 
 	@Unique private boolean pclient$scoreboardScaled, pclient$bossScaled;

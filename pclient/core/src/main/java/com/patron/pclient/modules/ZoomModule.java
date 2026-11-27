@@ -1,17 +1,18 @@
 package com.patron.pclient.modules;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.patron.pclient.platform.Keys;
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.module.setting.BoolSetting;
 import com.patron.pclient.module.setting.KeySetting;
 import com.patron.pclient.module.setting.SliderSetting;
-import net.minecraft.client.Minecraft;
 
 /** Basılı tutulan tuşla yakınlaştırma; tekerlekle oran ayarlanır. Görüş alanı Camera karışımında değişir. */
 public final class ZoomModule extends Module {
-	public final KeySetting key = add(new KeySetting("key", "setting.key", InputConstants.KEY_C));
+	public final KeySetting key = add(new KeySetting("key", "setting.key", Keys.C));
 	public final SliderSetting factor = add(new SliderSetting("factor", "setting.zoomFactor", 4, 2, 10, 0.5, "%.1fx"));
 	public final BoolSetting smooth = add(new BoolSetting("smooth", "setting.cinematic", true));
 	public final BoolSetting scroll = add(new BoolSetting("scroll", "setting.scrollAdjust", true));
@@ -29,8 +30,7 @@ public final class ZoomModule extends Module {
 
 	/** Tuş basılı ve oyun ekranında mıyız? */
 	public boolean zooming() {
-		Minecraft mc = Minecraft.getInstance();
-		return isEnabled() && mc.player != null && mc.gui.screen() == null && key.isDown();
+		return isEnabled() && Platform.game().player() != null && !Platform.game().screenOpen() && key.isDown();
 	}
 
 	/** Camera.calculateFov dönüş değerine uygulanır. */
@@ -58,20 +58,19 @@ public final class ZoomModule extends Module {
 	}
 
 	@Override public void tick() {
-		Minecraft mc = Minecraft.getInstance();
 		boolean z = zooming();
 		if (z && !wasZooming && smooth.on()) {
-			savedSmooth = mc.options.smoothCamera;
-			mc.options.smoothCamera = true;
+			savedSmooth = Platform.game().smoothCamera();
+			Platform.game().setSmoothCamera(true);
 		} else if (!z && wasZooming && savedSmooth != null) {
-			mc.options.smoothCamera = savedSmooth;
+			Platform.game().setSmoothCamera(savedSmooth);
 			savedSmooth = null;
 		}
 		wasZooming = z;
 	}
 
 	@Override protected void onDisable() {
-		if (savedSmooth != null) Minecraft.getInstance().options.smoothCamera = savedSmooth;
+		if (savedSmooth != null) Platform.game().setSmoothCamera(savedSmooth);
 		savedSmooth = null;
 		wasZooming = false;
 		progress = 0;

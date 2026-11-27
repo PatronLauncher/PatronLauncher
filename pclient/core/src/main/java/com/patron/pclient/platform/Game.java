@@ -187,4 +187,40 @@ public interface Game {
 
 	/** Toplanan TNT'lerin ekrandaki yeri ve kalan fitili: {x, y, fuseTicks}; ekran dışındakiler yok. */
 	java.util.List<int[]> tntMarks(int screenWidth, int screenHeight);
+
+	/** Oyunun "Sinematik Kamera" ayarı (yakınlaştırırken yumuşatma). */
+	boolean smoothCamera();
+
+	void setSmoothCamera(boolean on);
+
+	/** Kamera görünümü: "first" | "back" | "front". */
+	String cameraView();
+
+	void setCameraView(String view);
+
+	/** Kameranın dünyadaki konumu {x, y, z}; kamera hazır değilken null. */
+	double[] cameraPos();
+
+	/** Dünyadaki noktanın ekrandaki yeri {x, y}; kameranın arkasında ya da ekran dışındaysa null. */
+	int[] project(double x, double y, double z, int screenWidth, int screenHeight);
+
+	/** Araç çubuğunda (hotbar üstü) kısa mesaj. */
+	void actionBar(String text);
+
+	/** Hata ayıklama görüntüsünün ("entity_hitboxes" | "chunk_borders") durumu (sürüm katmanının nesnesi); yoksa null. */
+	Object debugStatus(String entry);
+
+	/** Görüntüyü hep açık yapar. */
+	void forceDebug(String entry);
+
+	void setDebugStatus(String entry, Object status);
+
+	/** Yağmuru ve fırtınayı yalnızca bu ekranda kaldırır. */
+	void clearWeather();
+
+	/** Saldırı bekleme süresi (0..1; 1 hazır). */
+	float attackStrength();
+
+	/** Açık ekran sohbet ekranı mı. */
+	boolean chatScreenOpen();
 }
