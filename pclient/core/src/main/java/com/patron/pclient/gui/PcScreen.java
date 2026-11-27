@@ -27,6 +27,8 @@ import java.util.function.IntConsumer;
  */
 public abstract class PcScreen implements ScreenRef {
 	protected final ScreenRef parent;
+	/** Sürüm katmanının bu ekranı barındıran nesnesi (ör. 26.3 HostScreen); ekranla birlikte yaşar ve ölür. */
+	public Object host;
 	protected final String title;
 	protected int width, height;
 	private final List<Hit> hits = new ArrayList<>();
@@ -236,8 +238,9 @@ public abstract class PcScreen implements ScreenRef {
 			open(new PClientFriendsScreen(this, Social.takeLastIncoming()));
 			return true;
 		}
-		if (key == Keys.ESCAPE && shouldCloseOnEsc()) {
-			onClose();
+		// ESC her zaman burada biter: kapanmayan ekranda (ana menü) yutulur, sürüm katmanı vanilla'ya iletmez.
+		if (key == Keys.ESCAPE) {
+			if (shouldCloseOnEsc()) onClose();
 			return true;
 		}
 		return false;

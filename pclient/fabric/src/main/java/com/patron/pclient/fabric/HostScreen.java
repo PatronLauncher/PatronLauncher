@@ -5,8 +5,6 @@ import com.patron.pclient.gui.MenuThemes;
 import com.patron.pclient.gui.MessageToasts;
 import com.patron.pclient.gui.PcScreen;
 import com.patron.pclient.platform.Keys;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -19,7 +17,6 @@ import net.minecraft.network.chat.Component;
  * Yalnızca Minecraft'a özgü kısımlar (dönen manzara, bulanıklaştırma, mesaj bildirimleri) burada kalır.
  */
 public final class HostScreen extends Screen {
-	private static final Map<PcScreen, HostScreen> HOSTS = new WeakHashMap<>();
 	private final PcScreen screen;
 
 	private HostScreen(PcScreen screen) {
@@ -29,7 +26,11 @@ public final class HostScreen extends Screen {
 
 	/** Çekirdek ekranın (varsa mevcut) barındırıcısı; aynı ekran için hep aynı Minecraft ekranı döner. */
 	public static synchronized HostScreen of(PcScreen screen) {
-		return HOSTS.computeIfAbsent(screen, HostScreen::new);
+		// Ekranın kendi alanında tutulur: statik bir haritada (WeakHashMap değeri anahtarı tuttuğu için) hiç silinmiyordu.
+		if (screen.host instanceof HostScreen) return (HostScreen) screen.host;
+		HostScreen host = new HostScreen(screen);
+		screen.host = host;
+		return host;
 	}
 
 	public PcScreen screen() { return screen; }
@@ -37,6 +38,9 @@ public final class HostScreen extends Screen {
 	@Override protected void init() { screen.resize(width, height); }
 
 	@Override public boolean isPauseScreen() { return screen.isPauseScreen(); }
+
+	/** ESC'yi çekirdek ekran işler (kapanmayan ana menüde yutar). */
+	@Override public boolean shouldCloseOnEsc() { return false; }
 
 	@Override public void tick() { screen.tick(); }
 

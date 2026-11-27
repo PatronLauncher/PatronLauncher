@@ -82,6 +82,8 @@ public final class PClientTitleScreen extends PcScreen {
 	private static final int SIDE_MIN = 140, SIDE_MAX = 210;
 	/** Soldaki 3D oyuncu modeli (sürükleyerek döndürülür). */
 	private PlayerModel model;
+	/** Launcher sorguları ekran başına bir kez (yeniden boyutlanınca ya da alt ekrandan dönünce tekrarlanmaz). */
+	private boolean refreshed;
 	/** Haber listesinin kaydırması ve son çizildiği alan (tekerlek için). */
 	private int newsScroll, newsMax, newsX1, newsX2, newsY1, newsY2;
 
@@ -89,8 +91,11 @@ public final class PClientTitleScreen extends PcScreen {
 		super.init();
 		if (model == null) model = Platform.game().playerModel();
 		// Giriş durumu hemen sorulur: cevap gelene kadar "bağlanıyor" görünür (girişli oyuncuya "giriş yap" gösterilmez).
-		Patron.refresh();
-		Social.refreshFriends();
+		if (!refreshed) {
+			refreshed = true;
+			Patron.refresh();
+			Social.refreshFriends();
+		}
 	}
 
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {

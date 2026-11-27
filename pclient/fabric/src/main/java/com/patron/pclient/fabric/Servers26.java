@@ -22,9 +22,15 @@ final class Servers26 {
 	private Servers26() {}
 
 	/** Aynı ServerData için hep aynı kayıt (ekranlar seçimi kimlikle karşılaştırır). */
-	private static final Map<ServerData, Entry> ENTRIES = new WeakHashMap<>();
+	private static final Map<ServerData, java.lang.ref.WeakReference<Entry>> ENTRIES = new WeakHashMap<>();
 
-	static synchronized Entry wrap(ServerData d) { return ENTRIES.computeIfAbsent(d, Entry::new); }
+	/** Değer zayıf tutulur: kayıt sunucu nesnesini tuttuğu için güçlü değer haritayı hiç boşaltmazdı. */
+	static synchronized Entry wrap(ServerData d) {
+		java.lang.ref.WeakReference<Entry> ref = ENTRIES.get(d);
+		Entry e = ref == null ? null : ref.get();
+		if (e == null) ENTRIES.put(d, new java.lang.ref.WeakReference<>(e = new Entry(d)));
+		return e;
+	}
 
 	static ServerData data(ServerEntry e) { return ((Entry) e).data; }
 

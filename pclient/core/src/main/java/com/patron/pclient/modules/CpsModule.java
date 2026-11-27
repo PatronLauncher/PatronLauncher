@@ -17,7 +17,7 @@ public final class CpsModule extends HudModule {
 
 	public static synchronized void click(int button) {
 		long now = System.currentTimeMillis();
-		// Düğme numaraları sürüm katmanında Keys (GLFW) değerlerine çevrilir.
+		// Düğme numaraları çekirdeğin Keys (SDL) değerleridir; başka kod kullanan sürüm katmanları çevirir.
 		if (button == Keys.MOUSE_LEFT) LEFT.addLast(now);
 		else if (button == Keys.MOUSE_RIGHT) RIGHT.addLast(now);
 	}

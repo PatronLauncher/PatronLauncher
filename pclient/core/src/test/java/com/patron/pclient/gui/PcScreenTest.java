@@ -77,6 +77,18 @@ public class PcScreenTest {
 		assertEquals(1, screens.opened);
 	}
 
+	/** Ana menü gibi ESC ile kapanmayan ekran ESC'yi tüketir; sürüm katmanı onu vanilla'ya (kapat → yeniden kur) iletmez. */
+	@Test
+	void escapeOnAScreenThatStaysOpenIsConsumed() {
+		FakeScreens screens = install();
+		PcScreen title = new OneButton() {
+			@Override protected boolean shouldCloseOnEsc() { return false; }
+		};
+		title.resize(640, 360);
+		assertEquals(true, title.keyPressed(Keys.ESCAPE, 0, 0));
+		assertEquals(0, screens.opened);
+	}
+
 	/** Arkadaş tuşu (U) PClient menülerinde de mesajları açar; metin kutusuna yazarken harf olarak kalır. */
 	@Test
 	void friendsKeyOpensMessagesUnlessTyping() {

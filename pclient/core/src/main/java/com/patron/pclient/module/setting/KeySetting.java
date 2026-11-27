@@ -5,7 +5,7 @@ import com.google.gson.JsonPrimitive;
 import com.patron.pclient.platform.Keys;
 import com.patron.pclient.platform.Platform;
 
-/** Klavye tuşu (GLFW tuş kodu; eski sürüm katmanları kendi kodlarını çevirir). */
+/** Klavye tuşu (çekirdeğin SDL scancode değeri, bkz. Keys; GLFW/LWJGL 2 kullanan sürüm katmanları çevirir). */
 public final class KeySetting extends Setting<Integer> {
 	public KeySetting(String id, String labelKey, int fallback) { super(id, labelKey, fallback); }
 

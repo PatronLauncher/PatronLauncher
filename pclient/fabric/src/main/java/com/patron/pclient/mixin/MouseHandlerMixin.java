@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MouseHandlerMixin {
 	@Inject(method = "onButton", at = @At("HEAD"))
 	private void pclient$onButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-		// 26.3 SDL düğme numaraları çekirdeğin (GLFW) değerlerine çevrilir.
+		// 26.3 düğme numaraları zaten çekirdeğin (SDL) değerleri; eşleme açık kalsın diye yazılır.
 		int b = info.button();
 		if (action == InputConstants.PRESS) CpsModule.click(b == InputConstants.MOUSE_BUTTON_LEFT ? com.patron.pclient.platform.Keys.MOUSE_LEFT
 			: b == InputConstants.MOUSE_BUTTON_RIGHT ? com.patron.pclient.platform.Keys.MOUSE_RIGHT : -1);

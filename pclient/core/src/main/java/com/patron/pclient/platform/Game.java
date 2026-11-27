@@ -21,7 +21,7 @@ public interface Game {
 
 	int fps();
 
-	/** Klavye tuşu şu an basılı mı (GLFW kodu). */
+	/** Klavye tuşu şu an basılı mı (çekirdeğin SDL kodu; sürüm katmanı kendi koduna çevirir). */
 	boolean isKeyDown(int key);
 
 	/** Tuşun oyundaki görünen adı (oyunun diliyle). */

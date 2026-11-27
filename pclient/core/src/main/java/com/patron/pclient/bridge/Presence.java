@@ -49,6 +49,8 @@ public final class Presence {
 		String json = body.toString();
 		return Async.io(() -> Http.request("POST", url + "/v1/presence", json, null, 5_000, 8_000)).thenApply(response -> {
 			Set<UUID> found = new HashSet<>();
+			// Ağ hatası (status -1) sorguyu düşürür: sync son bilinen listeyi korur, rozetler kesintide kaybolmaz.
+			if (response.status < 0) throw new IllegalStateException("varlık sunucusuna ulaşılamadı");
 			if (response.status != 200) return found;
 			for (JsonElement e : new JsonParser().parse(response.body).getAsJsonObject().getAsJsonArray("online")) {
 				UUID id = UUID.fromString(e.getAsString());
