@@ -16,15 +16,19 @@ import org.junit.jupiter.api.Test;
 public class PcScreenTest {
 	public static final class FakeScreens implements Screens {
 		int opened;
+		ScreenRef last;
 
-		@Override public void open(ScreenRef screen) { opened++; }
+		@Override public void open(ScreenRef screen) {
+			opened++;
+			last = screen;
+		}
 		@Override public ScreenRef current() { return null; }
 		@Override public void close() {}
 		@Override public ScreenRef vanilla(String which) { return null; }
 		@Override public void playClick() {}
 	}
 
-	static final class OneButton extends PcScreen {
+	static class OneButton extends PcScreen {
 		int clicks, inits;
 
 		OneButton() { super("title.modules", null); }
@@ -71,6 +75,26 @@ public class PcScreenTest {
 		// İkinci ESC ekranı kapatır: üst ekran (burada yok, yani oyun) açılır.
 		s.keyPressed(Keys.ESCAPE, 0, 0);
 		assertEquals(1, screens.opened);
+	}
+
+	/** Arkadaş tuşu (U) PClient menülerinde de mesajları açar; metin kutusuna yazarken harf olarak kalır. */
+	@Test
+	void friendsKeyOpensMessagesUnlessTyping() {
+		FakeScreens screens = install();
+		com.patron.pclient.config.PClientConfig.get().friendsKey = Keys.U;
+		OneButton s = new OneButton();
+		s.resize(640, 360);
+		s.keyPressed(Keys.U, 0, 0);
+		assertEquals(PClientFriendsScreen.class, screens.last.getClass());
+
+		final PcTextField field = new PcTextField(16, "");
+		PcScreen typing = new OneButton() {
+			@Override protected void init() { focus(field); }
+		};
+		typing.resize(640, 360);
+		screens.last = null;
+		typing.keyPressed(Keys.U, 0, 0);
+		assertEquals(null, screens.last);
 	}
 
 	@Test

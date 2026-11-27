@@ -88,7 +88,9 @@ public final class PClientTitleScreen extends PcScreen {
 	@Override protected void init() {
 		super.init();
 		if (model == null) model = Platform.game().playerModel();
-		if (Patron.state() == Patron.State.SIGNED_IN) Social.refreshFriends();
+		// Giriş durumu hemen sorulur: cevap gelene kadar "bağlanıyor" görünür (girişli oyuncuya "giriş yap" gösterilmez).
+		Patron.refresh();
+		Social.refreshFriends();
 	}
 
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
@@ -204,6 +206,10 @@ public final class PClientTitleScreen extends PcScreen {
 			if (iconButton(g, x2 - 20, y - 3, 13, "plus", () -> open(new PClientFriendsScreen(this)))) tipNow(L.t("home.addFriend"));
 		}
 		y += 12;
+		if (!signedIn && !Patron.known()) {
+			g.text(L.t("friends.connecting"), x1 + 8, y, Theme.MUTED, false);
+			return;
+		}
 		if (!signedIn) {
 			for (String l : font().split(L.t("home.friendsSignin"), x2 - x1 - 16)) {
 				if (y + 10 > bottom - 22) break;

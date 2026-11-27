@@ -465,7 +465,17 @@ public final class Social {
 		}
 	}
 
-	private static void handle(JsonObject ev) {
+	/** Son mesaj atanın kullanıcı adı (sessize alınmamış, başkasından); arkadaş tuşu o sohbeti açar. */
+	private static volatile String lastIncoming;
+
+	/** Son mesaj atanı verir ve unutur; yoksa null. */
+	public static String takeLastIncoming() {
+		String s = lastIncoming;
+		lastIncoming = null;
+		return s;
+	}
+
+	static void handle(JsonObject ev) {
 		String type = str(ev, "type");
 		if (type == null) return;
 		switch (type) {
@@ -480,6 +490,7 @@ public final class Social {
 				refreshChats();
 				// Sessize alınan kişiden gelen mesaj gelir ama kart/ses gösterilmez.
 				boolean muted = ev.has("muted") && !ev.get("muted").isJsonNull() && ev.get("muted").getAsBoolean();
+				if (!m.mine() && !muted) lastIncoming = with;
 				if (!m.mine() && !screenOpen && !muted) notifyChat(with, m.body());
 			} break;
 			case "read": refreshChats(); break;

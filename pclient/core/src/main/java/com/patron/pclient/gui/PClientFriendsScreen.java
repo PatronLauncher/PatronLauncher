@@ -40,6 +40,8 @@ public final class PClientFriendsScreen extends PcScreen {
 
 	@Override protected String dock() { return "friends"; }
 
+	@Override protected boolean opensFriends() { return false; }
+
 	@Override protected void init() {
 		super.init();
 		Social.screenOpen = true;
@@ -108,7 +110,7 @@ public final class PClientFriendsScreen extends PcScreen {
 			g.text(code, cx - font().width(code) / 2, y + 5, 0xFFFFB454, false);
 			y += 20;
 			button(g, cx - bw / 2, y, cx + bw / 2, y + 20, L.up("patron.reopen"), Style.SECONDARY, Patron::reopen);
-		} else if (st == Patron.State.SIGNED_IN) {
+		} else if (st == Patron.State.SIGNED_IN || !Patron.known()) {
 			String w = L.t("friends.connecting");
 			g.text(w, cx - font().width(w) / 2, y + 5, Theme.MUTED, false);
 		} else {

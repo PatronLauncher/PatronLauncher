@@ -53,6 +53,18 @@ class HooksTest {
 		assertEquals(0.6f, Hooks.fullbright(), 1e-6);
 	}
 
+	/** Işık haritası yalnızca oyun tikinde yenilenir (menüde oyun durur); güç değişince hemen yenilenmesi istenir. */
+	@Test
+	void fullbrightReportsAChangeOnceSoTheLightmapRefreshes() {
+		install();
+		FULLBRIGHT.setEnabled(true);
+		Hooks.fullbrightChanged();
+		assertFalse(Hooks.fullbrightChanged());
+		FULLBRIGHT.setEnabled(false);
+		assertTrue(Hooks.fullbrightChanged());
+		assertFalse(Hooks.fullbrightChanged());
+	}
+
 	@Test
 	void hurtCameraShakeIsOffOnlyWithTheModule() {
 		install();

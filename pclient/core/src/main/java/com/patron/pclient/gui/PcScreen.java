@@ -3,6 +3,7 @@ package com.patron.pclient.gui;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Accounts;
 import com.patron.pclient.bridge.Patron;
+import com.patron.pclient.bridge.Social;
 import com.patron.pclient.config.PClientConfig;
 import com.patron.pclient.platform.Fonts;
 import com.patron.pclient.platform.Gfx;
@@ -230,6 +231,11 @@ public abstract class PcScreen implements ScreenRef {
 			return true;
 		}
 		if (focused != null && fieldKey(key, mods)) return true;
+		// Arkadaş tuşu menülerde de mesajları açar (son mesaj atanın sohbetiyle); yazarken harf olarak kalır.
+		if (focused == null && key == PClientConfig.get().friendsKey && opensFriends()) {
+			open(new PClientFriendsScreen(this, Social.takeLastIncoming()));
+			return true;
+		}
 		if (key == Keys.ESCAPE && shouldCloseOnEsc()) {
 			onClose();
 			return true;
@@ -239,6 +245,9 @@ public abstract class PcScreen implements ScreenRef {
 
 	/** ESC ekranı kapatsın mı (ör. ana menü kapatılamaz). */
 	protected boolean shouldCloseOnEsc() { return true; }
+
+	/** Arkadaş tuşu bu ekrandan arkadaşlar ekranını açsın mı (arkadaşlar ekranının kendisinde hayır). */
+	protected boolean opensFriends() { return true; }
 
 	/** Odaktaki metin kutusuna tuş işler; işlendiyse true. */
 	private boolean fieldKey(int k, int mods) {

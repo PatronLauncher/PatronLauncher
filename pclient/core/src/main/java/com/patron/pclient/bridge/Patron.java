@@ -16,7 +16,7 @@ public final class Patron {
 
 	private static volatile State state = State.SIGNED_OUT;
 	private static volatile String name, code, error;
-	private static volatile boolean polling, busy;
+	private static volatile boolean polling, busy, known;
 
 	private Patron() {}
 
@@ -32,12 +32,15 @@ public final class Patron {
 
 	public static boolean busy() { return busy; }
 
+	/** Launcher giriş durumunu en az bir kez bildirdi mi (ya da ulaşılamadığı anlaşıldı mı)? Önce "bağlanıyor" gösterilir. */
+	public static boolean known() { return known; }
+
 	private static String text(JsonObject o, String key) {
 		JsonElement e = o.get(key);
 		return e == null || e.isJsonNull() ? null : e.getAsString();
 	}
 
-	private static void read(JsonElement json) {
+	static void read(JsonElement json) {
 		JsonObject o = json.getAsJsonObject();
 		switch (String.valueOf(text(o, "state"))) {
 			case "signed_in": state = State.SIGNED_IN; break;
@@ -49,6 +52,7 @@ public final class Patron {
 		code = text(o, "code");
 		String e = text(o, "error");
 		if (e != null) error = e;
+		known = true;
 		if (state == State.PENDING) poll();
 	}
 
@@ -56,6 +60,7 @@ public final class Patron {
 		String message = Bridge.message(t);
 		if (message != null) error = message;
 		busy = false;
+		known = true;
 		return null;
 	}
 

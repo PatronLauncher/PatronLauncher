@@ -60,7 +60,7 @@ public final class Hooks {
 			return true;
 		}
 		if (key == PClientConfig.get().friendsKey) {
-			Platform.screens().open(new PClientFriendsScreen(null));
+			Platform.screens().open(new PClientFriendsScreen(null, com.patron.pclient.bridge.Social.takeLastIncoming()));
 			return true;
 		}
 		if (key != PClientConfig.get().menuKey) return false;
@@ -76,6 +76,19 @@ public final class Hooks {
 
 	/** Işık haritasına uygulanacak gece görüşü gücü (0: etkisiz). */
 	public static float fullbright() { return FullbrightModule.intensity(); }
+
+	private static float lastFullbright = -1;
+
+	/**
+	 * Fullbright gücü son sorudan beri değişti mi? Oyun ışık haritasını yalnızca tikte yeniler; menüde (oyun duraklamışken)
+	 * açıp kapatınca etki takılı kalmasın diye karışım değişimde yenilemeyi zorlar.
+	 */
+	public static boolean fullbrightChanged() {
+		float now = fullbright();
+		if (now == lastFullbright) return false;
+		lastFullbright = now;
+		return true;
+	}
 
 	/** Hasar alınca kamera sarsılsın mı? */
 	public static boolean cameraShake() { return !VisualModules.NoHurtCam.active(); }
