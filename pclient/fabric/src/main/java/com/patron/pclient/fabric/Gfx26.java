@@ -49,6 +49,11 @@ public final class Gfx26 implements Gfx {
 	@Override public void item(Object stack, int x, int y) { g.fakeItem((ItemStack) stack, x, y); }
 	@Override public void nextLayer() { g.nextStratum(); }
 
+	@Override public void effectIcon(String effectId, int x, int y, int size) {
+		var holder = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(net.minecraft.resources.Identifier.parse(effectId));
+		if (holder.isPresent()) g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(holder.get()), x, y, size, size);
+	}
+
 	@Override public void styledText(Object line, int x, int y, int argb, boolean shadow) {
 		if (line instanceof String text) g.text(Minecraft.getInstance().font, text, x, y, argb, shadow);
 		else g.text(Minecraft.getInstance().font, (net.minecraft.util.FormattedCharSequence) line, x, y, argb, shadow);

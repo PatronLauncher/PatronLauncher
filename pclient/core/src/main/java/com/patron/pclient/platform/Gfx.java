@@ -44,4 +44,7 @@ public interface Gfx {
 
 	/** Fonts.splitStyled satırını (ya da String) kendi biçimiyle çizer; renk biçimde yoksa argb kullanılır. */
 	void styledText(Object line, int x, int y, int argb, boolean shadow);
+
+	/** İksir etkisi simgesi (oyunun sprite'ı). */
+	void effectIcon(String effectId, int x, int y, int size);
 }

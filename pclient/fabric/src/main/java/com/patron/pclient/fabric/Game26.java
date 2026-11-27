@@ -3,6 +3,9 @@ package com.patron.pclient.fabric;
 import com.mojang.blaze3d.Blaze3D;
 import com.patron.pclient.PClient;
 import com.patron.pclient.platform.Game;
+import com.patron.pclient.platform.EffectInfo;
+import com.patron.pclient.platform.ItemInfo;
+import com.patron.pclient.platform.PlayerView;
 import com.patron.pclient.platform.ModInfo;
 import com.patron.pclient.platform.Pinger;
 import com.patron.pclient.platform.PlayerModel;
@@ -252,4 +255,105 @@ public final class Game26 implements Game {
 	@Override public PlayerModel playerModel() { return new PlayerModel26(); }
 
 	@Override public void quit() { mc().stop(); }
+
+	@Override public PlayerView player() {
+		var p = mc().player;
+		return p == null ? null : new Player26(p);
+	}
+
+	@Override public long dayTime() { return mc().level == null ? -1 : mc().level.getOverworldClockTime(); }
+
+	@Override public Object levelToken() { return mc().level; }
+
+	@Override public String singleplayerWorldName() {
+		var server = mc().getSingleplayerServer();
+		return server == null ? null : server.getWorldData().getLevelName();
+	}
+
+	@Override public int onlinePlayers() {
+		var connection = mc().getConnection();
+		return connection == null ? -1 : connection.getOnlinePlayers().size();
+	}
+
+	@Override public int ping() {
+		Minecraft mc = mc();
+		if (mc.player == null || mc.getConnection() == null || mc.hasSingleplayerServer()) return -1;
+		net.minecraft.client.multiplayer.PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+		return info == null ? -1 : info.getLatency();
+	}
+
+	private net.minecraft.client.KeyMapping mapping(String key) {
+		var o = mc().options;
+		switch (key) {
+			case "forward": return o.keyUp;
+			case "left": return o.keyLeft;
+			case "back": return o.keyDown;
+			case "right": return o.keyRight;
+			case "attack": return o.keyAttack;
+			case "use": return o.keyUse;
+			case "jump": return o.keyJump;
+			default: throw new IllegalArgumentException("Bilinmeyen tuş: " + key);
+		}
+	}
+
+	@Override public boolean keyDown(String key) { return mapping(key).isDown(); }
+
+	@Override public String keyLabel(String key) { return mapping(key).getTranslatedKeyMessage().getString(); }
+
+	@Override public boolean screenOpen() { return mc().gui.screen() != null; }
+
+	@Override public boolean sendChat(String text) {
+		var conn = mc().getConnection();
+		if (conn == null) return false;
+		if (text.startsWith("/")) conn.sendCommand(text.substring(1));
+		else conn.sendChat(text);
+		return true;
+	}
+
+	@Override public void setSprintDown(boolean down) { mc().options.keySprint.setDown(down); }
+
+	@Override public boolean toggleCrouch() { return mc().options.toggleCrouch().get(); }
+
+	@Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch().set(on); }
+
+	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
+		var holder = BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(id)).orElseThrow();
+		return Player26.effect(new net.minecraft.world.effect.MobEffectInstance(holder, durationTicks, amplifier));
+	}
+
+	/** Dünya yüklenmeden eşya oluşturulamaz (bileşenler bağlı değil). */
+	@Override public ItemInfo item(String id) {
+		if (mc().level == null) return null;
+		return Player26.item(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id))));
+	}
+
+	private final List<net.minecraft.world.entity.item.PrimedTnt> nearbyTnt = new ArrayList<>();
+	private final org.joml.Matrix4f tntMatrix = new org.joml.Matrix4f();
+	private final org.joml.Vector4f tntVec = new org.joml.Vector4f();
+
+	@Override public void trackTnt(double range) {
+		Minecraft mc = mc();
+		nearbyTnt.clear();
+		if (mc.level == null || mc.player == null) return;
+		for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering())
+			if (e instanceof net.minecraft.world.entity.item.PrimedTnt tnt && tnt.distanceToSqr(mc.player) <= range * range) nearbyTnt.add(tnt);
+	}
+
+	@Override public List<int[]> tntMarks(int screenWidth, int screenHeight) {
+		List<int[]> out = new ArrayList<>();
+		if (nearbyTnt.isEmpty()) return out;
+		var cam = mc().gameRenderer.mainCamera();
+		if (!cam.isInitialized()) return out;
+		cam.getViewRotationProjectionMatrix(tntMatrix);
+		var cp = cam.position();
+		for (var tnt : nearbyTnt) {
+			tntVec.set((float) (tnt.getX() - cp.x), (float) (tnt.getY() + 1.2 - cp.y), (float) (tnt.getZ() - cp.z), 1f);
+			tntMatrix.transform(tntVec);
+			if (tntVec.w <= 0.05f) continue;
+			float nx = tntVec.x / tntVec.w, ny = tntVec.y / tntVec.w;
+			if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) continue;
+			out.add(new int[] { Math.round((nx + 1) / 2 * screenWidth), Math.round((1 - ny) / 2 * screenHeight), tnt.getFuse() });
+		}
+		return out;
+	}
 }

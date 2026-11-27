@@ -10,6 +10,9 @@ public class FakeGame implements Game {
 	public String language = "en_us";
 	public String clipboard = "";
 	public boolean inWorld;
+	/** Oyuncu (null: dünyada oyuncu yok). */
+	public PlayerView player;
+	public boolean sprintDown, toggleCrouch;
 	/** false: hiçbir sunucu adresi geçerli sayılmaz. */
 	public boolean addressesValid = true;
 	public final Set<Integer> keysDown = new HashSet<>();
@@ -128,4 +131,21 @@ public class FakeGame implements Game {
 		};
 	}
 	@Override public void quit() { calls.add("quit"); }
+	@Override public PlayerView player() { return player; }
+	@Override public long dayTime() { return inWorld ? 6000 : -1; }
+	@Override public Object levelToken() { return inWorld ? this : null; }
+	@Override public String singleplayerWorldName() { return null; }
+	@Override public int onlinePlayers() { return -1; }
+	@Override public int ping() { return -1; }
+	@Override public boolean keyDown(String key) { return false; }
+	@Override public String keyLabel(String key) { return key.substring(0, 1).toUpperCase(); }
+	@Override public boolean screenOpen() { return false; }
+	@Override public boolean sendChat(String text) { calls.add("chat " + text); return true; }
+	@Override public void setSprintDown(boolean down) { sprintDown = down; }
+	@Override public boolean toggleCrouch() { return toggleCrouch; }
+	@Override public void setToggleCrouch(boolean on) { toggleCrouch = on; }
+	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) { return new EffectInfo(id, id, amplifier, durationTicks, false); }
+	@Override public ItemInfo item(String id) { return null; }
+	@Override public void trackTnt(double range) {}
+	@Override public java.util.List<int[]> tntMarks(int screenWidth, int screenHeight) { return new java.util.ArrayList<>(); }
 }

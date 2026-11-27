@@ -1,11 +1,12 @@
 package com.patron.pclient.modules;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Keys;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.setting.KeySetting;
 import com.patron.pclient.module.setting.TextSetting;
-import net.minecraft.client.Minecraft;
 
 /**
  * Kısayol tuşlarıyla hazır sohbet mesajı veya komut gönderir ("/" ile başlayanlar komuttur).
@@ -23,23 +24,18 @@ public final class AutoTextModule extends Module {
 		super("autotext", Category.SERVER, "chat", false);
 		for (int i = 0; i < SLOTS; i++) {
 			section("section.hotkey" + (i + 1));
-			keys[i] = add(new KeySetting("key" + i, "setting.key", InputConstants.UNKNOWN.getValue()));
+			keys[i] = add(new KeySetting("key" + i, "setting.key", Keys.UNKNOWN));
 			texts[i] = add(new TextSetting("text" + i, "setting.message", DEFAULTS[i], 120));
 		}
 	}
 
 	@Override public void tick() {
-		Minecraft mc = Minecraft.getInstance();
-		var conn = mc.getConnection();
 		for (int i = 0; i < SLOTS; i++) {
-			boolean down = mc.gui.screen() == null && keys[i].isDown();
-			if (down && !wasDown[i] && conn != null && System.currentTimeMillis() - last[i] > 1000) {
+			boolean down = !Platform.game().screenOpen() && keys[i].isDown();
+			if (down && !wasDown[i] && System.currentTimeMillis() - last[i] > 1000) {
 				String text = texts[i].get().trim();
-				if (!text.isEmpty()) {
-					last[i] = System.currentTimeMillis();
-					if (text.startsWith("/")) conn.sendCommand(text.substring(1));
-					else conn.sendChat(text);
-				}
+				// Bağlantı yoksa gönderilmez (ve süre sayacı başlamaz).
+				if (!text.isEmpty() && Platform.game().sendChat(text)) last[i] = System.currentTimeMillis();
 			}
 			wasDown[i] = down;
 		}

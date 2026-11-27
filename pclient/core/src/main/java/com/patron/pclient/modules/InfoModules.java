@@ -1,8 +1,10 @@
 package com.patron.pclient.modules;
 
-import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.Keys;
+
+import com.patron.pclient.platform.PlayerView;
+import com.patron.pclient.platform.Platform;
 import com.patron.pclient.platform.Gfx;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
@@ -10,12 +12,6 @@ import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.module.setting.BoolSetting;
 import com.patron.pclient.module.setting.KeySetting;
 import java.util.Locale;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 /** Tek satırlık küçük bilgi modülleri. */
 public final class InfoModules {
@@ -30,11 +26,10 @@ public final class InfoModules {
 	public static final class Day extends HudModule {
 		public Day() { super("day", Category.HUD, "sun", false, 0.75, 0.004); }
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-			var level = Minecraft.getInstance().level;
-			long day = preview || level == null ? 42 : level.getOverworldClockTime() / 24000L + 1;
-			textBox(gfx, L.t("hud.day", day));
+		@Override protected void draw(Gfx g, boolean preview) {
+			long time = Platform.game().dayTime();
+			long day = preview || time < 0 ? 42 : time / 24000L + 1;
+			textBox(g, L.t("hud.day", day));
 		}
 	}
 
@@ -42,11 +37,10 @@ public final class InfoModules {
 	public static final class Memory extends HudModule {
 		public Memory() { super("memory", Category.HUD, "chip", false, 0.75, 0.06); }
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+		@Override protected void draw(Gfx g, boolean preview) {
 			Runtime r = Runtime.getRuntime();
 			long used = (r.totalMemory() - r.freeMemory()) >> 20, max = Math.max(1, r.maxMemory() >> 20);
-			textBox(gfx, L.t("hud.memory", used * 100 / max, used, max));
+			textBox(g, L.t("hud.memory", used * 100 / max, used, max));
 		}
 	}
 
@@ -57,18 +51,16 @@ public final class InfoModules {
 		public ServerAddress() { super("serverip", Category.SERVER, "server", false, 0.5, 0.07); }
 
 		@Override public boolean visible(boolean preview) {
-			return preview || !(hideSingle.on() && Minecraft.getInstance().getCurrentServer() == null);
+			return preview || !(hideSingle.on() && Platform.game().currentServer() == null);
 		}
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-			Minecraft mc = Minecraft.getInstance();
-			String text;
+		@Override protected void draw(Gfx g, boolean preview) {
+			String text, server = Platform.game().currentServer(), world = Platform.game().singleplayerWorldName();
 			if (preview) text = "oyna.ornek.net";
-			else if (mc.getCurrentServer() != null) text = mc.getCurrentServer().ip;
-			else if (mc.getSingleplayerServer() != null) text = L.t("hud.singleplayer", mc.getSingleplayerServer().getWorldData().getLevelName());
+			else if (server != null) text = server;
+			else if (world != null) text = L.t("hud.singleplayer", world);
 			else text = "-";
-			textBox(gfx, text);
+			textBox(g, text);
 		}
 	}
 
@@ -80,29 +72,28 @@ public final class InfoModules {
 		public Playtime() { super("playtime", Category.HUD, "hourglass", false, 0.25, 0.004); }
 
 		@Override public void tick() {
-			var l = Minecraft.getInstance().level;
+			Object l = Platform.game().levelToken();
 			if (l != level) {
 				level = l;
 				since = System.currentTimeMillis();
 			}
 		}
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-			textBox(gfx, L.t("hud.playtime", duration(preview || since == 0 ? 3_725_000 : System.currentTimeMillis() - since)));
+		@Override protected void draw(Gfx g, boolean preview) {
+			textBox(g, L.t("hud.playtime", duration(preview || since == 0 ? 3_725_000 : System.currentTimeMillis() - since)));
 		}
 	}
 
 	/** Tuşla başlat/durdur; durmuşken hızlıca iki kez basınca sıfırlanır. */
 	public static final class Stopwatch extends HudModule {
-		public final KeySetting key = add(new KeySetting("key", "setting.startStopKey", InputConstants.KEY_K));
+		public final KeySetting key = add(new KeySetting("key", "setting.startStopKey", Keys.K));
 		private long start, elapsed, lastStop;
 		private boolean running, wasDown;
 
 		public Stopwatch() { super("stopwatch", Category.HUD, "clock", false, 0.25, 0.06); }
 
 		@Override public void tick() {
-			boolean down = Minecraft.getInstance().gui.screen() == null && key.isDown();
+			boolean down = !Platform.game().screenOpen() && key.isDown();
 			if (down && !wasDown) {
 				long now = System.currentTimeMillis();
 				if (running) {
@@ -118,10 +109,9 @@ public final class InfoModules {
 			wasDown = down;
 		}
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
+		@Override protected void draw(Gfx g, boolean preview) {
 			long ms = preview ? 83_420 : elapsed + (running ? System.currentTimeMillis() - start : 0);
-			textBox(gfx, L.t(running || preview ? "hud.stopwatchRun" : "hud.stopwatchStop", duration(ms) + "." + ms / 100 % 10));
+			textBox(g, L.t(running || preview ? "hud.stopwatchRun" : "hud.stopwatchStop", duration(ms) + "." + ms / 100 % 10));
 		}
 	}
 
@@ -134,24 +124,25 @@ public final class InfoModules {
 		public Combo() { super("combo", Category.HUD, "sword", false, 0.42, 0.58); }
 
 		/** MultiPlayerGameMode.attack karışımından çağrılır. */
-		public static void onAttack(Entity target) {
+		/** Saldırı karışımından: hedef canlı mı ve hedefin hasar sayacı (sürüm katmanı okur). */
+		public static void onAttack(boolean living, int targetHurtTime) {
 			Combo m = ModuleManager.get(Combo.class);
-			if (!m.isEnabled() || !(target instanceof LivingEntity living) || living.hurtTime > 0) return;
+			if (!m.isEnabled() || !living || targetHurtTime > 0) return;
 			m.combo++;
 			m.lastHit = System.currentTimeMillis();
 		}
 
 		@Override public void tick() {
-			var p = Minecraft.getInstance().player;
+			PlayerView p = Platform.game().player();
 			if (p == null) return;
-			if (p.hurtTime > 0 && lastHurt == 0 || System.currentTimeMillis() - lastHit > 3000) combo = 0;
-			lastHurt = p.hurtTime;
+			if (p.hurtTime() > 0 && lastHurt == 0 || System.currentTimeMillis() - lastHit > 3000) combo = 0;
+			lastHurt = p.hurtTime();
 		}
 
 		@Override public boolean visible(boolean preview) { return preview || !hideZero.on() || combo > 0; }
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx); textBox(gfx, L.t("hud.combo", preview ? 4 : combo)); }
+		@Override protected void draw(Gfx g, boolean preview) {
+		textBox(g, L.t("hud.combo", preview ? 4 : combo)); }
 	}
 
 	/** Son vuruşun mesafesi: gözünden hedefin çarpışma kutusundaki en yakın noktaya. */
@@ -162,14 +153,11 @@ public final class InfoModules {
 
 		public Reach() { super("reach", Category.HUD, "ruler", false, 0.58, 0.58); }
 
-		public static void onAttack(Entity target) {
+		/** Saldırı karışımından: gözden hedefin çarpışma kutusundaki en yakın noktaya mesafe (sürüm katmanı hesaplar). */
+		public static void onAttack(double distance) {
 			Reach m = ModuleManager.get(Reach.class);
-			var p = Minecraft.getInstance().player;
-			if (!m.isEnabled() || p == null) return;
-			Vec3 eye = p.getEyePosition();
-			AABB b = target.getBoundingBox();
-			Vec3 near = new Vec3(Math.clamp(eye.x, b.minX, b.maxX), Math.clamp(eye.y, b.minY, b.maxY), Math.clamp(eye.z, b.minZ, b.maxZ));
-			m.last = eye.distanceTo(near);
+			if (!m.isEnabled() || Platform.game().player() == null) return;
+			m.last = distance;
 			m.at = System.currentTimeMillis();
 		}
 
@@ -177,9 +165,8 @@ public final class InfoModules {
 			return preview || last >= 0 && (!fade.on() || System.currentTimeMillis() - at < 3000);
 		}
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-			textBox(gfx, L.t("hud.reach", String.format(Locale.ROOT, "%.2f", preview ? 2.87 : last)));
+		@Override protected void draw(Gfx g, boolean preview) {
+			textBox(g, L.t("hud.reach", String.format(Locale.ROOT, "%.2f", preview ? 2.87 : last)));
 		}
 	}
 
@@ -187,12 +174,11 @@ public final class InfoModules {
 	public static final class Saturation extends HudModule {
 		public Saturation() { super("saturation", Category.HUD, "food", false, 0.996, 0.70); }
 
-		@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-			var p = Minecraft.getInstance().player;
-			int food = preview || p == null ? 18 : p.getFoodData().getFoodLevel();
-			float sat = preview || p == null ? 5.6f : p.getFoodData().getSaturationLevel();
-			textBox(gfx, L.t("hud.saturation", food, String.format(Locale.ROOT, "%.1f", sat)));
+		@Override protected void draw(Gfx g, boolean preview) {
+			PlayerView p = Platform.game().player();
+			int food = preview || p == null ? 18 : p.food();
+			float sat = preview || p == null ? 5.6f : p.saturation();
+			textBox(g, L.t("hud.saturation", food, String.format(Locale.ROOT, "%.1f", sat)));
 		}
 	}
 }

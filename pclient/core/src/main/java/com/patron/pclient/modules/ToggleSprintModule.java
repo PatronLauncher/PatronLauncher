@@ -1,13 +1,12 @@
 package com.patron.pclient.modules;
 
-import com.patron.pclient.fabric.Gfx26;
+import com.patron.pclient.platform.PlayerView;
+import com.patron.pclient.platform.Platform;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.L;
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.setting.BoolSetting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Koşma tuşunu basılı tutar; Minecraft'ın kendi "koşmayı aç/kapat" davranışıyla aynıdır,
@@ -25,30 +24,27 @@ public final class ToggleSprintModule extends HudModule {
 	}
 
 	@Override public void tick() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) mc.options.keySprint.setDown(true);
-		var crouch = mc.options.toggleCrouch();
+		if (Platform.game().player() != null) Platform.game().setSprintDown(true);
 		if (toggleSneak.on() && savedCrouch == null) {
-			savedCrouch = crouch.get();
-			crouch.set(true);
+			savedCrouch = Platform.game().toggleCrouch();
+			Platform.game().setToggleCrouch(true);
 		} else if (!toggleSneak.on() && savedCrouch != null) {
-			crouch.set(savedCrouch);
+			Platform.game().setToggleCrouch(savedCrouch);
 			savedCrouch = null;
 		}
 	}
 
 	@Override protected void onDisable() {
-		Minecraft.getInstance().options.keySprint.setDown(false);
-		if (savedCrouch != null) Minecraft.getInstance().options.toggleCrouch().set(savedCrouch);
+		Platform.game().setSprintDown(false);
+		if (savedCrouch != null) Platform.game().setToggleCrouch(savedCrouch);
 		savedCrouch = null;
 	}
 
 	@Override public boolean visible(boolean preview) { return showText.on(); }
 
-	@Override protected void draw(Gfx gfx, boolean preview) {
-		GuiGraphicsExtractor g = Gfx26.raw(gfx);
-		var p = Minecraft.getInstance().player;
-		String key = !preview && p != null && p.isShiftKeyDown() ? "hud.sneaking" : "hud.sprintToggled";
-		textBox(gfx, "[" + L.t(key) + "]");
+	@Override protected void draw(Gfx g, boolean preview) {
+		PlayerView p = Platform.game().player();
+		String key = !preview && p != null && p.sneaking() ? "hud.sneaking" : "hud.sprintToggled";
+		textBox(g, "[" + L.t(key) + "]");
 	}
 }

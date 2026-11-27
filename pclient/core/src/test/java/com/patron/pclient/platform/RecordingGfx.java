@@ -53,6 +53,7 @@ public class RecordingGfx implements Gfx {
 	@Override public void blit(Texture t, int x, int y, float u, float v, int w, int h, int regionW, int regionH, int texW, int texH) { log("blit", x, y, w, h); }
 	@Override public void item(Object stack, int x, int y) { log("item", x, y); }
 	@Override public void nextLayer() { log("nextLayer"); }
+	@Override public void effectIcon(String effectId, int x, int y, int size) { log("effect", effectId, x, y); }
 	@Override public Fonts fonts() { return FONTS; }
 
 	public List<String> calls() { return calls; }

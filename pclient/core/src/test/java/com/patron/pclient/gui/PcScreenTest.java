@@ -13,8 +13,8 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /** Çekirdek PcScreen: tıklama alanları, ESC sırası (önce menü, sonra ekran) ve yeniden boyutlandırma. */
-class PcScreenTest {
-	static final class FakeScreens implements Screens {
+public class PcScreenTest {
+	public static final class FakeScreens implements Screens {
 		int opened;
 
 		@Override public void open(ScreenRef screen) { opened++; }

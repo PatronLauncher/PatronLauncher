@@ -138,4 +138,53 @@ public interface Game {
 
 	/** Oyunu kapatır. */
 	void quit();
+
+	/** Oyuncunun durumu; oyuncu yokken null. */
+	PlayerView player();
+
+	/** Dünyanın gün saati (Overworld, tik); dünya yokken -1. */
+	long dayTime();
+
+	/** Bu dünyanın nesnesi; boyut ya da dünya değişince başka bir nesne döner (süre sayaçları için). */
+	Object levelToken();
+
+	/** Tek oyunculu dünyanın adı; tek oyunculuda değilken null. */
+	String singleplayerWorldName();
+
+	/** Sunucudaki oyuncu sayısı; bağlantı yokken -1. */
+	int onlinePlayers();
+
+	/** Oyuncunun sunucudaki gecikmesi (ms); sunucuda değilken ya da tek oyunculuda -1. */
+	int ping();
+
+	/** Oyunun tuş ataması ("forward", "left", "back", "right", "attack", "use", "jump") basılı mı ve etiketi. */
+	boolean keyDown(String key);
+
+	String keyLabel(String key);
+
+	/** Bir ekran açık mı (tuş kısayolları yalnızca oyundayken çalışır). */
+	boolean screenOpen();
+
+	/** Sohbete mesaj ya da komut ("/" ile) gönderir; bağlantı yoksa false. */
+	boolean sendChat(String text);
+
+	/** Koş tuşunu basılı tutar/bırakır. */
+	void setSprintDown(boolean down);
+
+	/** Oyunun "Eğilme: Aç/Kapat" ayarı. */
+	boolean toggleCrouch();
+
+	void setToggleCrouch(boolean on);
+
+	/** Önizleme etkisi (ör. HUD düzenleyicide); oyunun diliyle adlandırılır. */
+	EffectInfo effect(String id, int amplifier, int durationTicks);
+
+	/** Eşya kimliğinden bilgi (önizleme); dünya yokken null. */
+	ItemInfo item(String id);
+
+	/** Yakındaki ateşlenmiş TNT'leri tikte toplar (range blok). */
+	void trackTnt(double range);
+
+	/** Toplanan TNT'lerin ekrandaki yeri ve kalan fitili: {x, y, fuseTicks}; ekran dışındakiler yok. */
+	java.util.List<int[]> tntMarks(int screenWidth, int screenHeight);
 }

@@ -76,6 +76,24 @@ class PClientConfigTest {
 		assertEquals("red", root.get("accent").getAsString());
 	}
 
+	/**
+	 * PClient 1.2.0 tuşları oyunun (26.3, SDL) koduyla yazdı; çekirdeğin Keys değerleri aynı uzayda olmalı ki ayarlar,
+	 * profiller ve paylaşılan kodlar dönüştürmeden aynı tuşu göstersin (sağ Shift = 229, U = 24).
+	 */
+	@Test
+	void keysFromPClient120MeanTheSameKeys() throws Exception {
+		Path dir = fixture();
+		FakeGame game = FakeGame.install();
+		Platform.init(game, null, null, null, dir);
+		// Modül listesi JVM'de bir kez kurulur; bu test modül gerektirmez (diğer testin listesini bozmasın).
+		PClientConfig.load();
+		assertEquals(com.patron.pclient.platform.Keys.RIGHT_SHIFT, PClientConfig.get().menuKey);
+		assertEquals(com.patron.pclient.platform.Keys.U, PClientConfig.get().friendsKey);
+		assertEquals("Right Shift", com.patron.pclient.platform.Keys.name(PClientConfig.get().menuKey));
+		// 1.2.0 atanmamış tuşu 0 olarak yazdı (oyunun UNKNOWN değeri).
+		assertEquals(0, com.patron.pclient.platform.Keys.UNKNOWN);
+	}
+
 	@Test
 	void profileCodeRoundTripsATurkishName() {
 		FakeGame.install();
