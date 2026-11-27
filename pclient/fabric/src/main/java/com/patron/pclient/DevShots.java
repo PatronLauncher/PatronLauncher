@@ -38,7 +38,7 @@ public final class DevShots {
 		new Shot("04-module-keystrokes", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null))),
 		new Shot("05-module-zoom", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("zoom"), null))),
 		new Shot("06-hud-editor", () -> com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null))),
-		new Shot("07-music", () -> new com.patron.pclient.gui.PClientMusicScreen(null)),
+		new Shot("07-music", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientMusicScreen(null))),
 		new Shot("24-themes", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
 		new Shot("25-mods", () -> new com.patron.pclient.gui.PClientModsScreen(null)),
 		new Shot("26-modules-grid", () -> {
@@ -133,7 +133,7 @@ public final class DevShots {
 			} else if ("menu".equals(mode)) {
 				var menu = type.getDeclaredMethod("personMenu", String.class, String.class);
 				menu.setAccessible(true);
-				var open = com.patron.pclient.gui.PcScreen26.class.getDeclaredMethod("openMenu", int.class, int.class, List.class);
+				var open = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("openMenu", int.class, int.class, List.class);
 				open.setAccessible(true);
 				open.invoke(screen, 150, 110, menu.invoke(screen, "justt2", "justt2"));
 			} else if ("confirm".equals(mode)) {
@@ -141,7 +141,7 @@ public final class DevShots {
 				confirm.setAccessible(true);
 				confirm.invoke(screen, "justt2", "justt2");
 			}
-			return screen;
+			return com.patron.pclient.fabric.HostScreen.of(screen);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -253,7 +253,7 @@ public final class DevShots {
 				var close = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("closeFromDock");
 				close.setAccessible(true);
 				close.invoke(((com.patron.pclient.fabric.HostScreen) mc.gui.screen()).screen());
-				PClient.LOG.info("devshot dock close -> {}", mc.gui.screen().getClass().getSimpleName());
+				PClient.LOG.info("devshot dock close -> {}", name(mc.gui.screen()));
 			} catch (ReflectiveOperationException e) {
 				PClient.LOG.error("devshot dock", e);
 			}
@@ -320,12 +320,12 @@ public final class DevShots {
 		if (w == 142) {
 			ModuleManager.byId("music").setEnabled(true);
 			PClient.onKey(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0), com.mojang.blaze3d.platform.InputConstants.PRESS);
-			PClient.LOG.info("devshot music key -> {}", mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName());
+			PClient.LOG.info("devshot music key -> {}", name(mc.gui.screen()));
 		}
 		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 30-music-overlay.png"));
 		if (w == 149 && mc.gui.screen() != null) {
 			mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0));
-			PClient.LOG.info("devshot music key again -> {}", mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName());
+			PClient.LOG.info("devshot music key again -> {}", name(mc.gui.screen()));
 		}
 		if (w == 152) {
 			checkNetwork();
@@ -341,12 +341,19 @@ public final class DevShots {
 		if (w == 158) Screenshot.grab(new File(DIR), "44-badge.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 44-badge.png"));
 		if (w == 160) mc.gui.hud.getTabList().setVisible(false);
 		if (w == 162) mc.pauseGame(false);
-		if (w == 170) PClient.LOG.info("devshot ingame pause -> {}", mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName());
+		if (w == 170) PClient.LOG.info("devshot ingame pause -> {}", name(mc.gui.screen()));
 		if (w == 175) Screenshot.grab(new File(DIR), "16-pause-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 16-pause-ingame.png"));
 		if (w == 190) mc.stop();
 	}
 
 	private static int worldAt = -1;
+
+	/** Günlükte ekranın adı; barındırılan çekirdek ekranlar kendi adıyla yazılır (referans günlükleriyle karşılaştırma için). */
+	private static String name(Screen s) {
+		if (s == null) return "null";
+		if (s instanceof com.patron.pclient.fabric.HostScreen h) return h.screen().getClass().getSimpleName();
+		return s.getClass().getSimpleName();
+	}
 
 	/** Disconnect raporlarındaki çerçeveyi gerçek çözücüden geçirir; varlık servisini de dener. */
 	private static void checkNetwork() {
@@ -412,7 +419,7 @@ public final class DevShots {
 			double x = s.width / 2.0, y = s.height / 2.0 - 18 + 34 + 11;
 			s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y,
 				new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
-			PClient.LOG.info("devshot click -> {}", mc.gui.screen().getClass().getSimpleName());
+			PClient.LOG.info("devshot click -> {}", name(mc.gui.screen()));
 		}
 		// Arama kutusu: modüller açılınca metin girişi (SDL) başlamış olmalı.
 		if (t == 20 && SHOTS.get(i).name.equals("02-modules")) {
@@ -427,10 +434,10 @@ public final class DevShots {
 		// ESC testi: ayarlardan ESC ile çıkınca PClient ana menüsü gelmeli.
 		if (t == 28 && SHOTS.get(i).name.equals("03-settings")) {
 			mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
-			PClient.LOG.info("devshot esc -> {}", mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName());
+			PClient.LOG.info("devshot esc -> {}", name(mc.gui.screen()));
 		}
 		if (t == 26 && SHOTS.get(i).name.startsWith("1") && SHOTS.get(i).name.contains("vanilla"))
-			PClient.LOG.info("devshot {} -> {}", SHOTS.get(i).name, mc.gui.screen().getClass().getSimpleName());
+			PClient.LOG.info("devshot {} -> {}", SHOTS.get(i).name, name(mc.gui.screen()));
 		featureChecks(SHOTS.get(i).name, t, mc);
 		// HUD düzenleyici: otomatik hizalama ve geri alma gerçek düğme işleviyle denenir.
 		if (t == 15 && SHOTS.get(i).name.equals("28-hud-arrange")) {

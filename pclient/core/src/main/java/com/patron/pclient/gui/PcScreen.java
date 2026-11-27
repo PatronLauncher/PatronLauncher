@@ -70,9 +70,9 @@ public abstract class PcScreen implements ScreenRef {
 
 	/**
 	 * Sürüm katmanının çizdiği arka plan: DEFAULT (ana menüde tema, oyunda dünya + bulanıklık), THEME (her zaman tema,
-	 * bulanıklık yok) ya da PLAIN (ana menüde tema, oyunda yalnızca dünya; karartma yok).
+	 * bulanıklık yok), PLAIN (ana menüde tema, oyunda yalnızca dünya; karartma yok) ya da NONE (hiçbir şey).
 	 */
-	public enum Background { DEFAULT, THEME, PLAIN }
+	public enum Background { DEFAULT, THEME, PLAIN, NONE }
 
 	public Background background() { return Background.DEFAULT; }
 

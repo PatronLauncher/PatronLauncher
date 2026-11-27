@@ -11,6 +11,8 @@ public class FakeGame implements Game {
 	public String clipboard = "";
 	public boolean inWorld;
 	public final Set<Integer> keysDown = new HashSet<>();
+	/** Oyun durumunu değiştiren çağrılar, sırasıyla ("connect <adres>", "disconnect", …). */
+	public final java.util.List<String> calls = new java.util.ArrayList<>();
 
 	/** Platform'u bu oyunla ve kayıt tutan sahte çizim yüzeyinin yazı tipiyle kurar. */
 	public static FakeGame install() {
@@ -44,4 +46,10 @@ public class FakeGame implements Game {
 	@Override public String dimension() { return inWorld ? "minecraft:overworld" : ""; }
 	@Override public double[] playerPos() { return inWorld ? new double[] { 0.5, 64, 0.5 } : null; }
 	@Override public int[] playerBlockPos() { return inWorld ? new int[] { 0, 64, 0 } : null; }
+	@Override public boolean isValidAddress(String address) { return address != null && !address.trim().isEmpty() && !address.contains(" "); }
+	@Override public String currentServer() { return null; }
+	@Override public void disconnect() { calls.add("disconnect"); }
+	@Override public void connect(String address) { calls.add("connect " + address); }
+	@Override public void playMessageSound() { calls.add("sound"); }
+	@Override public void grabMouse() {}
 }

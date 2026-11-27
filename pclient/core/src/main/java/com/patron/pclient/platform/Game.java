@@ -70,4 +70,22 @@ public interface Game {
 
 	/** Oyuncunun bulunduğu blok {x, y, z}; oyuncu yokken null. */
 	int[] playerBlockPos();
+
+	/** Sunucu adresi biçimce geçerli mi (ör. "play.example.net", "1.2.3.4:25566"). */
+	boolean isValidAddress(String address);
+
+	/** Bağlı olunan sunucunun adresi; sunucuda değilken (ya da tek oyunculuda) null. */
+	String currentServer();
+
+	/** Dünyadan/sunucudan çıkar (tek oyunculu dünya kaydedilir). */
+	void disconnect();
+
+	/** Sunucuya bağlanır (bağlantı ekranını açar). */
+	void connect(String address);
+
+	/** Arkadaş mesajı bildirim sesi. */
+	void playMessageSound();
+
+	/** Ekran kapanınca oyuna dönerken fareyi yeniden yakalar. */
+	void grabMouse();
 }

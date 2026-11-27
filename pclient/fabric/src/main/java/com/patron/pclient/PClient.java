@@ -66,11 +66,11 @@ public final class PClient implements ClientModInitializer {
 		if (action != InputConstants.PRESS || mc.gui.screen() != null || mc.player == null) return false;
 		var music = ModuleManager.get(com.patron.pclient.modules.MusicModule.class);
 		if (music.isEnabled() && event.key() == music.controlsKey.get()) {
-			mc.gui.setScreen(new com.patron.pclient.gui.MusicOverlayScreen());
+			mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.MusicOverlayScreen()));
 			return true;
 		}
 		if (event.key() == PClientConfig.get().friendsKey) {
-			mc.gui.setScreen(new com.patron.pclient.gui.PClientFriendsScreen(null));
+			mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientFriendsScreen(null)));
 			return true;
 		}
 		if (event.key() != PClientConfig.get().menuKey) return false;

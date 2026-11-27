@@ -26,7 +26,7 @@ public abstract class HudMixin {
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 		if (mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
 			ModuleManager.renderHud(com.patron.pclient.fabric.Gfx26.of(graphics));
-		com.patron.pclient.gui.MessageToasts.render(graphics);
+		com.patron.pclient.gui.MessageToasts.render(com.patron.pclient.fabric.Gfx26.of(graphics));
 	}
 
 	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */

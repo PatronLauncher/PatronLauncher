@@ -84,7 +84,7 @@ public abstract class PcScreen26 extends Screen {
 		if (confirm != null) drawConfirm(g);
 		overlayDrawing = false;
 		if (tooltip != null) drawTooltip(g);
-		MessageToasts.render(g);
+		MessageToasts.render(com.patron.pclient.fabric.Gfx26.of(g));
 	}
 
 	protected abstract void draw(GuiGraphicsExtractor g, int mx, int my);
@@ -266,9 +266,9 @@ public abstract class PcScreen26 extends Screen {
 		items.add(new DockItem("home", "home", L.t("dock.home"), () -> open(menu ? new PClientTitleScreen() : new PClientHomeScreen())));
 		if (!menu) items.add(new DockItem("modules", "grid", L.t("dock.modules"), () -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this))));
 		items.add(new DockItem("hud", "hud", L.t("dock.hud"), () -> Nav.open("hud", com.patron.pclient.fabric.Screens26.wrap(this))));
-		if (!menu) items.add(new DockItem("friends", "chat", L.t("dock.friends"), () -> open(new PClientFriendsScreen(this))));
+		if (!menu) items.add(new DockItem("friends", "chat", L.t("dock.friends"), () -> Nav.open("friends", com.patron.pclient.fabric.Screens26.wrap(this))));
 		items.addAll(List.of(
-			new DockItem("music", "music", L.t("module.music.name"), () -> open(new PClientMusicScreen(this))),
+			new DockItem("music", "music", L.t("module.music.name"), () -> Nav.open("music", com.patron.pclient.fabric.Screens26.wrap(this))),
 			new DockItem("themes", "image", L.t("dock.themes"), () -> com.patron.pclient.gui.Nav.open("themes", com.patron.pclient.fabric.Screens26.wrap(this))),
 			new DockItem("mods", "puzzle", L.t("dock.mods"), () -> open(new PClientModsScreen(this))),
 			new DockItem("modrinth", "download", L.t("dock.modrinth"), () -> open(new PClientModrinthScreen(this))),

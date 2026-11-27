@@ -12,7 +12,13 @@ import net.minecraft.network.chat.CommonComponents;
 
 /** ESC menüsü: oyuna dönüş, Minecraft ayarları, PClient kısayolları ve çıkış. */
 public final class PClientPauseScreen extends PcScreen26 {
-	private final MusicPanel music = new MusicPanel(this);
+	private final MusicPanel music = new MusicPanel(new MusicPanel.Host() {
+		@Override public boolean hit(int x1, int y1, int x2, int y2, Runnable action) { return PClientPauseScreen.this.hit(x1, y1, x2, y2, action); }
+
+		@Override public void tipNow(String text) { PClientPauseScreen.this.tipNow(text); }
+
+		@Override public int mouseX() { return PClientPauseScreen.this.mouseX; }
+	});
 
 	public PClientPauseScreen() { super("title.pause", null); }
 
@@ -74,11 +80,11 @@ public final class PClientPauseScreen extends PcScreen26 {
 		int cover = narrow ? 40 : 60, h = narrow ? 92 : 80, x = width - w - 8, y = 8;
 		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 5, 0xE00A0B10);
 		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 5, Theme.withAlpha(MusicPanel.GREEN, 0x90));
-		music.draw(g, track, x + 9, y + 10, x + w - 10, cover, false);
+		music.draw(Gfx26.of(g), track, x + 9, y + 10, x + w - 10, cover, false);
 	}
 
 	@Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-		return music.mouseDragged(e) || super.mouseDragged(e, dx, dy);
+		return music.mouseDragged(e.x()) || super.mouseDragged(e, dx, dy);
 	}
 
 	@Override public boolean mouseReleased(MouseButtonEvent e) {

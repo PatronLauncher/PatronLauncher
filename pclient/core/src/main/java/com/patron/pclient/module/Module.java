@@ -46,6 +46,12 @@ public abstract class Module {
 
 	public List<Setting<?>> settings() { return settings; }
 
+	/** Kimliği verilen ayar (sürüm katmanındaki modüllerin ayarlarına çekirdekten ulaşmak için); yoksa null. */
+	public final Setting<?> setting(String id) {
+		for (Setting<?> s : settings) if (s.id.equals(id)) return s;
+		return null;
+	}
+
 	public boolean isEnabled() { return enabled; }
 
 	public boolean enabledByDefault() { return enabledByDefault; }

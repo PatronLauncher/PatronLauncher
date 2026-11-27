@@ -45,6 +45,7 @@ public final class HostScreen extends Screen {
 			g.fillGradient(0, 0, width, height, 0x7004050A, 0xB804050A);
 			return;
 		}
+		if (screen.background() == PcScreen.Background.NONE) return;
 		if (screen.background() == PcScreen.Background.PLAIN) {
 			// HUD düzenleyici: oyunda dünya bulanıklaştırılmadan görünür (karartmayı ekran kendisi çizer).
 			if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
@@ -57,7 +58,7 @@ public final class HostScreen extends Screen {
 
 	@Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		screen.render(Gfx26.of(g), mx, my);
-		MessageToasts.render(g);
+		MessageToasts.render(Gfx26.of(g));
 	}
 
 	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {

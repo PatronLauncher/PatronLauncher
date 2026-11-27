@@ -20,19 +20,8 @@ public final class MusicModule extends HudModule {
 	public final BoolSetting showCover = add(new BoolSetting("cover", "setting.musicCover", true));
 	public final BoolSetting showProgress = add(new BoolSetting("progress", "setting.musicProgress", true));
 	public final KeySetting controlsKey = add(new KeySetting("controlsKey", "setting.musicControls", InputConstants.KEY_J));
-	private static String coverKey;
 
 	public MusicModule() { super("music", Category.HUD, "music", false, 0.004, 0.62); }
-
-	/** Yalnızca son şarkının kapağı bellekte tutulur. */
-	public static PcTextures.Image cover(String image) {
-		String key = "cover:" + image;
-		if (!key.equals(coverKey)) {
-			if (coverKey != null) PcTextures.release(coverKey);
-			coverKey = key;
-		}
-		return PcTextures.get(key, () -> Media.cover(image));
-	}
 
 	@Override public void tick() { Media.poll(4000); }
 
@@ -48,7 +37,7 @@ public final class MusicModule extends HudModule {
 		if (background.on()) Theme.hudBox(Gfx26.of(g), 0, 0, w, h);
 		int textX = 6;
 		if (showCover.on()) {
-			PcTextures.Image cover = t == null || t.image().isEmpty() ? null : cover(t.image());
+			PcTextures.Image cover = t == null || t.image().isEmpty() ? null : com.patron.pclient.gui.MusicPanel.cover(t.image());
 			if (cover != null) cover.blit(Gfx26.of(g), 4, 4, 30, 30);
 			else g.fill(4, 4, 34, 34, 0x30FFFFFF);
 			textX = 39;

@@ -195,7 +195,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		int mid = (x1 + x2) / 2, unread = Social.unread();
 		button(g, x1 + 6, y, mid - 2, y + 18, L.up("home.wardrobe"), Style.SECONDARY,
 			() -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("cosmetics"), this)));
-		button(g, mid + 2, y, x2 - 6, y + 18, L.up("home.friends"), Style.SECONDARY, () -> open(new PClientFriendsScreen(this)));
+		button(g, mid + 2, y, x2 - 6, y + 18, L.up("home.friends"), Style.SECONDARY, () -> open(com.patron.pclient.fabric.Screens26.unwrap(new PClientFriendsScreen(com.patron.pclient.fabric.Screens26.wrap(this)))));
 		if (unread > 0) {
 			String n = unread > 99 ? "99+" : String.valueOf(unread);
 			int bw = font.width(n) + 6;
@@ -219,7 +219,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		if (signedIn) {
 			String count = L.t("home.friendsOnline", online.size());
 			Theme.scaledText(Gfx26.of(g), count, x1 + 8 + font.width(head) * 0.75f + 5, y + 1, 0.75f, online.isEmpty() ? Theme.FAINT : 0xFF3DDC84, false);
-			if (iconButton(g, x2 - 20, y - 3, 13, "plus", () -> open(new PClientFriendsScreen(this)))) tipNow(L.t("home.addFriend"));
+			if (iconButton(g, x2 - 20, y - 3, 13, "plus", () -> open(com.patron.pclient.fabric.Screens26.unwrap(new PClientFriendsScreen(com.patron.pclient.fabric.Screens26.wrap(this)))))) tipNow(L.t("home.addFriend"));
 		}
 		y += 12;
 		if (!signedIn) {
@@ -241,7 +241,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		}
 		for (Social.Person p : online) {
 			if (y + 20 > bottom) break;
-			boolean hov = hit(x1 + 4, y, x2 - 4, y + 19, () -> open(new PClientFriendsScreen(this, p.username())));
+			boolean hov = hit(x1 + 4, y, x2 - 4, y + 19, () -> open(com.patron.pclient.fabric.Screens26.unwrap(new PClientFriendsScreen(com.patron.pclient.fabric.Screens26.wrap(this), p.username()))));
 			if (hov) Theme.notched(Gfx26.of(g), x1 + 4, y, x2 - 4, y + 19, 2, 0x14FFFFFF);
 			Theme.notched(Gfx26.of(g), x1 + 7, y + 2, x1 + 22, y + 17, 2, Theme.withAlpha(Theme.accent(), 0x40));
 			String c = p.display() == null || p.display().isEmpty() ? "?" : p.display().substring(0, 1).toUpperCase(Locale.ROOT);

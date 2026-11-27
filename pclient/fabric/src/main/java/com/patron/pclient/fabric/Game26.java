@@ -77,4 +77,35 @@ public final class Game26 implements Game {
 		var pos = p.blockPosition();
 		return new int[] { pos.getX(), pos.getY(), pos.getZ() };
 	}
+
+	@Override public boolean isValidAddress(String address) {
+		return net.minecraft.client.multiplayer.resolver.ServerAddress.isValidAddress(address);
+	}
+
+	@Override public String currentServer() {
+		var cur = mc().getCurrentServer();
+		return cur == null ? null : cur.ip;
+	}
+
+	/** Çıkıştan önce açık olan ekran: bağlantı ekranında "İptal" oraya döner (eskiden arkadaşlar ekranıydı). */
+	private net.minecraft.client.gui.screens.Screen connectParent;
+
+	@Override public void disconnect() {
+		connectParent = mc().gui.screen();
+		if (mc().level != null) mc().disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+	}
+
+	@Override public void connect(String address) {
+		var parent = connectParent != null ? connectParent : mc().gui.screen();
+		connectParent = null;
+		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(parent, mc(),
+			net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(address),
+			new net.minecraft.client.multiplayer.ServerData(address, address, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+	}
+
+	@Override public void playMessageSound() {
+		mc().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.7F, 0.9F));
+	}
+
+	@Override public void grabMouse() { mc().mouseHandler.grabMouse(); }
 }

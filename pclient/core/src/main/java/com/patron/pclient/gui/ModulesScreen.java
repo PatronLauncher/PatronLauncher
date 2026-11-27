@@ -662,7 +662,7 @@ public final class ModulesScreen extends PcScreen {
 		scrollTick(contentH);
 		if (list.isEmpty()) {
 			Draw.centeredText(g, L.t("waypoints.empty"), (x1 + x2) / 2, listY1 + 24, Theme.MUTED, true);
-			Draw.centeredText(g, L.t("waypoints.hint", quickKey(module).display()), (x1 + x2) / 2, listY1 + 38, Theme.FAINT, true);
+			Draw.centeredText(g, L.t("waypoints.hint", ((KeySetting) module.setting("quickKey")).display()), (x1 + x2) / 2, listY1 + 38, Theme.FAINT, true);
 			return;
 		}
 		double[] p = Platform.game().playerPos();
@@ -674,12 +674,6 @@ public final class ModulesScreen extends PcScreen {
 		}
 		g.endScissor();
 		scrollbar(g, contentH);
-	}
-
-	/** Yol noktası modülünün hızlı ekleme tuşu (modül sürüm katmanında; ayarı kimliğiyle bulunur). */
-	private static KeySetting quickKey(Module waypoints) {
-		for (Setting<?> s : waypoints.settings()) if (s.id.equals("quickKey")) return (KeySetting) s;
-		throw new IllegalStateException("waypoints.quickKey yok");
 	}
 
 	private void waypointRow(Gfx g, final Waypoints.Waypoint w, int x1, int y, int x2, double[] p) {
