@@ -264,8 +264,8 @@ public abstract class PcScreen26 extends Screen {
 		boolean menu = minecraft.level == null;
 		List<DockItem> items = new ArrayList<>();
 		items.add(new DockItem("home", "home", L.t("dock.home"), () -> open(menu ? new PClientTitleScreen() : new PClientHomeScreen())));
-		if (!menu) items.add(new DockItem("modules", "grid", L.t("dock.modules"), () -> open(new ModulesScreen(ModulesScreen.Tab.MODULES))));
-		items.add(new DockItem("hud", "hud", L.t("dock.hud"), () -> open(new HudEditorScreen(this))));
+		if (!menu) items.add(new DockItem("modules", "grid", L.t("dock.modules"), () -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this))));
+		items.add(new DockItem("hud", "hud", L.t("dock.hud"), () -> Nav.open("hud", com.patron.pclient.fabric.Screens26.wrap(this))));
 		if (!menu) items.add(new DockItem("friends", "chat", L.t("dock.friends"), () -> open(new PClientFriendsScreen(this))));
 		items.addAll(List.of(
 			new DockItem("music", "music", L.t("module.music.name"), () -> open(new PClientMusicScreen(this))),
@@ -276,7 +276,7 @@ public abstract class PcScreen26 extends Screen {
 		if (!menu) items.add(new DockItem("cosmetics", "shirt", L.t("module.cosmetics.name"), () -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("cosmetics"), this))));
 		items.addAll(List.of(
 			new DockItem("minecraft", "grass", L.t("dock.minecraft"), () -> open(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options))),
-			new DockItem("settings", "gear", L.t("dock.settings"), () -> open(new ModulesScreen(ModulesScreen.Tab.SETTINGS)))));
+			new DockItem("settings", "gear", L.t("dock.settings"), () -> Nav.open("settings", com.patron.pclient.fabric.Screens26.wrap(this)))));
 		return items;
 	}
 

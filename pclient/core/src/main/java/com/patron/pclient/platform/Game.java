@@ -58,4 +58,16 @@ public interface Game {
 	void textInput(boolean on);
 
 	void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done);
+
+	/** Şu anki dünyanın anahtarı ("sp:<klasör>" ya da "mp:<adres>"); dünyada değilken null. */
+	String worldKey();
+
+	/** Şu anki boyutun kimliği, ör. "minecraft:overworld"; dünyada değilken "". */
+	String dimension();
+
+	/** Oyuncunun konumu {x, y, z}; oyuncu yokken null. */
+	double[] playerPos();
+
+	/** Oyuncunun bulunduğu blok {x, y, z}; oyuncu yokken null. */
+	int[] playerBlockPos();
 }

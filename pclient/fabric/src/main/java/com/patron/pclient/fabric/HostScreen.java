@@ -45,6 +45,11 @@ public final class HostScreen extends Screen {
 			g.fillGradient(0, 0, width, height, 0x7004050A, 0xB804050A);
 			return;
 		}
+		if (screen.background() == PcScreen.Background.PLAIN) {
+			// HUD düzenleyici: oyunda dünya bulanıklaştırılmadan görünür (karartmayı ekran kendisi çizer).
+			if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
+			return;
+		}
 		if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
 		if (PClientConfig.get().blur) extractBlurredBackground(g);
 		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);

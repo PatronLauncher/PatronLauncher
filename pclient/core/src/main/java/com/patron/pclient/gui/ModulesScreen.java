@@ -1,9 +1,11 @@
 package com.patron.pclient.gui;
 
-import com.patron.pclient.fabric.Gfx26;
-import com.mojang.blaze3d.platform.InputConstants;
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.util.Strings;
+import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Keys;
 import com.patron.pclient.L;
-import com.patron.pclient.PClient;
 import com.patron.pclient.config.PClientConfig;
 import com.patron.pclient.config.ProfileCodes;
 import com.patron.pclient.module.Category;
@@ -11,25 +13,18 @@ import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.module.setting.KeySetting;
 import com.patron.pclient.module.setting.Setting;
-import com.patron.pclient.modules.MusicModule;
-import com.patron.pclient.modules.SoonModule;
 import com.patron.pclient.modules.Waypoints;
-import com.patron.pclient.modules.WaypointsModule;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.util.FormattedCharSequence;
 
 /**
  * PClient menüsü. Solda profiller; üstte Modüller, Ayarlar ve Yol Noktaları sekmeleri.
  * Modüller sekmesinde kategori çipleri, arama ve kompakt modül kartları bulunur.
  */
-public final class ModulesScreen extends PcScreen26 {
+public final class ModulesScreen extends PcScreen {
 	public enum Tab { MODULES, SETTINGS, WAYPOINTS }
 
 	private enum Sub { GENERAL, PERFORMANCE, CONTROLS }
@@ -109,47 +104,41 @@ public final class ModulesScreen extends PcScreen26 {
 		focus(t == Tab.MODULES ? search : null);
 	}
 
-	@Override protected void draw(GuiGraphicsExtractor g, int mx, int my) {
+	@Override protected void draw(Gfx g, int mx, int my) {
 		layout();
 		panel(g, px, py, px + pw, py + ph);
 		drawHeader(g);
 		drawProfiles(g);
-		switch (tab) {
-			case MODULES -> drawModules(g);
-			case SETTINGS -> drawSettings(g);
-			case WAYPOINTS -> drawWaypoints(g);
-		}
+		if (tab == Tab.MODULES) drawModules(g);
+		else if (tab == Tab.SETTINGS) drawSettings(g);
+		else drawWaypoints(g);
 	}
 
-	private void drawHeader(GuiGraphicsExtractor g) {
+	private void drawHeader(Gfx g) {
 		g.fill(px + 1, py + HEADER, px + pw - 1, py + HEADER + 1, Theme.LINE);
-		Theme.logo(Gfx26.of(g), px + 14, py + 7, 14);
-		g.text(font, "P", px + 31, py + 10, Theme.accent(), false);
-		Theme.spaced(Gfx26.of(g), "CLIENT", px + 31 + font.width("P") + 1, py + 10, Theme.TEXT, 1);
+		Theme.logo(g, px + 14, py + 7, 14);
+		g.text("P", px + 31, py + 10, Theme.accent(), false);
+		Theme.spaced(g, "CLIENT", px + 31 + font().width("P") + 1, py + 10, Theme.TEXT, 1);
 		int tx = px + SIDE + 10;
-		for (Tab t : Tab.values()) {
-			String label = L.up(switch (t) {
-				case MODULES -> "tab.modules";
-				case SETTINGS -> "tab.settings";
-				case WAYPOINTS -> "tab.waypoints";
-			});
+		for (final Tab t : Tab.values()) {
+			String label = L.up(t == Tab.MODULES ? "tab.modules" : t == Tab.SETTINGS ? "tab.settings" : "tab.waypoints");
 			int w = Theme.spacedWidth(label, 2) + 18;
 			boolean active = t == tab, hov = hit(tx, py + 6, tx + w, py + 22, () -> switchTab(t));
-			Theme.notched(Gfx26.of(g), tx, py + 6, tx + w, py + 22, 3, active ? Theme.withAlpha(Theme.accent(), 0x38) : hov ? 0x1AFFFFFF : 0x0AFFFFFF);
-			Theme.notchedOutline(Gfx26.of(g), tx, py + 6, tx + w, py + 22, 3, active ? Theme.accent() : Theme.LINE);
-			Theme.spaced(Gfx26.of(g), label, tx + 9, py + 10, active || hov ? Theme.TEXT : Theme.MUTED, 2);
+			Theme.notched(g, tx, py + 6, tx + w, py + 22, 3, active ? Theme.withAlpha(Theme.accent(), 0x38) : hov ? 0x1AFFFFFF : 0x0AFFFFFF);
+			Theme.notchedOutline(g, tx, py + 6, tx + w, py + 22, 3, active ? Theme.accent() : Theme.LINE);
+			Theme.spaced(g, label, tx + 9, py + 10, active || hov ? Theme.TEXT : Theme.MUTED, 2);
 			tx += w + 6;
 		}
-		if (iconButton(g, px + pw - 26, py + 6, 16, "close", () -> minecraft.gui.setScreen(null))) tipNow(L.t("common.close"));
+		if (iconButton(g, px + pw - 26, py + 6, 16, "close", () -> open(null))) tipNow(L.t("common.close"));
 	}
 
 	// ---------------- Profiller (sol kenar) ----------------
 
-	private void drawProfiles(GuiGraphicsExtractor g) {
+	private void drawProfiles(Gfx g) {
 		g.fill(px + 1, top, px + SIDE, bottom - 8, 0x30000000);
 		g.fill(px + SIDE, top, px + SIDE + 1, bottom, Theme.LINE);
 		int x1 = px + 6, x2 = px + SIDE - 6, y = top + 8;
-		Theme.spaced(Gfx26.of(g), L.up("profile.title"), x1 + 2, y, Theme.FAINT, 1);
+		Theme.spaced(g, L.up("profile.title"), x1 + 2, y, Theme.FAINT, 1);
 		y += 13;
 		PClientConfig c = PClientConfig.get();
 		List<String> profiles = PClientConfig.profiles();
@@ -169,23 +158,23 @@ public final class ModulesScreen extends PcScreen26 {
 				PClientConfig.switchProfile(p);
 				deleteArmed = null;
 			});
-			Theme.notched(Gfx26.of(g), x1, y, x2, y + 17, 2, active ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? 0x14FFFFFF : 0x08FFFFFF);
-			Theme.notchedOutline(Gfx26.of(g), x1, y, x2, y + 17, 2, active ? Theme.withAlpha(Theme.accent(), 0xC0) : Theme.LINE);
-			PixelIcons.draw(Gfx26.of(g), def ? "home" : ProfileCodes.iconOf(p), x1 + 5, y + 4, 1, active ? Theme.accent() : Theme.FAINT);
+			Theme.notched(g, x1, y, x2, y + 17, 2, active ? Theme.withAlpha(Theme.accent(), 0x2E) : hov ? 0x14FFFFFF : 0x08FFFFFF);
+			Theme.notchedOutline(g, x1, y, x2, y + 17, 2, active ? Theme.withAlpha(Theme.accent(), 0xC0) : Theme.LINE);
+			PixelIcons.draw(g, def ? "home" : ProfileCodes.iconOf(p), x1 + 5, y + 4, 1, active ? Theme.accent() : Theme.FAINT);
 			String name = def ? L.t("profile.default") : p;
 			boolean tools = hov || p.equals(deleteArmed);
 			int toolsW = !tools ? 4 : (def ? 0 : 14) + 14 + (active ? 14 : 0) + 2;
-			g.text(font, Theme.ellipsize(name, x2 - x1 - 17 - toolsW), x1 + 17, y + 5, active ? Theme.TEXT : Theme.MUTED, false);
+			g.text(Theme.ellipsize(name, x2 - x1 - 17 - toolsW), x1 + 17, y + 5, active ? Theme.TEXT : Theme.MUTED, false);
 			if (tools) {
 				int ix = x2 - (def ? 2 : 16) - 13;
 				boolean hs = hit(ix, y + 2, ix + 13, y + 15, () -> {
 					String code = PClientConfig.exportCode(p);
 					if (code != null) {
-						minecraft.keyboardHandler.setClipboard(code);
+						Platform.game().setClipboard(code);
 						profileNotice("profile.copied");
 					}
 				});
-				PixelIcons.drawCentered(Gfx26.of(g), "share", ix + 7, y + 9, 1, hs ? Theme.TEXT : Theme.FAINT);
+				PixelIcons.drawCentered(g, "share", ix + 7, y + 9, 1, hs ? Theme.TEXT : Theme.FAINT);
 				if (hs) tipNow(L.t("profile.share"));
 				if (active) {
 					int sx = ix - 14;
@@ -193,7 +182,7 @@ public final class ModulesScreen extends PcScreen26 {
 						PClientConfig.save();
 						profileNotice("profile.saved");
 					});
-					PixelIcons.drawCentered(Gfx26.of(g), "save", sx + 7, y + 9, 1, hsv ? Theme.TEXT : Theme.FAINT);
+					PixelIcons.drawCentered(g, "save", sx + 7, y + 9, 1, hsv ? Theme.TEXT : Theme.FAINT);
 					if (hsv) tipNow(L.t("profile.save"));
 				}
 			}
@@ -208,7 +197,7 @@ public final class ModulesScreen extends PcScreen26 {
 						deleteArmedUntil = System.currentTimeMillis() + 3000;
 					}
 				});
-				PixelIcons.drawCentered(Gfx26.of(g), "trash", x2 - 8, y + 9, 1, armed ? 0xFFE5484D : ht ? Theme.TEXT : Theme.FAINT);
+				PixelIcons.drawCentered(g, "trash", x2 - 8, y + 9, 1, armed ? 0xFFE5484D : ht ? Theme.TEXT : Theme.FAINT);
 				if (ht) tipNow(L.t(armed ? "profile.deleteConfirm" : "profile.delete"));
 			}
 			y += 19;
@@ -221,7 +210,7 @@ public final class ModulesScreen extends PcScreen26 {
 				button(g, x2 - 17, y, x2, y + 17, "+", Style.PRIMARY, this::importProfile);
 			}
 			y += 20;
-			if (profileError != null) g.text(font, Theme.ellipsize(profileError, x2 - x1), x1, y, 0xFFE5484D, false);
+			if (profileError != null) g.text(Theme.ellipsize(profileError, x2 - x1), x1, y, 0xFFE5484D, false);
 		} else {
 			button(g, x1, y, x2, y + 16, "+ " + L.up("profile.new"), Style.GHOST, () -> {
 				creatingProfile = true;
@@ -232,8 +221,8 @@ public final class ModulesScreen extends PcScreen26 {
 			button(g, x1, y + 19, x2, y + 35, L.up("profile.import"), Style.GHOST, () -> {
 				importingProfile = true;
 				profileError = null;
-				String clip = minecraft.keyboardHandler.getClipboard();
-				profileCode.set(clip != null && clip.strip().startsWith(ProfileCodes.PREFIX) ? clip.strip() : "");
+				String clip = Platform.game().clipboard();
+				profileCode.set(clip != null && Strings.strip(clip).startsWith(ProfileCodes.PREFIX) ? Strings.strip(clip) : "");
 				focus(profileCode);
 			});
 		}
@@ -245,7 +234,7 @@ public final class ModulesScreen extends PcScreen26 {
 		}
 		boolean notice = System.currentTimeMillis() < profileNoticeUntil;
 		String count = notice ? profileNoticeText : L.t("modules.count", on, total);
-		g.text(font, Theme.ellipsize(count, x2 - x1), x1 + 2, bottom - 64, notice ? 0xFF4ADE80 : Theme.FAINT, false);
+		g.text(Theme.ellipsize(count, x2 - x1), x1 + 2, bottom - 64, notice ? 0xFF4ADE80 : Theme.FAINT, false);
 		button(g, x1, bottom - 52, x2, bottom - 34, L.up("side.hudEditor"), Style.PRIMARY, () -> open(new HudEditorScreen(this)));
 		button(g, x1, bottom - 28, x2, bottom - 10, L.up("side.allOff"), Style.GHOST, () -> {
 			for (Module m : ModuleManager.all()) m.setEnabled(false);
@@ -270,7 +259,7 @@ public final class ModulesScreen extends PcScreen26 {
 	}
 
 	private void createProfile() {
-		String name = profileName.value().strip();
+		String name = Strings.strip(profileName.value());
 		if (name.isEmpty()) {
 			creatingProfile = false;
 			focus(tab == Tab.MODULES ? search : null);
@@ -301,16 +290,14 @@ public final class ModulesScreen extends PcScreen26 {
 
 	private void sort(List<Module> list) {
 		PClientConfig c = PClientConfig.get();
-		switch (c.modulesSort) {
-			case "az", "za" -> {
-				Collator collator = Collator.getInstance(Locale.forLanguageTag(minecraft.options.languageCode.replace('_', '-')));
-				collator.setStrength(Collator.PRIMARY);
-				Comparator<Module> byName = Comparator.comparing(m -> L.t(m.nameKey()), collator);
-				list.sort(c.modulesSort.equals("az") ? byName : byName.reversed());
-			}
+		if (c.modulesSort.equals("az") || c.modulesSort.equals("za")) {
+			Collator collator = Collator.getInstance(Locale.forLanguageTag(Platform.game().languageCode().replace('_', '-')));
+			collator.setStrength(Collator.PRIMARY);
+			Comparator<Module> byName = Comparator.comparing(m -> L.t(m.nameKey()), collator);
+			list.sort(c.modulesSort.equals("az") ? byName : byName.reversed());
+		} else if (c.modulesSort.equals("recent")) {
 			// Hiç değiştirilmemiş modüller varsayılan sırasıyla sonda kalır (sıralama kararlıdır).
-			case "recent" -> list.sort(Comparator.comparingLong((Module m) -> c.touchedAt(m.id)).reversed());
-			default -> {}
+			list.sort(Comparator.comparingLong((Module m) -> c.touchedAt(m.id)).reversed());
 		}
 	}
 
@@ -320,7 +307,7 @@ public final class ModulesScreen extends PcScreen26 {
 	}
 
 	/** Görünüm ve sıralama düğmeleri (kare/satır ve döngülü sıralama). */
-	private void viewTools(GuiGraphicsExtractor g, int x, int y) {
+	private void viewTools(Gfx g, int x, int y) {
 		PClientConfig c = PClientConfig.get();
 		int s = 16, gap = 2;
 		for (String view : PClientConfig.MODULE_VIEWS) {
@@ -328,8 +315,8 @@ public final class ModulesScreen extends PcScreen26 {
 				c.modulesView = view;
 				scrollTarget = 0;
 			});
-			Theme.notched(Gfx26.of(g), x, y, x + s, y + s, 2, active ? Theme.withAlpha(Theme.accent(), 0x60) : hov ? 0x26FFFFFF : 0x12FFFFFF);
-			PixelIcons.drawCentered(Gfx26.of(g), view.equals("grid") ? "grid" : "list", x + s / 2, y + s / 2, 1, active || hov ? Theme.TEXT : Theme.MUTED);
+			Theme.notched(g, x, y, x + s, y + s, 2, active ? Theme.withAlpha(Theme.accent(), 0x60) : hov ? 0x26FFFFFF : 0x12FFFFFF);
+			PixelIcons.drawCentered(g, view.equals("grid") ? "grid" : "list", x + s / 2, y + s / 2, 1, active || hov ? Theme.TEXT : Theme.MUTED);
 			if (hov) tipNow(L.t("modules.view." + view));
 			x += s + gap;
 		}
@@ -340,18 +327,14 @@ public final class ModulesScreen extends PcScreen26 {
 			scrollTarget = 0;
 		});
 		boolean sorted = !c.modulesSort.equals("default");
-		Theme.notched(Gfx26.of(g), x, y, x + s, y + s, 2, sorted ? Theme.withAlpha(Theme.accent(), 0x60) : hov ? 0x26FFFFFF : 0x12FFFFFF);
-		String icon = switch (c.modulesSort) {
-			case "az" -> "sortaz";
-			case "za" -> "sortza";
-			case "recent" -> "sorttime";
-			default -> "sort";
-		};
-		PixelIcons.drawCentered(Gfx26.of(g), icon, x + s / 2, y + s / 2, 1, sorted || hov ? Theme.TEXT : Theme.MUTED);
+		Theme.notched(g, x, y, x + s, y + s, 2, sorted ? Theme.withAlpha(Theme.accent(), 0x60) : hov ? 0x26FFFFFF : 0x12FFFFFF);
+		String icon = c.modulesSort.equals("az") ? "sortaz" : c.modulesSort.equals("za") ? "sortza"
+			: c.modulesSort.equals("recent") ? "sorttime" : "sort";
+		PixelIcons.drawCentered(g, icon, x + s / 2, y + s / 2, 1, sorted || hov ? Theme.TEXT : Theme.MUTED);
 		if (hov) tipNow(L.t("modules.sort." + c.modulesSort));
 	}
 
-	private void drawModules(GuiGraphicsExtractor g) {
+	private void drawModules(Gfx g) {
 		int y = top + 8;
 		// Kategori çipleri; sığmazsa arama alt satıra iner.
 		int chipsW = 0;
@@ -367,8 +350,8 @@ public final class ModulesScreen extends PcScreen26 {
 				scrollTarget = 0;
 			});
 			int bg = active ? (f == Filter.NEW ? 0xFF2F9E5B : Theme.accent()) : hov ? 0x26FFFFFF : 0x12FFFFFF;
-			Theme.notched(Gfx26.of(g), x, y, x + w, y + 16, 2, bg);
-			Theme.spaced(Gfx26.of(g), label, x + 7, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
+			Theme.notched(g, x, y, x + w, y + 16, 2, bg);
+			Theme.spaced(g, label, x + 7, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
 			x += w + 4;
 		}
 		if (searchBelow) {
@@ -385,78 +368,79 @@ public final class ModulesScreen extends PcScreen26 {
 		int cw = cx2 - cx1 - 6, cols = Math.max(2, (cw + GAP) / minW), cardW = (cw - (cols - 1) * GAP) / cols;
 		int rows = (list.size() + cols - 1) / cols, contentH = rows * (itemH + GAP) - GAP;
 		scrollTick(contentH);
-		if (list.isEmpty()) g.centeredText(font, L.t("modules.empty"), (cx1 + cx2) / 2, listY1 + 30, Theme.MUTED);
-		g.enableScissor(cx1 - 2, listY1, cx2 + 2, listY2);
+		if (list.isEmpty()) Draw.centeredText(g, L.t("modules.empty"), (cx1 + cx2) / 2, listY1 + 30, Theme.MUTED, true);
+		g.scissor(cx1 - 2, listY1, cx2 + 2, listY2);
 		for (int i = 0; i < list.size(); i++) {
 			int cx = cx1 + i % cols * (cardW + GAP), cy = listY1 + i / cols * (itemH + GAP) - (int) Math.round(scroll);
 			if (cy + itemH < listY1 || cy > listY2) continue;
 			if (grid) gridCard(g, list.get(i), cx, cy, cardW);
 			else card(g, list.get(i), cx, cy, cardW);
 		}
-		g.disableScissor();
+		g.endScissor();
 		scrollbar(g, contentH);
 	}
 
 	private Runnable modulePage(Module m) {
-		return () -> open(m instanceof MusicModule ? new PClientMusicScreen(this)
-			: m.isAvailable() ? new ModuleSettingsScreen(m, this) : new ComingSoonScreen((SoonModule) m, this));
+		// Müzik ve "Yakında" sayfaları sürüm katmanındadır: kimlikleriyle (Nav) açılır.
+		if (m.id.equals("music") || !m.isAvailable()) return () -> Nav.open(m.id, this);
+		return () -> open(new ModuleSettingsScreen(m, this));
 	}
 
 	/** Kare görünümdeki kart: büyük simge, ad, ayarlar düğmesi ve durum düğmesi. */
-	private void gridCard(GuiGraphicsExtractor g, Module m, int x, int y, int w) {
+	private void gridCard(Gfx g, Module m, int x, int y, int w) {
 		boolean avail = m.isAvailable(), on = m.isEnabled();
 		int h = GRID_H, cx = x + w / 2, settingsY = y + h - 41, toggleY = y + h - 21;
 		Runnable page = modulePage(m);
 		boolean hovTop = hitClipped(x, y, x + w, settingsY, page, page);
-		Theme.notched(Gfx26.of(g), x, y, x + w, y + h, 4, hovTop ? Theme.CARD_HOVER : Theme.CARD);
-		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + h, 4, on ? Theme.withAlpha(Theme.accent(), 0xD0) : hovTop ? Theme.LINE_STRONG : Theme.LINE);
-		PixelIcons.drawCentered(Gfx26.of(g), m.icon, cx, y + 20, 3, !avail ? Theme.FAINT : on ? Theme.TEXT : Theme.MUTED);
+		Theme.notched(g, x, y, x + w, y + h, 4, hovTop ? Theme.CARD_HOVER : Theme.CARD);
+		Theme.notchedOutline(g, x, y, x + w, y + h, 4, on ? Theme.withAlpha(Theme.accent(), 0xD0) : hovTop ? Theme.LINE_STRONG : Theme.LINE);
+		PixelIcons.drawCentered(g, m.icon, cx, y + 20, 3, !avail ? Theme.FAINT : on ? Theme.TEXT : Theme.MUTED);
 		String name = Theme.ellipsize(L.t(m.nameKey()), w - 10);
-		g.centeredText(font, name, cx, y + 40, avail ? Theme.TEXT : Theme.MUTED);
-		if (m.isNew() && avail) Theme.scaledText(Gfx26.of(g), L.up("tag.new"), x + w - 5 - font.width(L.up("tag.new")) * 0.6f, y + 5, 0.6f, 0xFF4ADE80, false);
+		Draw.centeredText(g, name, cx, y + 40, avail ? Theme.TEXT : Theme.MUTED, true);
+		if (m.isNew() && avail) Theme.scaledText(g, L.up("tag.new"), x + w - 5 - font().width(L.up("tag.new")) * 0.6f, y + 5, 0.6f, 0xFF4ADE80, false);
 		if (hovTop) tip(m.id, L.t(m.descKey()));
 
 		boolean hovSettings = hitClipped(x + 2, settingsY, x + w - 2, settingsY + 19, page, null);
 		g.fill(x + 2, settingsY, x + w - 2, settingsY + 19, hovSettings ? 0x26FFFFFF : 0x10FFFFFF);
 		String settings = L.up("card.settings");
-		Theme.spacedCentered(Gfx26.of(g), settings, cx - 7, settingsY + 6, hovSettings ? Theme.TEXT : Theme.MUTED, 1);
-		PixelIcons.drawCentered(Gfx26.of(g), "gear", x + w - 13, settingsY + 10, 1, hovSettings ? Theme.TEXT : Theme.FAINT);
+		Theme.spacedCentered(g, settings, cx - 7, settingsY + 6, hovSettings ? Theme.TEXT : Theme.MUTED, 1);
+		PixelIcons.drawCentered(g, "gear", x + w - 13, settingsY + 10, 1, hovSettings ? Theme.TEXT : Theme.FAINT);
 
 		boolean hovToggle = hitClipped(x + 2, toggleY, x + w - 2, y + h - 2, avail ? () -> toggle(m) : page, null);
 		int bg = !avail ? Theme.OFF : on ? (hovToggle ? Theme.mix(Theme.accent(), 0xFFFFFFFF, 0.15f) : Theme.accent()) : hovToggle ? Theme.OFF_HOVER : Theme.OFF;
 		g.fill(x + 2, toggleY, x + w - 2, y + h - 2, bg);
 		String state = L.up(!avail ? "cat.soon" : on ? "card.on" : "card.off");
-		Theme.spacedCentered(Gfx26.of(g), state, cx, toggleY + 6, on || hovToggle ? Theme.TEXT : Theme.MUTED, 1);
+		Theme.spacedCentered(g, state, cx, toggleY + 6, on || hovToggle ? Theme.TEXT : Theme.MUTED, 1);
 	}
 
-	private void card(GuiGraphicsExtractor g, Module m, int x, int y, int w) {
+	private void card(Gfx g, Module m, int x, int y, int w) {
 		boolean avail = m.isAvailable(), on = m.isEnabled();
 		Runnable openPage = modulePage(m);
 		int gearX = x + w - 22;
 		boolean hovBody = hitClipped(x, y, gearX, y + CARD_H, avail ? () -> toggle(m) : openPage, openPage);
 		boolean hovGear = hitClipped(gearX, y, x + w, y + CARD_H, openPage, null);
 		boolean hov = hovBody || hovGear;
-		Theme.notched(Gfx26.of(g), x, y, x + w, y + CARD_H, 3, hov ? Theme.CARD_HOVER : Theme.CARD);
+		Theme.notched(g, x, y, x + w, y + CARD_H, 3, hov ? Theme.CARD_HOVER : Theme.CARD);
 		int outline = !avail ? Theme.LINE : on ? Theme.withAlpha(Theme.accent(), 0xD0) : hov ? Theme.LINE_STRONG : 0x40E5484D;
-		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + CARD_H, 3, outline);
+		Theme.notchedOutline(g, x, y, x + w, y + CARD_H, 3, outline);
 		if (on) g.fill(x + 1, y + 4, x + 3, y + CARD_H - 4, Theme.accent());
 		int iconColor = !avail ? Theme.FAINT : on ? Theme.TEXT : Theme.MUTED;
-		PixelIcons.drawCentered(Gfx26.of(g), m.icon, x + 14, y + CARD_H / 2, 1, iconColor);
+		PixelIcons.drawCentered(g, m.icon, x + 14, y + CARD_H / 2, 1, iconColor);
 		int nameRoom = gearX - x - 30 - 22;
 		String name = Theme.ellipsize(L.t(m.nameKey()), nameRoom);
-		g.text(font, name, x + 26, y + 9, avail ? Theme.TEXT : Theme.MUTED, false);
+		g.text(name, x + 26, y + 9, avail ? Theme.TEXT : Theme.MUTED, false);
 		if (m.isNew() && avail) {
 			String tag = L.up("tag.new");
-			Theme.scaledText(Gfx26.of(g), tag, x + 26 + font.width(name) + 3, y + 5, 0.6f, 0xFF4ADE80, false);
+			Theme.scaledText(g, tag, x + 26 + font().width(name) + 3, y + 5, 0.6f, 0xFF4ADE80, false);
 		}
 		// Durum: küçük anahtar (ya da kilit)
 		int sx = gearX - 18, sy = y + CARD_H / 2 - 4;
 		if (avail) {
 			g.fill(sx, sy, sx + 14, sy + 8, on ? Theme.accent() : Theme.OFF);
 			g.fill(on ? sx + 7 : sx + 1, sy + 1, on ? sx + 13 : sx + 7, sy + 7, on ? 0xFFFFFFFF : 0xFF8A8F9C);
-		} else PixelIcons.drawCentered(Gfx26.of(g), "lock", sx + 7, y + CARD_H / 2, 1, Theme.FAINT);
+		} else PixelIcons.drawCentered(g, "lock", sx + 7, y + CARD_H / 2, 1, Theme.FAINT);
 		g.fill(gearX, y + 5, gearX + 1, y + CARD_H - 5, Theme.LINE);
-		PixelIcons.drawCentered(Gfx26.of(g), "gear", gearX + 11, y + CARD_H / 2, 1, hovGear ? Theme.TEXT : Theme.FAINT);
+		PixelIcons.drawCentered(g, "gear", gearX + 11, y + CARD_H / 2, 1, hovGear ? Theme.TEXT : Theme.FAINT);
 		if (hovGear) tipNow(L.t("card.settings"));
 		else if (hovBody) tip(m.id, L.t(m.descKey()));
 	}
@@ -480,7 +464,7 @@ public final class ModulesScreen extends PcScreen26 {
 		scroll += (scrollTarget - scroll) * Math.min(1, dt * 16);
 	}
 
-	private void scrollbar(GuiGraphicsExtractor g, int contentH) {
+	private void scrollbar(Gfx g, int contentH) {
 		if (maxScroll <= 0) return;
 		int trackH = listY2 - listY1, barH = Math.max(18, trackH * trackH / contentH);
 		int barY = listY1 + (int) ((trackH - barH) * (scroll / maxScroll));
@@ -490,38 +474,32 @@ public final class ModulesScreen extends PcScreen26 {
 
 	// ---------------- Ayarlar ----------------
 
-	private void drawSettings(GuiGraphicsExtractor g) {
+	private void drawSettings(Gfx g) {
 		int y = top + 8, x = cx1;
 		for (Sub s : Sub.values()) {
-			String label = L.up(switch (s) {
-				case GENERAL -> "settings.general";
-				case PERFORMANCE -> "settings.performance";
-				case CONTROLS -> "settings.controls";
-			});
+			String label = L.up(s == Sub.GENERAL ? "settings.general" : s == Sub.PERFORMANCE ? "settings.performance" : "settings.controls");
 			int w = Theme.spacedWidth(label, 1) + 16;
 			boolean active = s == sub, hov = hit(x, y, x + w, y + 16, () -> {
 				sub = s;
 				listening = null;
 				scroll = scrollTarget = 0;
 			});
-			Theme.notched(Gfx26.of(g), x, y, x + w, y + 16, 2, active ? Theme.accent() : hov ? 0x26FFFFFF : 0x12FFFFFF);
-			Theme.spaced(Gfx26.of(g), label, x + 8, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
+			Theme.notched(g, x, y, x + w, y + 16, 2, active ? Theme.accent() : hov ? 0x26FFFFFF : 0x12FFFFFF);
+			Theme.spaced(g, label, x + 8, y + 4, active || hov ? Theme.TEXT : Theme.MUTED, 1);
 			x += w + 4;
 		}
 		listY1 = y + 24;
 		listY2 = bottom - 6;
-		switch (sub) {
-			case GENERAL -> drawGeneral(g);
-			case PERFORMANCE -> drawPerformance(g);
-			case CONTROLS -> drawControls(g);
-		}
+		if (sub == Sub.GENERAL) drawGeneral(g);
+		else if (sub == Sub.PERFORMANCE) drawPerformance(g);
+		else drawControls(g);
 	}
 
-	private void drawGeneral(GuiGraphicsExtractor g) {
+	private void drawGeneral(Gfx g) {
 		PClientConfig c = PClientConfig.get();
 		int x1 = cx1 + 4, x2 = cx2 - 4, y = listY1;
 		y = row(g, x1, x2, y, "settings.menuKey");
-		keyButton(g, x2, y - ROW + 5, MENU_KEY, InputConstants.Type.KEYBOARD.getOrCreate(c.menuKey).getDisplayName().getString());
+		keyButton(g, x2, y - ROW + 5, MENU_KEY, Platform.game().keyName(c.menuKey));
 
 		y = row(g, x1, x2, y, "settings.accent");
 		int[] accents = PClientConfig.ACCENTS.stream().mapToInt(Theme::accentFor).toArray();
@@ -549,15 +527,15 @@ public final class ModulesScreen extends PcScreen26 {
 		// Hakkında kartı
 		int ay = Math.max(y + 6, bottom - 54);
 		if (ay + 46 <= bottom - 4) {
-			Theme.notched(Gfx26.of(g), x1, ay, x2, ay + 46, 5, 0x14FFFFFF);
-			Theme.logo(Gfx26.of(g), x1 + 10, ay + 9, 28);
-			g.text(font, "PClient " + PClient.version, x1 + 46, ay + 9, Theme.TEXT, false);
-			List<FormattedCharSequence> lines = font.split(FormattedText.of(L.t("settings.about")), x2 - x1 - 58);
-			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(font, lines.get(i), x1 + 46, ay + 21 + i * 10, Theme.MUTED, false);
+			Theme.notched(g, x1, ay, x2, ay + 46, 5, 0x14FFFFFF);
+			Theme.logo(g, x1 + 10, ay + 9, 28);
+			g.text("PClient " + Platform.game().modVersion(), x1 + 46, ay + 9, Theme.TEXT, false);
+			List<String> lines = font().split(L.t("settings.about"), x2 - x1 - 58);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(lines.get(i), x1 + 46, ay + 21 + i * 10, Theme.MUTED, false);
 		}
 	}
 
-	private void drawPerformance(GuiGraphicsExtractor g) {
+	private void drawPerformance(Gfx g) {
 		PClientConfig c = PClientConfig.get();
 		int x1 = cx1 + 4, x2 = cx2 - 4, y = listY1;
 		y = row(g, x1, x2, y, "settings.bgFps");
@@ -570,74 +548,97 @@ public final class ModulesScreen extends PcScreen26 {
 		int cur = idx;
 		boolean hl = hit(bx, by, bx + w / 2, by + 16, () -> c.backgroundFps = PClientConfig.BACKGROUND_FPS[Math.max(0, cur - 1)]);
 		boolean hr = hit(bx + w / 2, by, x2, by + 16, () -> c.backgroundFps = PClientConfig.BACKGROUND_FPS[Math.min(PClientConfig.BACKGROUND_FPS.length - 1, cur + 1)]);
-		Theme.notched(Gfx26.of(g), bx, by, x2, by + 16, 3, hl || hr ? Theme.OFF_HOVER : Theme.OFF);
-		g.text(font, "‹", bx + 5, by + 4, hl ? Theme.accent() : Theme.MUTED, false);
-		g.text(font, "›", x2 - 9, by + 4, hr ? Theme.accent() : Theme.MUTED, false);
-		g.centeredText(font, String.valueOf(c.backgroundFps), bx + w / 2, by + 4, c.backgroundFpsLimit ? Theme.TEXT : Theme.FAINT);
+		Theme.notched(g, bx, by, x2, by + 16, 3, hl || hr ? Theme.OFF_HOVER : Theme.OFF);
+		g.text("‹", bx + 5, by + 4, hl ? Theme.accent() : Theme.MUTED, false);
+		g.text("›", x2 - 9, by + 4, hr ? Theme.accent() : Theme.MUTED, false);
+		Draw.centeredText(g, String.valueOf(c.backgroundFps), bx + w / 2, by + 4, c.backgroundFpsLimit ? Theme.TEXT : Theme.FAINT, true);
 
 		y = row(g, x1, x2, y, "settings.videoOptions");
 		String vl = L.up("settings.open");
 		int vw = Theme.spacedWidth(vl, 1) + 20;
 		button(g, x2 - vw, y - ROW + 5, x2, y - ROW + 21, vl, Style.GHOST,
-			() -> open(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)));
+			() -> open(Platform.screens().vanilla("options")));
 
-		List<FormattedCharSequence> lines = font.split(FormattedText.of(L.t("settings.performanceNote")), x2 - x1);
-		for (int i = 0; i < Math.min(3, lines.size()); i++) g.text(font, lines.get(i), x1, y + 6 + i * 10, Theme.FAINT, false);
+		List<String> lines = font().split(L.t("settings.performanceNote"), x2 - x1);
+		for (int i = 0; i < Math.min(3, lines.size()); i++) g.text(lines.get(i), x1, y + 6 + i * 10, Theme.FAINT, false);
 	}
 
-	private record Bind(Module module, KeySetting key) {}
+	private static final class Bind {
+		private final Module module;
+		private final KeySetting key;
 
-	private void drawControls(GuiGraphicsExtractor g) {
+		public Bind(Module module, KeySetting key) {
+			this.module = module;
+			this.key = key;
+		}
+
+		public Module module() { return module; }
+
+		public KeySetting key() { return key; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Bind)) return false;
+			Bind other = (Bind) o;
+			return java.util.Objects.equals(module, other.module) && java.util.Objects.equals(key, other.key);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(module, key); }
+
+		@Override public String toString() { return "Bind[" + "module=" + module + ", " + "key=" + key + "]"; }
+	}
+
+	private void drawControls(Gfx g) {
 		List<Bind> binds = new ArrayList<>();
 		for (Module m : ModuleManager.all())
-			for (Setting<?> s : m.settings()) if (s instanceof KeySetting k) binds.add(new Bind(m, k));
+			for (Setting<?> s : m.settings()) if (s instanceof KeySetting) binds.add(new Bind(m, (KeySetting) s));
 		int x1 = cx1 + 4, x2 = cx2 - 4, rowH = 22, contentH = (binds.size() + 1) * rowH;
 		scrollTick(contentH);
-		g.enableScissor(cx1 - 2, listY1, cx2 + 2, listY2);
+		g.scissor(cx1 - 2, listY1, cx2 + 2, listY2);
 		int y = listY1 - (int) Math.round(scroll);
 		PClientConfig c = PClientConfig.get();
-		controlRow(g, x1, x2, y, L.t("settings.menuKey"), "PClient", MENU_KEY, InputConstants.Type.KEYBOARD.getOrCreate(c.menuKey).getDisplayName().getString());
+		controlRow(g, x1, x2, y, L.t("settings.menuKey"), "PClient", MENU_KEY, Platform.game().keyName(c.menuKey));
 		y += rowH;
 		for (Bind b : binds) {
 			String sub = b.key.group != null ? L.t(b.key.group) + " · " + L.t(b.key.labelKey) : L.t(b.key.labelKey);
-			String label = b.key.get() == InputConstants.UNKNOWN.getValue() ? L.t("settings.unbound") : b.key.display();
+			String label = b.key.get() == Keys.UNKNOWN ? L.t("settings.unbound") : b.key.display();
 			controlRow(g, x1, x2, y, L.t(b.module.nameKey()), sub, b.key, label);
 			y += rowH;
 		}
-		g.disableScissor();
+		g.endScissor();
 		scrollbar(g, contentH);
 	}
 
-	private void controlRow(GuiGraphicsExtractor g, int x1, int x2, int y, String title, String sub, Object target, String keyLabel) {
+	private void controlRow(Gfx g, int x1, int x2, int y, String title, String sub, Object target, String keyLabel) {
 		if (y + 22 < listY1 || y > listY2) return;
-		g.text(font, title, x1, y + 2, Theme.TEXT, false);
-		g.text(font, Theme.ellipsize(sub, x2 - x1 - 120), x1, y + 12, Theme.FAINT, false);
+		g.text(title, x1, y + 2, Theme.TEXT, false);
+		g.text(Theme.ellipsize(sub, x2 - x1 - 120), x1, y + 12, Theme.FAINT, false);
 		if (y + 3 >= listY1 && y + 19 <= listY2) keyButton(g, x2, y + 3, target, keyLabel);
 		g.fill(x1, y + 21, x2, y + 22, 0x0FFFFFFF);
 	}
 
-	private void keyButton(GuiGraphicsExtractor g, int right, int y, Object target, String label) {
+	private void keyButton(Gfx g, int right, int y, Object target, String label) {
 		String v = listening == target ? L.t("settings.pressKey") : label;
-		int w = Math.max(80, font.width(v) + 16);
+		int w = Math.max(80, font().width(v) + 16);
 		button(g, right - w, y, right, y + 16, v, listening == target ? Style.PRIMARY : Style.SECONDARY,
 			() -> listening = listening == target ? null : target);
 	}
 
 	/** Ayar satırı: başlık + açıklama; kontrol sağa çizilir. Bir sonraki satırın y'sini döner. */
-	private int row(GuiGraphicsExtractor g, int x1, int x2, int y, String key) {
-		g.text(font, L.t(key), x1, y + 3, Theme.TEXT, false);
-		g.text(font, Theme.ellipsize(L.t(key + ".desc"), x2 - x1 - 140), x1, y + 14, Theme.FAINT, false);
+	private int row(Gfx g, int x1, int x2, int y, String key) {
+		g.text(L.t(key), x1, y + 3, Theme.TEXT, false);
+		g.text(Theme.ellipsize(L.t(key + ".desc"), x2 - x1 - 140), x1, y + 14, Theme.FAINT, false);
 		g.fill(x1, y + ROW - 3, x2, y + ROW - 2, Theme.LINE);
 		return y + ROW;
 	}
 
 	// ---------------- Yol noktaları ----------------
 
-	private void drawWaypoints(GuiGraphicsExtractor g) {
+	private void drawWaypoints(Gfx g) {
 		int x1 = cx1, x2 = cx2, y = top + 8;
 		if (Waypoints.worldKey() == null) {
-			PixelIcons.drawCentered(Gfx26.of(g), "flag", (x1 + x2) / 2, top + 70, 3, Theme.FAINT);
-			g.centeredText(font, L.t("waypoints.noWorld"), (x1 + x2) / 2, top + 96, Theme.MUTED);
+			PixelIcons.drawCentered(g, "flag", (x1 + x2) / 2, top + 70, 3, Theme.FAINT);
+			Draw.centeredText(g, L.t("waypoints.noWorld"), (x1 + x2) / 2, top + 96, Theme.MUTED, true);
 			return;
 		}
 		List<Waypoints.Waypoint> list = Waypoints.current();
@@ -648,10 +649,11 @@ public final class ModulesScreen extends PcScreen26 {
 		int sw = Theme.spacedWidth(cfg, 1) + 18;
 		textField(g, x1, y, x2 - aw - sw - 12, y + 18, waypointName, 11, "flag");
 		button(g, x2 - aw - sw - 6, y, x2 - sw - 6, y + 18, add, Style.PRIMARY, this::addOrRenameWaypoint);
-		button(g, x2 - sw, y, x2, y + 18, cfg, Style.GHOST, () -> open(new ModuleSettingsScreen(WaypointsModule.instance(), this)));
+		final Module module = ModuleManager.byId("waypoints");
+		button(g, x2 - sw, y, x2, y + 18, cfg, Style.GHOST, () -> open(new ModuleSettingsScreen(module, this)));
 		y += 24;
-		if (!WaypointsModule.instance().isEnabled()) {
-			g.text(font, Theme.ellipsize(L.t("waypoints.moduleOff"), x2 - x1), x1, y, 0xFFE5A04D, false);
+		if (!module.isEnabled()) {
+			g.text(Theme.ellipsize(L.t("waypoints.moduleOff"), x2 - x1), x1, y, 0xFFE5A04D, false);
 			y += 12;
 		}
 		listY1 = y;
@@ -659,30 +661,36 @@ public final class ModulesScreen extends PcScreen26 {
 		int rowH = 24, contentH = list.size() * rowH;
 		scrollTick(contentH);
 		if (list.isEmpty()) {
-			g.centeredText(font, L.t("waypoints.empty"), (x1 + x2) / 2, listY1 + 24, Theme.MUTED);
-			g.centeredText(font, L.t("waypoints.hint", WaypointsModule.instance().quickKey.display()), (x1 + x2) / 2, listY1 + 38, Theme.FAINT);
+			Draw.centeredText(g, L.t("waypoints.empty"), (x1 + x2) / 2, listY1 + 24, Theme.MUTED, true);
+			Draw.centeredText(g, L.t("waypoints.hint", quickKey(module).display()), (x1 + x2) / 2, listY1 + 38, Theme.FAINT, true);
 			return;
 		}
-		var p = minecraft.player;
-		g.enableScissor(x1 - 2, listY1, x2 + 2, listY2);
+		double[] p = Platform.game().playerPos();
+		g.scissor(x1 - 2, listY1, x2 + 2, listY2);
 		int ry = listY1 - (int) Math.round(scroll);
-		for (Waypoints.Waypoint w : List.copyOf(list)) {
+		for (Waypoints.Waypoint w : Lists.copyOf(list)) {
 			if (ry + rowH >= listY1 && ry <= listY2) waypointRow(g, w, x1, ry, x2 - (maxScroll > 0 ? 8 : 0), p);
 			ry += rowH;
 		}
-		g.disableScissor();
+		g.endScissor();
 		scrollbar(g, contentH);
 	}
 
-	private void waypointRow(GuiGraphicsExtractor g, Waypoints.Waypoint w, int x1, int y, int x2, net.minecraft.client.player.LocalPlayer p) {
+	/** Yol noktası modülünün hızlı ekleme tuşu (modül sürüm katmanında; ayarı kimliğiyle bulunur). */
+	private static KeySetting quickKey(Module waypoints) {
+		for (Setting<?> s : waypoints.settings()) if (s.id.equals("quickKey")) return (KeySetting) s;
+		throw new IllegalStateException("waypoints.quickKey yok");
+	}
+
+	private void waypointRow(Gfx g, final Waypoints.Waypoint w, int x1, int y, int x2, double[] p) {
 		boolean sel = w == selectedWaypoint;
 		int y2 = y + 21;
 		boolean hov = hitClipped(x1, y, x2 - 46, y2, () -> {
 			selectedWaypoint = sel ? null : w;
 			waypointName.set(sel ? "" : w.name);
 		}, null);
-		Theme.notched(Gfx26.of(g), x1, y, x2, y2, 3, sel ? Theme.withAlpha(Theme.accent(), 0x26) : hov ? Theme.CARD_HOVER : Theme.CARD);
-		Theme.notchedOutline(Gfx26.of(g), x1, y, x2, y2, 3, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : Theme.LINE);
+		Theme.notched(g, x1, y, x2, y2, 3, sel ? Theme.withAlpha(Theme.accent(), 0x26) : hov ? Theme.CARD_HOVER : Theme.CARD);
+		Theme.notchedOutline(g, x1, y, x2, y2, 3, sel ? Theme.withAlpha(Theme.accent(), 0xB0) : Theme.LINE);
 		// Renk: tıklayınca sıradakine geçer
 		boolean hc = hitClipped(x1 + 4, y + 4, x1 + 17, y + 17, () -> {
 			int i = 0;
@@ -696,18 +704,18 @@ public final class ModulesScreen extends PcScreen26 {
 			: w.dimension.endsWith("overworld") ? L.t("dim.overworld") : w.dimension;
 		String info = w.x + ", " + w.y + ", " + w.z + "  ·  " + dim;
 		boolean here = p != null && w.dimension.equals(Waypoints.dimension());
-		if (here) info += "  ·  " + Math.round(w.distanceTo(p.getX(), p.getY(), p.getZ())) + "m";
+		if (here) info += "  ·  " + Math.round(w.distanceTo(p[0], p[1], p[2])) + "m";
 		int room = x2 - x1 - 24 - 50;
-		g.text(font, Theme.ellipsize(w.name, Math.min(room, 140)), x1 + 22, y + 7, w.visible ? Theme.TEXT : Theme.MUTED, false);
+		g.text(Theme.ellipsize(w.name, Math.min(room, 140)), x1 + 22, y + 7, w.visible ? Theme.TEXT : Theme.MUTED, false);
 		int infoX = x1 + 22 + Math.min(room, 140) + 8;
-		g.text(font, Theme.ellipsize(info, x2 - 50 - infoX), infoX, y + 7, Theme.FAINT, false);
+		g.text(Theme.ellipsize(info, x2 - 50 - infoX), infoX, y + 7, Theme.FAINT, false);
 		// Görünürlük ve silme
 		int ex = x2 - 44;
 		boolean he = hitClipped(ex, y + 2, ex + 18, y + 19, () -> {
 			w.visible = !w.visible;
 			Waypoints.save();
 		}, null);
-		PixelIcons.drawCentered(Gfx26.of(g), "eye", ex + 9, y + 11, 1, w.visible ? (he ? Theme.TEXT : Theme.accent()) : Theme.FAINT);
+		PixelIcons.drawCentered(g, "eye", ex + 9, y + 11, 1, w.visible ? (he ? Theme.TEXT : Theme.accent()) : Theme.FAINT);
 		if (he) tipNow(L.t(w.visible ? "waypoints.hide" : "waypoints.show"));
 		int tx = x2 - 22;
 		boolean armed = ("wp:" + System.identityHashCode(w)).equals(deleteArmed) && System.currentTimeMillis() < deleteArmedUntil;
@@ -722,12 +730,12 @@ public final class ModulesScreen extends PcScreen26 {
 				deleteArmedUntil = System.currentTimeMillis() + 3000;
 			}
 		}, null);
-		PixelIcons.drawCentered(Gfx26.of(g), "trash", tx + 9, y + 11, 1, armed ? 0xFFE5484D : ht ? Theme.TEXT : Theme.FAINT);
+		PixelIcons.drawCentered(g, "trash", tx + 9, y + 11, 1, armed ? 0xFFE5484D : ht ? Theme.TEXT : Theme.FAINT);
 		if (ht) tipNow(L.t(armed ? "waypoints.deleteConfirm" : "waypoints.delete"));
 	}
 
 	private void addOrRenameWaypoint() {
-		String name = waypointName.value().strip();
+		String name = Strings.strip(waypointName.value());
 		if (selectedWaypoint != null) {
 			if (!name.isEmpty()) {
 				selectedWaypoint.name = name;
@@ -752,28 +760,28 @@ public final class ModulesScreen extends PcScreen26 {
 		return true;
 	}
 
-	@Override public boolean keyPressed(KeyEvent e) {
+	@Override public boolean keyPressed(int key, int scancode, int mods) {
 		if (listening != null) {
-			int key = e.key() == InputConstants.KEY_ESCAPE ? -2 : e.key();
+			int code = key == Keys.ESCAPE ? -2 : key;
 			if (listening == MENU_KEY) {
-				if (key != -2) PClientConfig.get().menuKey = key;
-			} else if (listening instanceof KeySetting k) {
+				if (code != -2) PClientConfig.get().menuKey = code;
+			} else if (listening instanceof KeySetting) {
 				// ESC atamayı kaldırır (tuşsuz kısayol).
-				k.set(key == -2 ? InputConstants.UNKNOWN.getValue() : key);
+				((KeySetting) listening).set(code == -2 ? Keys.UNKNOWN : code);
 			}
 			listening = null;
 			return true;
 		}
-		if ((creatingProfile || importingProfile) && e.key() == InputConstants.KEY_ESCAPE) {
+		if ((creatingProfile || importingProfile) && key == Keys.ESCAPE) {
 			creatingProfile = importingProfile = false;
 			profileError = null;
 			focus(tab == Tab.MODULES ? search : null);
 			return true;
 		}
-		if (e.key() == PClientConfig.get().menuKey && search.value().isEmpty() && !creatingProfile && !importingProfile) {
+		if (key == PClientConfig.get().menuKey && search.value().isEmpty() && !creatingProfile && !importingProfile) {
 			onClose();
 			return true;
 		}
-		return super.keyPressed(e);
+		return super.keyPressed(key, scancode, mods);
 	}
 }

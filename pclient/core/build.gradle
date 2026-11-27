@@ -24,6 +24,8 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
 	useJUnitPlatform()
+	// Modül listesi ve ayarlar oyunda bir kez kurulan statik durumdur; her test sınıfı temiz bir JVM'de başlar.
+	forkEvery = 1
 	// Çekirdek testleri gerçek Java 8 ile de çalıştırılabilir: -Ptest.java=<java.exe yolu>
 	if (project.hasProperty('test.java')) executable = project.property('test.java')
 }

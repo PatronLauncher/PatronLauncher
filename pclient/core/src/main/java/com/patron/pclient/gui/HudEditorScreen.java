@@ -1,7 +1,10 @@
 package com.patron.pclient.gui;
 
-import com.patron.pclient.fabric.Gfx26;
-import com.mojang.blaze3d.platform.InputConstants;
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Keys;
+import com.patron.pclient.platform.ScreenRef;
 import com.patron.pclient.L;
 import com.patron.pclient.config.PClientConfig;
 import com.patron.pclient.module.HudModule;
@@ -16,28 +19,140 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 
 /**
  * HUD düzenleyici. Öğeler sürüklenir; kenarlara, ekran ortasına, diğer öğelerin kenar ve ortalarına ve
  * aralarındaki eşit boşluklara mıknatıslanır. Her değişiklik geri alınabilir. "Otomatik hizala", öğeleri
  * bulundukları bölgeye göre eşit aralıklarla dizer.
  */
-public final class HudEditorScreen extends PcScreen26 {
+public final class HudEditorScreen extends PcScreen {
 	private static final int SNAP = 4, STACK_GAP = 3, MARGIN = 4, HOTBAR_MARGIN = 58, HISTORY = 64, TOOLBAR_H = 26;
 	private static final long SCROLL_MERGE_MS = 450;
 
-	private record State(double fx, double fy, double scale, boolean enabled) {}
+	private static final class State {
+		private final double fx;
+		private final double fy;
+		private final double scale;
+		private final boolean enabled;
 
-	private record Line(boolean vertical, int position) {}
+		public State(double fx, double fy, double scale, boolean enabled) {
+			this.fx = fx;
+			this.fy = fy;
+			this.scale = scale;
+			this.enabled = enabled;
+		}
+
+		public double fx() { return fx; }
+
+		public double fy() { return fy; }
+
+		public double scale() { return scale; }
+
+		public boolean enabled() { return enabled; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof State)) return false;
+			State other = (State) o;
+			return java.util.Objects.equals(fx, other.fx) && java.util.Objects.equals(fy, other.fy) && java.util.Objects.equals(scale, other.scale) && java.util.Objects.equals(enabled, other.enabled);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(fx, fy, scale, enabled); }
+
+		@Override public String toString() { return "State[" + "fx=" + fx + ", " + "fy=" + fy + ", " + "scale=" + scale + ", " + "enabled=" + enabled + "]"; }
+	}
+
+	private static final class Line {
+		private final boolean vertical;
+		private final int position;
+
+		public Line(boolean vertical, int position) {
+			this.vertical = vertical;
+			this.position = position;
+		}
+
+		public boolean vertical() { return vertical; }
+
+		public int position() { return position; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Line)) return false;
+			Line other = (Line) o;
+			return java.util.Objects.equals(vertical, other.vertical) && java.util.Objects.equals(position, other.position);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(vertical, position); }
+
+		@Override public String toString() { return "Line[" + "vertical=" + vertical + ", " + "position=" + position + "]"; }
+	}
 
 	/** İki öğe arasındaki boşluk işareti (a..b aralığı, cross diğer eksendeki konum). */
-	private record Gap(boolean horizontal, int a, int b, int cross) {}
+	private static final class Gap {
+		private final boolean horizontal;
+		private final int a;
+		private final int b;
+		private final int cross;
 
-	private record Rect(int x, int y, int w, int h) {
+		public Gap(boolean horizontal, int a, int b, int cross) {
+			this.horizontal = horizontal;
+			this.a = a;
+			this.b = b;
+			this.cross = cross;
+		}
+
+		public boolean horizontal() { return horizontal; }
+
+		public int a() { return a; }
+
+		public int b() { return b; }
+
+		public int cross() { return cross; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Gap)) return false;
+			Gap other = (Gap) o;
+			return java.util.Objects.equals(horizontal, other.horizontal) && java.util.Objects.equals(a, other.a) && java.util.Objects.equals(b, other.b) && java.util.Objects.equals(cross, other.cross);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(horizontal, a, b, cross); }
+
+		@Override public String toString() { return "Gap[" + "horizontal=" + horizontal + ", " + "a=" + a + ", " + "b=" + b + ", " + "cross=" + cross + "]"; }
+	}
+
+	private static final class Rect {
+		private final int x;
+		private final int y;
+		private final int w;
+		private final int h;
+
+		public Rect(int x, int y, int w, int h) {
+			this.x = x;
+			this.y = y;
+			this.w = w;
+			this.h = h;
+		}
+
+		public int x() { return x; }
+
+		public int y() { return y; }
+
+		public int w() { return w; }
+
+		public int h() { return h; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Rect)) return false;
+			Rect other = (Rect) o;
+			return java.util.Objects.equals(x, other.x) && java.util.Objects.equals(y, other.y) && java.util.Objects.equals(w, other.w) && java.util.Objects.equals(h, other.h);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(x, y, w, h); }
+
+		@Override public String toString() { return "Rect[" + "x=" + x + ", " + "y=" + y + ", " + "w=" + w + ", " + "h=" + h + "]"; }
+
 		int right() { return x + w; }
 
 		int bottom() { return y + h; }
@@ -45,6 +160,7 @@ public final class HudEditorScreen extends PcScreen26 {
 		int cx() { return x + w / 2; }
 
 		int cy() { return y + h / 2; }
+	
 	}
 
 	private final Deque<Map<String, State>> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
@@ -56,22 +172,24 @@ public final class HudEditorScreen extends PcScreen26 {
 	private long lastScroll;
 	private static boolean snapping = true, showGrid = true;
 
-	public HudEditorScreen(Screen parent) { super("title.hudEditor", parent); }
+	public HudEditorScreen(ScreenRef parent) { super("title.hudEditor", parent); }
 
 	@Override protected String dock() { return null; }
 
-	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (minecraft.level == null && !MenuThemes.draw(Gfx26.of(g), width, height)) extractPanorama(g, delta);
+	/** Bulanıklaştırma yok: oyun (ya da menü teması) karartılmış ızgaranın arkasında görünür. */
+	@Override public Background background() { return Background.PLAIN; }
+
+	@Override protected void drawBackground(Gfx g) {
 		g.fill(0, 0, width, height, 0x50000000);
 		if (!showGrid) return;
 		for (int x = 0; x < width; x += 16) g.fill(x, 0, x + 1, height, 0x0AFFFFFF);
 		for (int y = 0; y < height; y += 16) g.fill(0, y, width, y + 1, 0x0AFFFFFF);
 	}
 
-	private boolean preview(HudModule h) { return minecraft.player == null || !h.visible(false); }
+	private boolean preview(HudModule h) { return !Platform.game().inWorld() || !h.visible(false); }
 
 	private List<HudModule> active() {
-		return ModuleManager.huds().stream().filter(HudModule::isEnabled).filter(h -> h.visible(preview(h))).toList();
+		return ModuleManager.huds().stream().filter(HudModule::isEnabled).filter(h -> h.visible(preview(h))).collect(java.util.stream.Collectors.toList());
 	}
 
 	private Rect rect(HudModule h) { return new Rect(h.x(width), h.y(height), h.scaledW(), h.scaledH()); }
@@ -102,7 +220,7 @@ public final class HudEditorScreen extends PcScreen26 {
 		undo.push(before);
 		while (undo.size() > HISTORY) undo.removeLast();
 		redo.clear();
-		for (var e : now.entrySet()) if (!Objects.equals(e.getValue(), before.get(e.getKey()))) PClientConfig.touch(e.getKey());
+		for (Map.Entry<String, State> e : now.entrySet()) if (!Objects.equals(e.getValue(), before.get(e.getKey()))) PClientConfig.touch(e.getKey());
 	}
 
 	private void change(Runnable action) {
@@ -125,7 +243,7 @@ public final class HudEditorScreen extends PcScreen26 {
 
 	// ---------------- Çizim ----------------
 
-	@Override protected void draw(GuiGraphicsExtractor g, int mx, int my) {
+	@Override protected void draw(Gfx g, int mx, int my) {
 		for (Line l : guides) {
 			if (l.vertical) g.fill(l.position, 0, l.position + 1, height, Theme.withAlpha(Theme.accent(), 0xB0));
 			else g.fill(0, l.position, width, l.position + 1, Theme.withAlpha(Theme.accent(), 0xB0));
@@ -134,7 +252,7 @@ public final class HudEditorScreen extends PcScreen26 {
 		if (selected != null && !list.contains(selected)) selected = null;
 		HudModule hovered = null;
 		for (HudModule h : list) {
-			h.render(com.patron.pclient.fabric.Gfx26.of(g), preview(h));
+			h.render(g, preview(h));
 			if (hover(rect(h).x, rect(h).y, rect(h).right(), rect(h).bottom())) hovered = h;
 		}
 		// Fare düğme şeridine geçince odak kaybolmaz.
@@ -148,10 +266,10 @@ public final class HudEditorScreen extends PcScreen26 {
 		for (Gap gap : gaps) drawGap(g, gap);
 		if (focus != null) focusInfo(g, focus);
 		toolbar(g);
-		if (list.isEmpty()) g.centeredText(font, L.t("hudEditor.empty"), width / 2, height / 2 - 4, Theme.MUTED);
+		if (list.isEmpty()) Draw.centeredText(g, L.t("hudEditor.empty"), width / 2, height / 2 - 4, Theme.MUTED, true);
 	}
 
-	private void drawGap(GuiGraphicsExtractor g, Gap gap) {
+	private void drawGap(Gfx g, Gap gap) {
 		int color = Theme.withAlpha(Theme.accent(), 0xE0);
 		if (gap.horizontal) {
 			g.fill(gap.a, gap.cross, gap.b, gap.cross + 1, color);
@@ -175,13 +293,13 @@ public final class HudEditorScreen extends PcScreen26 {
 	}
 
 	/** Odaktaki öğenin adı, konumu ve hızlı düğmeleri. */
-	private void focusInfo(GuiGraphicsExtractor g, HudModule h) {
+	private void focusInfo(Gfx g, HudModule h) {
 		Rect r = rect(h);
 		String name = L.t(h.nameKey()) + "  ·  " + r.x + ", " + r.y + "  ·  " + Math.round(h.scale.get() * 100) + "%";
 		int ly = r.y > 12 ? r.y - 11 : r.bottom() + 2;
-		int lw = font.width(name) + 6, lx = Math.max(0, Math.min(width - lw, r.x - 1));
+		int lw = font().width(name) + 6, lx = Math.max(0, Math.min(width - lw, r.x - 1));
 		g.fill(lx, ly, lx + lw, ly + 10, Theme.accent());
-		g.text(font, name, lx + 3, ly + 1, 0xFFFFFFFF, false);
+		g.text(name, lx + 3, ly + 1, 0xFFFFFFFF, false);
 		if (dragging != null) return;
 		int y = stripY(r), x = Math.max(0, Math.min(width - STRIP * 3 - 8, r.x - 1));
 		if (strip(g, x, y, "gear", () -> open(new ModuleSettingsScreen(h, this)))) tipNow(L.t("card.settings"));
@@ -192,18 +310,53 @@ public final class HudEditorScreen extends PcScreen26 {
 		}))) tipNow(L.t("hudEditor.hide"));
 	}
 
-	private boolean strip(GuiGraphicsExtractor g, int x, int y, String icon, Runnable action) {
+	private boolean strip(Gfx g, int x, int y, String icon, Runnable action) {
 		boolean hov = hit(x, y, x + STRIP, y + STRIP, action);
 		g.fill(x, y, x + STRIP, y + STRIP, hov ? Theme.accent() : 0xE60A0B10);
 		g.outline(x, y, STRIP, STRIP, Theme.LINE_STRONG);
-		PixelIcons.drawCentered(Gfx26.of(g), icon, x + STRIP / 2 + 1, y + STRIP / 2 + 1, 1, Theme.TEXT);
+		PixelIcons.drawCentered(g, icon, x + STRIP / 2 + 1, y + STRIP / 2 + 1, 1, Theme.TEXT);
 		return hov;
 	}
 
-	private record Tool(String icon, String tip, boolean on, boolean enabled, Runnable action) {}
+	private static final class Tool {
+		private final String icon;
+		private final String tip;
+		private final boolean on;
+		private final boolean enabled;
+		private final Runnable action;
 
-	private void toolbar(GuiGraphicsExtractor g) {
-		List<Tool> tools = List.of(
+		public Tool(String icon, String tip, boolean on, boolean enabled, Runnable action) {
+			this.icon = icon;
+			this.tip = tip;
+			this.on = on;
+			this.enabled = enabled;
+			this.action = action;
+		}
+
+		public String icon() { return icon; }
+
+		public String tip() { return tip; }
+
+		public boolean on() { return on; }
+
+		public boolean enabled() { return enabled; }
+
+		public Runnable action() { return action; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Tool)) return false;
+			Tool other = (Tool) o;
+			return java.util.Objects.equals(icon, other.icon) && java.util.Objects.equals(tip, other.tip) && java.util.Objects.equals(on, other.on) && java.util.Objects.equals(enabled, other.enabled) && java.util.Objects.equals(action, other.action);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(icon, tip, on, enabled, action); }
+
+		@Override public String toString() { return "Tool[" + "icon=" + icon + ", " + "tip=" + tip + ", " + "on=" + on + ", " + "enabled=" + enabled + ", " + "action=" + action + "]"; }
+	}
+
+	private void toolbar(Gfx g) {
+		List<Tool> tools = Lists.of(
 			new Tool("undo", L.t("hudEditor.undo"), false, !undo.isEmpty(), this::undo),
 			new Tool("redo", L.t("hudEditor.redo"), false, !redo.isEmpty(), this::redo),
 			new Tool("wand", L.t("hudEditor.auto"), false, !active().isEmpty(), () -> change(this::autoArrange)),
@@ -215,13 +368,13 @@ public final class HudEditorScreen extends PcScreen26 {
 		int size = 18, gap = 3, toolsW = tools.size() * (size + gap);
 		int mw = Theme.spacedWidth(mods, 1) + 18, dw = Theme.spacedWidth(done, 1) + 18;
 		int w = 8 + toolsW + 6 + mw + 4 + dw + 8, x = (width - w) / 2, y = height - TOOLBAR_H - 6;
-		Theme.notched(Gfx26.of(g), x, y, x + w, y + TOOLBAR_H, 4, 0xE60A0B10);
-		Theme.notchedOutline(Gfx26.of(g), x, y, x + w, y + TOOLBAR_H, 4, Theme.LINE_STRONG);
+		Theme.notched(g, x, y, x + w, y + TOOLBAR_H, 4, 0xE60A0B10);
+		Theme.notchedOutline(g, x, y, x + w, y + TOOLBAR_H, 4, Theme.LINE_STRONG);
 		int bx = x + 8, by = y + (TOOLBAR_H - size) / 2;
 		for (Tool t : tools) {
 			boolean hov = t.enabled ? hit(bx, by, bx + size, by + size, t.action) : hover(bx, by, bx + size, by + size);
-			Theme.notched(Gfx26.of(g), bx, by, bx + size, by + size, 3, t.on ? Theme.withAlpha(Theme.accent(), 0x50) : hov && t.enabled ? 0x2EFFFFFF : 0x0FFFFFFF);
-			PixelIcons.drawCentered(Gfx26.of(g), t.icon, bx + size / 2, by + size / 2, 1, !t.enabled ? Theme.FAINT : t.on || hov ? Theme.TEXT : Theme.MUTED);
+			Theme.notched(g, bx, by, bx + size, by + size, 3, t.on ? Theme.withAlpha(Theme.accent(), 0x50) : hov && t.enabled ? 0x2EFFFFFF : 0x0FFFFFFF);
+			PixelIcons.drawCentered(g, t.icon, bx + size / 2, by + size / 2, 1, !t.enabled ? Theme.FAINT : t.on || hov ? Theme.TEXT : Theme.MUTED);
 			if (hov) tipNow(t.tip);
 			bx += size + gap;
 		}
@@ -233,14 +386,41 @@ public final class HudEditorScreen extends PcScreen26 {
 
 	// ---------------- Mıknatıs ----------------
 
-	private record Snap(int delta, List<Line> lines, Gap gap) {}
+	private static final class Snap {
+		private final int delta;
+		private final List<Line> lines;
+		private final Gap gap;
+
+		public Snap(int delta, List<Line> lines, Gap gap) {
+			this.delta = delta;
+			this.lines = lines;
+			this.gap = gap;
+		}
+
+		public int delta() { return delta; }
+
+		public List<Line> lines() { return lines; }
+
+		public Gap gap() { return gap; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Snap)) return false;
+			Snap other = (Snap) o;
+			return java.util.Objects.equals(delta, other.delta) && java.util.Objects.equals(lines, other.lines) && java.util.Objects.equals(gap, other.gap);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(delta, lines, gap); }
+
+		@Override public String toString() { return "Snap[" + "delta=" + delta + ", " + "lines=" + lines + ", " + "gap=" + gap + "]"; }
+	}
 
 	/** Üç bağlantı noktasını (baş, orta, son) adaylarla karşılaştırır; en yakın olanı seçer. */
 	private void best(int[] anchors, int[] targets, boolean vertical, Snap[] out) {
 		for (int anchor : anchors) for (int target : targets) {
 			int delta = target - anchor;
 			if (Math.abs(delta) > SNAP) continue;
-			if (out[0] == null || Math.abs(delta) < Math.abs(out[0].delta)) out[0] = new Snap(delta, List.of(new Line(vertical, target)), null);
+			if (out[0] == null || Math.abs(delta) < Math.abs(out[0].delta)) out[0] = new Snap(delta, Lists.of(new Line(vertical, target)), null);
 		}
 	}
 
@@ -315,7 +495,7 @@ public final class HudEditorScreen extends PcScreen26 {
 	private void consider(Snap[] out, int delta, Gap gap) {
 		if (Math.abs(delta) > SNAP || gap.b - gap.a <= 0) return;
 		if (out[0] == null || Math.abs(delta) < Math.abs(out[0].delta) || out[0].gap == null && Math.abs(delta) == Math.abs(out[0].delta))
-			out[0] = new Snap(delta, List.of(), gap);
+			out[0] = new Snap(delta, Lists.of(), gap);
 	}
 
 	private Rect clamp(Rect r) {
@@ -323,7 +503,7 @@ public final class HudEditorScreen extends PcScreen26 {
 	}
 
 	private boolean isAltDown() {
-		return InputConstants.isKeyDown(InputConstants.KEY_LALT) || InputConstants.isKeyDown(InputConstants.KEY_RALT);
+		return Platform.game().isKeyDown(Keys.LEFT_ALT) || Platform.game().isKeyDown(Keys.RIGHT_ALT);
 	}
 
 	// ---------------- Otomatik hizalama ----------------
@@ -332,7 +512,7 @@ public final class HudEditorScreen extends PcScreen26 {
 	private void autoArrange() {
 		Map<Integer, List<HudModule>> columns = new HashMap<>();
 		for (HudModule h : active()) columns.computeIfAbsent(Math.min(2, rect(h).cx() * 3 / Math.max(1, width)), k -> new ArrayList<>()).add(h);
-		for (var entry : columns.entrySet()) {
+		for (Map.Entry<Integer, List<HudModule>> entry : columns.entrySet()) {
 			entry.getValue().sort(Comparator.comparingInt(h -> rect(h).y));
 			arrangeColumn(entry.getKey(), entry.getValue());
 		}
@@ -382,7 +562,7 @@ public final class HudEditorScreen extends PcScreen26 {
 			current.remove(h);
 			place(current, column, offset, MARGIN);
 			offset += current.stream().mapToInt(HudModule::scaledW).max().orElse(0) + STACK_GAP;
-			current = new ArrayList<>(List.of(h));
+			current = new ArrayList<>(Lists.of(h));
 		}
 		place(current, column, offset, MARGIN);
 	}
@@ -398,10 +578,10 @@ public final class HudEditorScreen extends PcScreen26 {
 		return null;
 	}
 
-	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-		if (super.mouseClicked(e, doubleClick)) return true;
-		HudModule h = at(e.x(), e.y());
-		if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+	@Override public boolean mouseClicked(double x, double y, int button) {
+		if (super.mouseClicked(x, y, button)) return true;
+		HudModule h = at(x, y);
+		if (button == Keys.MOUSE_RIGHT) {
 			if (h == null) return false;
 			click();
 			open(new ModuleSettingsScreen(h, this));
@@ -411,20 +591,20 @@ public final class HudEditorScreen extends PcScreen26 {
 		if (h == null) return false;
 		dragging = h;
 		pending = capture();
-		offX = (int) e.x() - h.x(width);
-		offY = (int) e.y() - h.y(height);
+		offX = (int) x - h.x(width);
+		offY = (int) y - h.y(height);
 		return true;
 	}
 
-	@Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-		if (dragging == null) return super.mouseDragged(e, dx, dy);
-		List<Rect> others = active().stream().filter(h -> h != dragging).map(this::rect).toList();
-		Rect moved = snapped(new Rect((int) e.x() - offX, (int) e.y() - offY, dragging.scaledW(), dragging.scaledH()), others);
+	@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+		if (dragging == null) return super.mouseDragged(x, y, button, dx, dy);
+		List<Rect> others = active().stream().filter(h -> h != dragging).map(this::rect).collect(java.util.stream.Collectors.toList());
+		Rect moved = snapped(new Rect((int) x - offX, (int) y - offY, dragging.scaledW(), dragging.scaledH()), others);
 		dragging.moveTo(moved.x, moved.y, width, height);
 		return true;
 	}
 
-	@Override public boolean mouseReleased(MouseButtonEvent e) {
+	@Override public boolean mouseReleased(double x, double y, int button) {
 		dragging = null;
 		guides.clear();
 		gaps.clear();
@@ -432,7 +612,7 @@ public final class HudEditorScreen extends PcScreen26 {
 			commit(pending);
 			pending = null;
 		}
-		return super.mouseReleased(e);
+		return super.mouseReleased(x, y, button);
 	}
 
 	@Override public boolean mouseScrolled(double mx, double my, double h, double v) {
@@ -448,21 +628,20 @@ public final class HudEditorScreen extends PcScreen26 {
 		return true;
 	}
 
-	@Override public boolean keyPressed(KeyEvent e) {
-		int key = e.key();
-		if (e.hasControlDown() && key == InputConstants.KEY_Z) {
-			if (e.hasShiftDown()) redo();
+	@Override public boolean keyPressed(int key, int scancode, int mods) {
+		if ((mods & Keys.MOD_CONTROL) != 0 && key == Keys.Z) {
+			if ((mods & Keys.MOD_SHIFT) != 0) redo();
 			else undo();
 			return true;
 		}
-		if (e.hasControlDown() && key == InputConstants.KEY_Y) {
+		if ((mods & Keys.MOD_CONTROL) != 0 && key == Keys.Y) {
 			redo();
 			return true;
 		}
 		if (selected != null) {
-			int step = e.hasShiftDown() ? 10 : 1;
-			int dx = key == InputConstants.KEY_LEFT ? -step : key == InputConstants.KEY_RIGHT ? step : 0;
-			int dy = key == InputConstants.KEY_UP ? -step : key == InputConstants.KEY_DOWN ? step : 0;
+			int step = (mods & Keys.MOD_SHIFT) != 0 ? 10 : 1;
+			int dx = key == Keys.LEFT ? -step : key == Keys.RIGHT ? step : 0;
+			int dy = key == Keys.UP ? -step : key == Keys.DOWN ? step : 0;
 			if (dx != 0 || dy != 0) {
 				HudModule h = selected;
 				change(() -> {
@@ -471,17 +650,17 @@ public final class HudEditorScreen extends PcScreen26 {
 				});
 				return true;
 			}
-			if (key == InputConstants.KEY_DELETE) {
+			if (key == Keys.DELETE) {
 				HudModule h = selected;
 				selected = null;
 				change(() -> h.setEnabled(false));
 				return true;
 			}
-			if (key == InputConstants.KEY_R) {
+			if (key == Keys.R) {
 				change(selected::resetLayout);
 				return true;
 			}
 		}
-		return super.keyPressed(e);
+		return super.keyPressed(key, scancode, mods);
 	}
 }

@@ -68,8 +68,11 @@ public abstract class PcScreen implements ScreenRef {
 
 	public boolean isPauseScreen() { return false; }
 
-	/** Arka plan: DEFAULT (ana menüde tema, oyunda dünya + bulanıklık) ya da THEME (her zaman tema, bulanıklık yok). */
-	public enum Background { DEFAULT, THEME }
+	/**
+	 * Sürüm katmanının çizdiği arka plan: DEFAULT (ana menüde tema, oyunda dünya + bulanıklık), THEME (her zaman tema,
+	 * bulanıklık yok) ya da PLAIN (ana menüde tema, oyunda yalnızca dünya; karartma yok).
+	 */
+	public enum Background { DEFAULT, THEME, PLAIN }
 
 	public Background background() { return Background.DEFAULT; }
 
@@ -99,6 +102,7 @@ public abstract class PcScreen implements ScreenRef {
 		}
 		mouseX = mx;
 		mouseY = my;
+		drawBackground(g);
 		// Açılışta hafif yukarı kayarak belirme.
 		float t = Math.min(1, (now - openedAt) / 1e9f / 0.22f), ease = 1 - (1 - t) * (1 - t) * (1 - t);
 		g.push();
@@ -113,6 +117,9 @@ public abstract class PcScreen implements ScreenRef {
 		overlayDrawing = false;
 		if (tooltip != null) drawTooltip(g);
 	}
+
+	/** Sürüm katmanının arka planının üstüne, açılış kaymasından etkilenmeden çizilir. */
+	protected void drawBackground(Gfx g) {}
 
 	protected abstract void draw(Gfx g, int mx, int my);
 

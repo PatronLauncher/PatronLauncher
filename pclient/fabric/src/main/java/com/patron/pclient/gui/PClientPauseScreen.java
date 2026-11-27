@@ -53,10 +53,10 @@ public final class PClientPauseScreen extends PcScreen26 {
 		button(g, x1, y, x1 + half, y + bh, L.up("pause.minecraftOptions"), Style.SECONDARY,
 			() -> open(new OptionsScreen(this, minecraft.options)));
 		button(g, x2 - half, y, x2, y + bh, L.up("home.modules"), Style.SECONDARY,
-			() -> open(new ModulesScreen(ModulesScreen.Tab.MODULES)));
+			() -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this)));
 		y += bh + 6;
-		button(g, x1, y, x1 + half, y + bh, L.up("dock.hud"), Style.GHOST, () -> open(new HudEditorScreen(this)));
-		button(g, x2 - half, y, x2, y + bh, L.up("dock.settings"), Style.GHOST, () -> open(new ModulesScreen(ModulesScreen.Tab.SETTINGS)));
+		button(g, x1, y, x1 + half, y + bh, L.up("dock.hud"), Style.GHOST, () -> Nav.open("hud", com.patron.pclient.fabric.Screens26.wrap(this)));
+		button(g, x2 - half, y, x2, y + bh, L.up("dock.settings"), Style.GHOST, () -> Nav.open("settings", com.patron.pclient.fabric.Screens26.wrap(this)));
 		y += bh + 12;
 		String quit = L.upper(CommonComponents.disconnectButtonLabel(minecraft.isLocalServer()).getString());
 		button(g, x1, y, x2, y + bh, quit, Style.DANGER, () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));

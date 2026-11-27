@@ -33,27 +33,27 @@ public final class DevShots {
 		new Shot("00-title", com.patron.pclient.gui.PClientTitleScreen::new),
 		new Shot("01-home", PClientHomeScreen::new),
 		new Shot("09-pause", com.patron.pclient.gui.PClientPauseScreen::new),
-		new Shot("02-modules", () -> new ModulesScreen(ModulesScreen.Tab.MODULES)),
-		new Shot("03-settings", () -> new ModulesScreen(ModulesScreen.Tab.SETTINGS)),
-		new Shot("04-module-keystrokes", () -> new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null)),
-		new Shot("05-module-zoom", () -> new ModuleSettingsScreen(ModuleManager.byId("zoom"), null)),
-		new Shot("06-hud-editor", () -> new HudEditorScreen(null)),
+		new Shot("02-modules", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
+		new Shot("03-settings", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS))),
+		new Shot("04-module-keystrokes", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null))),
+		new Shot("05-module-zoom", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("zoom"), null))),
+		new Shot("06-hud-editor", () -> com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null))),
 		new Shot("07-music", () -> new com.patron.pclient.gui.PClientMusicScreen(null)),
 		new Shot("24-themes", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
 		new Shot("25-mods", () -> new com.patron.pclient.gui.PClientModsScreen(null)),
 		new Shot("26-modules-grid", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "grid";
 			com.patron.pclient.config.PClientConfig.get().modulesSort = "az";
-			return new ModulesScreen(ModulesScreen.Tab.MODULES);
+			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("27-modules-list", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "list";
 			com.patron.pclient.config.PClientConfig.get().modulesSort = "default";
-			return new ModulesScreen(ModulesScreen.Tab.MODULES);
+			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("28-hud-arrange", () -> {
 			for (String id : List.of("fps", "cps", "ping", "clock", "coords", "keystrokes", "music", "minimap")) ModuleManager.byId(id).setEnabled(true);
-			return new HudEditorScreen(null);
+			return com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null));
 		}),
 		new Shot("36-modrinth-filtered", () -> modrinthPage("filtered")),
 		new Shot("43-modrinth-installed", () -> modrinthPage("installed:ALL")),
@@ -83,7 +83,7 @@ public final class DevShots {
 		new Shot("34-preset-Survival", () -> preset("Survival")),
 		new Shot("35-profiles", () -> {
 			com.patron.pclient.config.PClientConfig.switchProfile(com.patron.pclient.config.PClientConfig.DEFAULT_PROFILE);
-			return new ModulesScreen(ModulesScreen.Tab.MODULES);
+			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("08-schematics", () -> new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null)),
 		new Shot("10-worlds", () -> new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen())),
@@ -93,10 +93,10 @@ public final class DevShots {
 		// Vanilla ekran istekleri PClient karşılıklarına yönlendirilmeli.
 		new Shot("14-vanilla-select-world", () -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(null)),
 		new Shot("15-vanilla-multiplayer", () -> new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null)),
-		new Shot("17-waypoints-noworld", () -> new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)),
-		new Shot("18-module-minimap", () -> new ModuleSettingsScreen(ModuleManager.byId("minimap"), null)),
-		new Shot("19-module-crosshair", () -> new ModuleSettingsScreen(ModuleManager.byId("crosshair"), null)),
-		new Shot("20-module-autotext", () -> new ModuleSettingsScreen(ModuleManager.byId("autotext"), null)));
+		new Shot("17-waypoints-noworld", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS))),
+		new Shot("18-module-minimap", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("minimap"), null))),
+		new Shot("19-module-crosshair", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("crosshair"), null))),
+		new Shot("20-module-autotext", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("autotext"), null))));
 
 	private DevShots() {}
 
@@ -203,7 +203,7 @@ public final class DevShots {
 
 	private static Screen preset(String name) {
 		com.patron.pclient.config.PClientConfig.switchProfile(name);
-		return new HudEditorScreen(null);
+		return com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null));
 	}
 
 	/** Profil kodu gidiş-dönüşü ve gerçek Modrinth kurulumu; sonuçlar günlüğe yazılır. */
@@ -312,9 +312,9 @@ public final class DevShots {
 		}
 		if (w == 80) Screenshot.grab(new File(DIR), "21-hud-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 21-hud-ingame.png"));
 		if (w == 85) PClient.LOG.info("devshot fps {}", mc.getFps());
-		if (w == 90) mc.gui.setScreen(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS));
+		if (w == 90) mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)));
 		if (w == 110) Screenshot.grab(new File(DIR), "22-waypoints.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 22-waypoints.png"));
-		if (w == 115) mc.gui.setScreen(new ModulesScreen(ModulesScreen.Tab.MODULES));
+		if (w == 115) mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
 		if (w == 135) Screenshot.grab(new File(DIR), "23-modules-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 23-modules-ingame.png"));
 		if (w == 140) mc.gui.setScreen(null);
 		if (w == 142) {
@@ -435,7 +435,7 @@ public final class DevShots {
 		// HUD düzenleyici: otomatik hizalama ve geri alma gerçek düğme işleviyle denenir.
 		if (t == 15 && SHOTS.get(i).name.equals("28-hud-arrange")) {
 			try {
-				var s = mc.gui.screen();
+				var s = ((com.patron.pclient.fabric.HostScreen) mc.gui.screen()).screen();
 				var change = HudEditorScreen.class.getDeclaredMethod("change", Runnable.class);
 				var arrange = HudEditorScreen.class.getDeclaredMethod("autoArrange");
 				change.setAccessible(true);

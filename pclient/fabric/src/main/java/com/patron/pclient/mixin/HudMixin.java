@@ -24,7 +24,7 @@ public abstract class HudMixin {
 	private void pclient$hud(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		if (mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
+		if (mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
 			ModuleManager.renderHud(com.patron.pclient.fabric.Gfx26.of(graphics));
 		com.patron.pclient.gui.MessageToasts.render(graphics);
 	}

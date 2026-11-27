@@ -23,16 +23,17 @@ final class Nav26 {
 	static void register() {
 		Nav.register("title", p -> Screens26.wrap(new PClientTitleScreen()));
 		Nav.register("home", p -> Screens26.wrap(new PClientHomeScreen()));
-		Nav.register("modules", p -> Screens26.wrap(new ModulesScreen(ModulesScreen.Tab.MODULES)));
-		Nav.register("settings", p -> Screens26.wrap(new ModulesScreen(ModulesScreen.Tab.SETTINGS)));
-		Nav.register("hud", p -> Screens26.wrap(new HudEditorScreen(Screens26.unwrap(p))));
+		Nav.register("modules", p -> new ModulesScreen(ModulesScreen.Tab.MODULES));
+		Nav.register("settings", p -> new ModulesScreen(ModulesScreen.Tab.SETTINGS));
+		Nav.register("hud", HudEditorScreen::new);
 		Nav.register("friends", p -> Screens26.wrap(new PClientFriendsScreen(Screens26.unwrap(p))));
 		Nav.register("music", p -> Screens26.wrap(new PClientMusicScreen(Screens26.unwrap(p))));
 		Nav.register("themes", PClientThemesScreen::new);
 		Nav.register("mods", p -> Screens26.wrap(new PClientModsScreen(Screens26.unwrap(p))));
 		Nav.register("modrinth", p -> Screens26.wrap(new PClientModrinthScreen(Screens26.unwrap(p))));
-		Nav.register("schematics", p -> Screens26.wrap(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), Screens26.unwrap(p))));
-		Nav.register("cosmetics", p -> Screens26.wrap(new ComingSoonScreen((SoonModule) ModuleManager.byId("cosmetics"), Screens26.unwrap(p))));
+		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
+		for (String soon : new String[] { "schematics", "replay", "cosmetics" })
+			Nav.register(soon, p -> Screens26.wrap(new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), Screens26.unwrap(p))));
 		Nav.register("minecraft", p -> Screens26.wrap(new OptionsScreen(Screens26.unwrap(p), Minecraft.getInstance().options)));
 	}
 }

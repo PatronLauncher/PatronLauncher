@@ -498,7 +498,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		button(g, x1, y, x2, y + bh, mc("menu.multiplayer"), Style.SECONDARY, () -> open(new PClientServersScreen(this)));
 		y += bh + 4;
 		button(g, x1, y, x1 + half, y + bh, L.up("home.modules"), Style.SECONDARY,
-			() -> open(new ModulesScreen(ModulesScreen.Tab.MODULES)));
+			() -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this)));
 		button(g, x2 - half, y, x2, y + bh, L.up("home.options"), Style.SECONDARY,
 			() -> open(new OptionsScreen(this, minecraft.options)));
 		y += bh + 4;

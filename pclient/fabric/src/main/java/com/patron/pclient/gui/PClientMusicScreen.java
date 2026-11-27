@@ -55,7 +55,7 @@ public final class PClientMusicScreen extends PcScreen26 {
 		g.text(font, Theme.ellipsize(name, x2 - x1 - 170), x1, y + 4, Theme.FAINT, false);
 		String settings = L.up("card.settings");
 		int sw = Theme.spacedWidth(settings, 1) + 18;
-		button(g, x2 - sw, y, x2, y + 16, settings, Style.GHOST, () -> open(new ModuleSettingsScreen(module, this)));
+		button(g, x2 - sw, y, x2, y + 16, settings, Style.GHOST, () -> open(com.patron.pclient.fabric.Screens26.unwrap(new ModuleSettingsScreen(module, com.patron.pclient.fabric.Screens26.wrap(this)))));
 		String label = L.up(module.isEnabled() ? "music.hudOn" : "music.hudOff");
 		int lw = Theme.spacedWidth(label, 1) + 18;
 		button(g, x2 - sw - 6 - lw, y, x2 - sw - 6, y + 16, label, module.isEnabled() ? Style.PRIMARY : Style.SECONDARY, () -> {

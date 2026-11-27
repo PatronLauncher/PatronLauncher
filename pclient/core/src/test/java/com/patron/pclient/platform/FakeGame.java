@@ -40,4 +40,8 @@ public class FakeGame implements Game {
 	@Override public java.util.UUID playerUuid() { return new java.util.UUID(0, 1); }
 	@Override public void textInput(boolean on) {}
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) { done.run(); }
+	@Override public String worldKey() { return inWorld ? "sp:test" : null; }
+	@Override public String dimension() { return inWorld ? "minecraft:overworld" : ""; }
+	@Override public double[] playerPos() { return inWorld ? new double[] { 0.5, 64, 0.5 } : null; }
+	@Override public int[] playerBlockPos() { return inWorld ? new int[] { 0, 64, 0 } : null; }
 }

@@ -6,7 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.patron.pclient.PClient;
+import com.patron.pclient.platform.Platform;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,11 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * Yol noktası kaydı: config/pclient/waypoints.json. Noktalar dünyaya (tek oyunculu klasör adı veya
@@ -55,24 +51,12 @@ public final class Waypoints {
 		}
 	}
 
-	private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("pclient").resolve("waypoints.json"); }
+	private static Path file() { return Platform.configDir().resolve("pclient").resolve("waypoints.json"); }
 
 	/** Şu anki dünyanın anahtarı; dünyada değilken null. */
-	public static String worldKey() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null) return null;
-		if (mc.getSingleplayerServer() != null) {
-			Path root = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
-			return "sp:" + (root.getFileName() == null ? "world" : root.getFileName().toString());
-		}
-		if (mc.getCurrentServer() != null) return "mp:" + mc.getCurrentServer().ip.toLowerCase(Locale.ROOT);
-		return null;
-	}
+	public static String worldKey() { return Platform.game().worldKey(); }
 
-	public static String dimension() {
-		var level = Minecraft.getInstance().level;
-		return level == null ? "" : level.dimension().identifier().toString();
-	}
+	public static String dimension() { return Platform.game().dimension(); }
 
 	/** Şu anki dünyanın tüm noktaları (değiştirilebilir liste). */
 	public static List<Waypoint> current() {
@@ -82,12 +66,11 @@ public final class Waypoints {
 	}
 
 	public static Waypoint addHere(String name, int color, boolean death) {
-		var p = Minecraft.getInstance().player;
-		if (p == null || worldKey() == null) return null;
+		int[] pos = Platform.game().playerBlockPos();
+		if (pos == null || worldKey() == null) return null;
 		List<Waypoint> list = current();
 		if (death) list.removeIf(w -> w.death);
-		var pos = p.blockPosition();
-		Waypoint w = new Waypoint(name, pos.getX(), pos.getY(), pos.getZ(), dimension(), color);
+		Waypoint w = new Waypoint(name, pos[0], pos[1], pos[2], dimension(), color);
 		w.death = death;
 		list.add(w);
 		save();
@@ -102,12 +85,13 @@ public final class Waypoints {
 		Path path = file();
 		if (!Files.isRegularFile(path)) return all;
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = new JsonParser().parse(new String(Files.readAllBytes(path), StandardCharsets.UTF_8)).getAsJsonObject();
 			for (Map.Entry<String, JsonElement> world : root.entrySet()) {
 				if (!world.getValue().isJsonArray()) continue;
 				List<Waypoint> list = new ArrayList<>();
 				for (JsonElement el : world.getValue().getAsJsonArray()) {
-					if (!(el instanceof JsonObject o)) continue;
+					JsonObject o = el instanceof JsonObject ? (JsonObject) el : null;
+					if (o == null) continue;
 					try {
 						Waypoint w = new Waypoint(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt(),
 							o.get("dimension").getAsString(), (int) Long.parseLong(o.get("color").getAsString().substring(1), 16));
@@ -121,7 +105,7 @@ public final class Waypoints {
 				all.put(world.getKey(), list);
 			}
 		} catch (RuntimeException | IOException e) {
-			PClient.LOG.warn("waypoints.json okunamadı", e);
+			Platform.log().warn("waypoints.json okunamadı", e);
 		}
 		return all;
 	}
@@ -150,10 +134,10 @@ public final class Waypoints {
 		try {
 			Files.createDirectories(path.getParent());
 			Path tmp = path.resolveSibling("waypoints.json.tmp");
-			Files.writeString(tmp, GSON.toJson(root), StandardCharsets.UTF_8);
+			Files.write(tmp, (GSON.toJson(root)).getBytes(StandardCharsets.UTF_8));
 			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException e) {
-			PClient.LOG.error("waypoints.json kaydedilemedi", e);
+			Platform.log().error("waypoints.json kaydedilemedi", e);
 		}
 	}
 }

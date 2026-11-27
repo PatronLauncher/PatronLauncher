@@ -6,9 +6,11 @@ import com.patron.pclient.platform.Game;
 import java.net.URI;
 import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Path;
+import java.util.Locale;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.storage.LevelResource;
 
 /** Minecraft 26.3 oyun bilgileri. */
 public final class Game26 implements Game {
@@ -46,5 +48,33 @@ public final class Game26 implements Game {
 	@Override public void textInput(boolean on) { if (mc().gui.screen() != null) mc().onTextInputFocusChange(mc().gui.screen(), on); }
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) {
 		SessionSwap.run(name, uuid, token, xuid, local, done);
+	}
+
+	@Override public String worldKey() {
+		Minecraft mc = mc();
+		if (mc.level == null) return null;
+		if (mc.getSingleplayerServer() != null) {
+			Path root = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+			return "sp:" + (root.getFileName() == null ? "world" : root.getFileName().toString());
+		}
+		if (mc.getCurrentServer() != null) return "mp:" + mc.getCurrentServer().ip.toLowerCase(Locale.ROOT);
+		return null;
+	}
+
+	@Override public String dimension() {
+		var level = mc().level;
+		return level == null ? "" : level.dimension().identifier().toString();
+	}
+
+	@Override public double[] playerPos() {
+		var p = mc().player;
+		return p == null ? null : new double[] { p.getX(), p.getY(), p.getZ() };
+	}
+
+	@Override public int[] playerBlockPos() {
+		var p = mc().player;
+		if (p == null) return null;
+		var pos = p.blockPosition();
+		return new int[] { pos.getX(), pos.getY(), pos.getZ() };
 	}
 }

@@ -40,10 +40,10 @@ public final class PClientHomeScreen extends PcScreen26 {
 
 		// Ana düğme satırı (Lunar düzenine benzer: simge, büyük düğme, simge).
 		int by = cy + 34, bw = 120, bh = 22;
-		if (iconButton(g, cx - bw / 2 - 28, by, bh, "hud", () -> open(new HudEditorScreen(this)))) tipNow(L.t("dock.hud"));
+		if (iconButton(g, cx - bw / 2 - 28, by, bh, "hud", () -> Nav.open("hud", com.patron.pclient.fabric.Screens26.wrap(this)))) tipNow(L.t("dock.hud"));
 		button(g, cx - bw / 2, by, cx + bw / 2, by + bh, L.up("home.modules"), Style.PRIMARY,
-			() -> open(new ModulesScreen(ModulesScreen.Tab.MODULES)));
-		if (iconButton(g, cx + bw / 2 + 6, by, bh, "gear", () -> open(new ModulesScreen(ModulesScreen.Tab.SETTINGS))))
+			() -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this)));
+		if (iconButton(g, cx + bw / 2 + 6, by, bh, "gear", () -> Nav.open("settings", com.patron.pclient.fabric.Screens26.wrap(this))))
 			tipNow(L.t("dock.settings"));
 
 		// Durum satırı: kaç modül etkin.

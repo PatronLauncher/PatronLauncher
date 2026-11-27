@@ -25,7 +25,7 @@ public final class VisualModules {
 	private VisualModules() {}
 
 	/** Özel nişangah: biçim, boyut, boşluk, kalınlık, renk ve kontur. Vanilla nişangah Hud karışımında gizlenir. */
-	public static final class Crosshair extends Module implements Overlay {
+	public static final class Crosshair extends Module implements Overlay, com.patron.pclient.module.Preview {
 		public final ChoiceSetting style = add(new ChoiceSetting("style", "setting.style", "cross", List.of("cross", "dot", "circle", "square", "x")));
 		public final SliderSetting size = add(new SliderSetting("size", "setting.size", 5, 2, 14, 1, "%.0f"));
 		public final SliderSetting gap = add(new SliderSetting("gap", "setting.gap", 2, 0, 8, 1, "%.0f"));
@@ -55,6 +55,8 @@ public final class VisualModules {
 		}
 
 		/** (cx, cy) merkezli çizer; ayar sayfası önizlemesi de bunu kullanır. */
+		@Override public void drawPreview(Gfx g, int cx, int cy) { draw(Gfx26.raw(g), cx, cy); }
+
 		public void draw(GuiGraphicsExtractor g, int cx, int cy) {
 			int s = (int) Math.round(size.get()), gp = (int) Math.round(gap.get()), t = (int) Math.round(thickness.get());
 			int c = color.get(), half = t / 2;
