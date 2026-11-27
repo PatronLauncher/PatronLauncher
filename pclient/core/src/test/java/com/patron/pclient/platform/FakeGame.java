@@ -10,6 +10,8 @@ public class FakeGame implements Game {
 	public String language = "en_us";
 	public String clipboard = "";
 	public boolean inWorld;
+	/** false: hiçbir sunucu adresi geçerli sayılmaz. */
+	public boolean addressesValid = true;
 	public final Set<Integer> keysDown = new HashSet<>();
 	/** Oyun durumunu değiştiren çağrılar, sırasıyla ("connect <adres>", "disconnect", …). */
 	public final java.util.List<String> calls = new java.util.ArrayList<>();
@@ -48,7 +50,7 @@ public class FakeGame implements Game {
 	@Override public String dimension() { return inWorld ? "minecraft:overworld" : ""; }
 	@Override public double[] playerPos() { return inWorld ? new double[] { 0.5, 64, 0.5 } : null; }
 	@Override public int[] playerBlockPos() { return inWorld ? new int[] { 0, 64, 0 } : null; }
-	@Override public boolean isValidAddress(String address) { return address != null && !address.trim().isEmpty() && !address.contains(" "); }
+	@Override public boolean isValidAddress(String address) { return addressesValid && address != null && !address.trim().isEmpty() && !address.contains(" "); }
 	@Override public String currentServer() { return null; }
 	@Override public void disconnect() { calls.add("disconnect"); }
 	@Override public void connect(String address, ScreenRef parent) { calls.add("connect " + address); }
@@ -65,4 +67,65 @@ public class FakeGame implements Game {
 	@Override public void openWorld(String id, ScreenRef parent) { calls.add("open " + id); }
 	@Override public boolean deleteWorld(String id) { calls.add("delete " + id); return true; }
 	@Override public boolean createWorld(NewWorld world, ScreenRef parent) { createdWorld = world; return true; }
+
+	/** Bellekte tutulan sunucu kaydı (ping'lenmez). */
+	public static final class Server implements ServerEntry {
+		private String name, address;
+
+		Server(String name, String address) {
+			this.name = name;
+			this.address = address;
+		}
+
+		@Override public String name() { return name; }
+		@Override public String address() { return address; }
+		@Override public void set(String name, String address) { this.name = name; this.address = address; }
+		@Override public State state() { return State.INITIAL; }
+		@Override public void resetPing() {}
+		@Override public long ping() { return -1; }
+		@Override public boolean hasPlayers() { return false; }
+		@Override public int online() { return 0; }
+		@Override public int max() { return 0; }
+		@Override public Object motd() { return null; }
+		@Override public String motdText() { return ""; }
+		@Override public String version() { return null; }
+		@Override public byte[] icon() { return null; }
+	}
+
+	public final java.util.List<ServerEntry> savedServers = new java.util.ArrayList<>();
+
+	@Override public ServerBook serverBook() {
+		return new ServerBook() {
+			@Override public void load() {}
+			@Override public void save() { calls.add("save servers"); }
+			@Override public int size() { return savedServers.size(); }
+			@Override public ServerEntry get(int index) { return savedServers.get(index); }
+			@Override public ServerEntry find(String address) {
+				for (ServerEntry e : savedServers) if (e.address().equals(address)) return e;
+				return null;
+			}
+			@Override public void add(ServerEntry entry) { savedServers.add(entry); }
+			@Override public void remove(ServerEntry entry) { savedServers.remove(entry); }
+		};
+	}
+	@Override public ServerEntry newServer(String name, String address) { return new Server(name, address); }
+	@Override public Pinger newPinger() {
+		return new Pinger() {
+			@Override public void ping(ServerEntry entry) {}
+			@Override public void tick() {}
+			@Override public void stop() {}
+		};
+	}
+	@Override public void join(ServerEntry server, ScreenRef parent) { calls.add("join " + server.address()); }
+	@Override public java.util.List<ModInfo> mods() { return java.util.Collections.emptyList(); }
+	@Override public byte[] modIcon(String id) throws java.io.IOException { throw new java.io.IOException("yok"); }
+	@Override public PlayerModel playerModel() {
+		return new PlayerModel() {
+			@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {}
+			@Override public boolean mouseClicked(double x, double y, int button) { return false; }
+			@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) { return false; }
+			@Override public boolean mouseReleased(double x, double y, int button) { return false; }
+		};
+	}
+	@Override public void quit() { calls.add("quit"); }
 }

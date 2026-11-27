@@ -3,6 +3,15 @@ package com.patron.pclient.fabric;
 import com.mojang.blaze3d.Blaze3D;
 import com.patron.pclient.PClient;
 import com.patron.pclient.platform.Game;
+import com.patron.pclient.platform.ModInfo;
+import com.patron.pclient.platform.Pinger;
+import com.patron.pclient.platform.PlayerModel;
+import com.patron.pclient.platform.ServerBook;
+import com.patron.pclient.platform.ServerEntry;
+import java.util.stream.Collectors;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.metadata.ModMetadata;
+import net.fabricmc.loader.api.metadata.Person;
 import com.patron.pclient.platform.NewWorld;
 import com.patron.pclient.platform.ScreenRef;
 import com.patron.pclient.platform.WorldInfo;
@@ -204,4 +213,43 @@ public final class Game26 implements Game {
 			registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value().createWorldDimensions(), Screens26.unwrap(parent));
 		return true;
 	}
+
+	@Override public ServerBook serverBook() { return new Servers26.Book(); }
+
+	@Override public ServerEntry newServer(String name, String address) {
+		return Servers26.wrap(new ServerData(name, address, ServerData.Type.OTHER));
+	}
+
+	@Override public Pinger newPinger() { return new Servers26.Ping(); }
+
+	@Override public void join(ServerEntry server, ScreenRef parent) {
+		ServerData d = Servers26.data(server);
+		ConnectScreen.startConnecting(Screens26.unwrap(parent), mc(), ServerAddress.parseString(d.ip), d, false, null);
+	}
+
+	@Override public List<ModInfo> mods() {
+		List<ModInfo> out = new ArrayList<>();
+		for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
+			ModMetadata m = c.getMetadata();
+			if (m.getId().equals("java")) continue;
+			boolean nested = c.getContainingMod().isPresent(), game = m.getId().equals("minecraft");
+			boolean library = nested || m.getId().equals("fabricloader") || (m.containsCustomValue("modmenu") && m.getCustomValue("modmenu").toString().contains("library"));
+			Map<String, String> links = new java.util.LinkedHashMap<>();
+			for (String key : List.of("homepage", "sources", "issues")) m.getContact().get(key).ifPresent(url -> links.put(key, url));
+			String authors = m.getAuthors().stream().map(Person::getName).collect(Collectors.joining(", "));
+			out.add(new ModInfo(m.getId(), m.getName(), m.getVersion().getFriendlyString(), m.getDescription(),
+				game ? "game" : library ? "library" : "mod", authors, String.join(", ", m.getLicense()), links, m.getIconPath(64).isPresent()));
+		}
+		return out;
+	}
+
+	@Override public byte[] modIcon(String id) throws java.io.IOException {
+		ModContainer c = FabricLoader.getInstance().getModContainer(id).orElseThrow(() -> new java.io.IOException("mod yok: " + id));
+		String path = c.getMetadata().getIconPath(64).orElseThrow(() -> new java.io.IOException("simge yok: " + id));
+		return Files.readAllBytes(c.findPath(path).orElseThrow(() -> new java.io.IOException("simge dosyası yok: " + path)));
+	}
+
+	@Override public PlayerModel playerModel() { return new PlayerModel26(); }
+
+	@Override public void quit() { mc().stop(); }
 }

@@ -21,7 +21,7 @@ final class Nav26 {
 	private Nav26() {}
 
 	static void register() {
-		Nav.register("title", p -> Screens26.wrap(new PClientTitleScreen()));
+		Nav.register("title", p -> new PClientTitleScreen());
 		Nav.register("home", p -> new PClientHomeScreen());
 		Nav.register("modules", p -> new ModulesScreen(ModulesScreen.Tab.MODULES));
 		Nav.register("settings", p -> new ModulesScreen(ModulesScreen.Tab.SETTINGS));
@@ -29,8 +29,8 @@ final class Nav26 {
 		Nav.register("friends", PClientFriendsScreen::new);
 		Nav.register("music", PClientMusicScreen::new);
 		Nav.register("themes", PClientThemesScreen::new);
-		Nav.register("mods", p -> Screens26.wrap(new PClientModsScreen(Screens26.unwrap(p))));
-		Nav.register("modrinth", p -> Screens26.wrap(new PClientModrinthScreen(Screens26.unwrap(p))));
+		Nav.register("mods", PClientModsScreen::new);
+		Nav.register("modrinth", p -> new PClientModrinthScreen(p));
 		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
 		for (String soon : new String[] { "schematics", "replay", "cosmetics" })
 			Nav.register(soon, p -> new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), p));

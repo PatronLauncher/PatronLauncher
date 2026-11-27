@@ -3,7 +3,10 @@ package com.patron.pclient.fabric;
 import com.patron.pclient.platform.Fonts;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -25,12 +28,45 @@ public final class Fonts26 implements Fonts {
 		return out;
 	}
 
+	@Override public List<Object> splitStyled(Object text, int maxWidth) {
+		var font = Minecraft.getInstance().font;
+		FormattedText source = text instanceof FormattedText t ? t : FormattedText.of(String.valueOf(text));
+		return new ArrayList<>(font.split(source, maxWidth));
+	}
+
+	/**
+	 * Satırın metni; biçim (kalın, renk…) § kodlarıyla korunur ki çekirdek String olarak bölüp çizebilsin
+	 * (ör. "§l" ile başlayan başlık her satırda kalın kalır). Biçimsiz metinde kod eklenmez.
+	 */
 	static String text(FormattedCharSequence seq) {
 		StringBuilder b = new StringBuilder();
+		Style[] last = { Style.EMPTY };
 		seq.accept((index, style, codepoint) -> {
+			if (!style.equals(last[0])) {
+				if (!last[0].isEmpty()) b.append("§r");
+				appendCodes(b, style);
+				last[0] = style;
+			}
 			b.appendCodePoint(codepoint);
 			return true;
 		});
 		return b.toString();
+	}
+
+	private static void appendCodes(StringBuilder b, Style style) {
+		if (style.getColor() != null) {
+			for (ChatFormatting f : ChatFormatting.values()) {
+				TextColor legacy = TextColor.fromLegacyFormat(f);
+				if (legacy != null && legacy.getValue() == style.getColor().getValue()) {
+					b.append(f.toString());
+					break;
+				}
+			}
+		}
+		if (style.isObfuscated()) b.append("§k");
+		if (style.isBold()) b.append("§l");
+		if (style.isStrikethrough()) b.append("§m");
+		if (style.isUnderlined()) b.append("§n");
+		if (style.isItalic()) b.append("§o");
 	}
 }

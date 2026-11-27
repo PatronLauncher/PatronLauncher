@@ -26,6 +26,8 @@ public class RecordingGfx implements Gfx {
 			if (line.length() > 0) out.add(line.toString());
 			return out;
 		}
+
+		@Override public List<Object> splitStyled(Object text, int maxWidth) { return new ArrayList<Object>(split(String.valueOf(text), maxWidth)); }
 	};
 
 	private void log(Object... parts) {
@@ -40,6 +42,7 @@ public class RecordingGfx implements Gfx {
 	@Override public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { log("gradient", x1, y1, x2, y2); }
 	@Override public void outline(int x, int y, int w, int h, int argb) { log("outline", x, y, w, h); }
 	@Override public void text(String s, int x, int y, int argb, boolean shadow) { log("text", s, x, y); }
+	@Override public void styledText(Object line, int x, int y, int argb, boolean shadow) { log("text", line, x, y); }
 	@Override public void push() { log("push"); }
 	@Override public void pop() { log("pop"); }
 	@Override public void translate(float x, float y) { log("translate", x, y); }

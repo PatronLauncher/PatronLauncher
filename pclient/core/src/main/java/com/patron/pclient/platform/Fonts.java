@@ -13,4 +13,7 @@ public interface Fonts {
 
 	/** Baştan en çok maxWidth genişliğe sığan kısım (biçim kodları korunmaz). */
 	String substrByWidth(String s, int maxWidth);
+
+	/** Biçimli metni (ServerEntry.motd gibi sürüm katmanı nesnesi ya da düz String) satırlara böler; Gfx.styledText ile çizilir. */
+	java.util.List<Object> splitStyled(Object text, int maxWidth);
 }

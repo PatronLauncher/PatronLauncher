@@ -1,7 +1,11 @@
 package com.patron.pclient.gui;
 
-import com.patron.pclient.fabric.Gfx26;
-import com.mojang.blaze3d.Blaze3D;
+import com.patron.pclient.util.Lists;
+import com.patron.pclient.util.Strings;
+import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Platform;
+import com.patron.pclient.platform.Keys;
+import com.patron.pclient.platform.ScreenRef;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Modrinth;
 import com.patron.pclient.bridge.Support;
@@ -16,15 +20,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.util.FormattedCharSequence;
 
 /** Oyun içi Modrinth: filtreli gezinme, proje sayfası (açıklama, galeri, sürümler) ve kurulu paketler. */
-public final class PClientModrinthScreen extends PcScreen26 {
+public final class PClientModrinthScreen extends PcScreen {
 	private enum Tab { RESOURCE, SHADER, INSTALLED }
 
 	private enum Page { BODY, GALLERY, VERSIONS }
@@ -32,32 +30,117 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	/** İndirilenler sekmesinin görünüm filtresi. */
 	private enum Show { ALL, RESOURCE, SHADER, FAVORITE, ACTIVE }
 
-	private record Section(String key, List<String> tags) {}
+	private static final class Section {
+		private final String key;
+		private final List<String> tags;
 
-	private record Act(String label, boolean brand, Runnable run) {}
+		public Section(String key, List<String> tags) {
+			this.key = key;
+			this.tags = tags;
+		}
 
-	private record Line(FormattedCharSequence text, int color, int indent, int height, boolean rule) {}
+		public String key() { return key; }
+
+		public List<String> tags() { return tags; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Section)) return false;
+			Section other = (Section) o;
+			return java.util.Objects.equals(key, other.key) && java.util.Objects.equals(tags, other.tags);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(key, tags); }
+
+		@Override public String toString() { return "Section[" + "key=" + key + ", " + "tags=" + tags + "]"; }
+	}
+
+	private static final class Act {
+		private final String label;
+		private final boolean brand;
+		private final Runnable run;
+
+		public Act(String label, boolean brand, Runnable run) {
+			this.label = label;
+			this.brand = brand;
+			this.run = run;
+		}
+
+		public String label() { return label; }
+
+		public boolean brand() { return brand; }
+
+		public Runnable run() { return run; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Act)) return false;
+			Act other = (Act) o;
+			return java.util.Objects.equals(label, other.label) && java.util.Objects.equals(brand, other.brand) && java.util.Objects.equals(run, other.run);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(label, brand, run); }
+
+		@Override public String toString() { return "Act[" + "label=" + label + ", " + "brand=" + brand + ", " + "run=" + run + "]"; }
+	}
+
+	private static final class Line {
+		private final String text;
+		private final int color;
+		private final int indent;
+		private final int height;
+		private final boolean rule;
+
+		public Line(String text, int color, int indent, int height, boolean rule) {
+			this.text = text;
+			this.color = color;
+			this.indent = indent;
+			this.height = height;
+			this.rule = rule;
+		}
+
+		public String text() { return text; }
+
+		public int color() { return color; }
+
+		public int indent() { return indent; }
+
+		public int height() { return height; }
+
+		public boolean rule() { return rule; }
+
+		@Override public boolean equals(Object o) {
+			if (this == o) return true;
+			if (!(o instanceof Line)) return false;
+			Line other = (Line) o;
+			return java.util.Objects.equals(text, other.text) && java.util.Objects.equals(color, other.color) && java.util.Objects.equals(indent, other.indent) && java.util.Objects.equals(height, other.height) && java.util.Objects.equals(rule, other.rule);
+		}
+
+		@Override public int hashCode() { return java.util.Objects.hash(text, color, indent, height, rule); }
+
+		@Override public String toString() { return "Line[" + "text=" + text + ", " + "color=" + color + ", " + "indent=" + indent + ", " + "height=" + height + ", " + "rule=" + rule + "]"; }
+	}
 
 	private static final int GREEN = Theme.MODRINTH_GREEN, GREEN_HOVER = 0xFF3CE588, GREEN_SOFT = 0x331BD96A, INK = 0xFF08110C;
 	private static final int BG = 0xF6141619, RAISED = 0xFF212429, RAISED_HOVER = 0xFF2B2F35, CONTROL = 0xFF30343B, RULE = 0x1EFFFFFF;
 	private static final int SUB = 0xFFB0BAC5, DIM = 0xFF7D8590, ORANGE = 0xFFE5A04D, RED = 0xFFE5484D;
 	private static final int ROW = 54, HEADER = 30, SIDE_W = 134, NARROW = 540, FILTER_ROW = 13;
 	private static final long SEARCH_DELAY_MS = 300;
-	private static final List<String> SORTS = List.of("relevance", "downloads", "follows", "newest", "updated");
-	private static final List<Section> RESOURCE_SECTIONS = List.of(
-		new Section("categories", List.of("combat", "cursed", "decoration", "modded", "realistic", "simplistic", "themed", "tweaks", "utility", "vanilla-like")),
-		new Section("features", List.of("audio", "blocks", "core-shaders", "entities", "environment", "equipment", "fonts", "gui", "items", "locale", "models")),
-		new Section("resolutions", List.of("8x-", "16x", "32x", "48x", "64x", "128x", "256x", "512x+")));
-	private static final List<Section> SHADER_SECTIONS = List.of(
-		new Section("categories", List.of("cartoon", "cursed", "fantasy", "realistic", "semi-realistic", "vanilla-like")),
-		new Section("features", List.of("atmosphere", "bloom", "colored-lighting", "foliage", "path-tracing", "pbr", "reflections", "shadows")),
-		new Section("performance", List.of("potato", "low", "medium", "high", "screenshot")));
+	private static final List<String> SORTS = Lists.of("relevance", "downloads", "follows", "newest", "updated");
+	private static final List<Section> RESOURCE_SECTIONS = Lists.of(
+		new Section("categories", Lists.of("combat", "cursed", "decoration", "modded", "realistic", "simplistic", "themed", "tweaks", "utility", "vanilla-like")),
+		new Section("features", Lists.of("audio", "blocks", "core-shaders", "entities", "environment", "equipment", "fonts", "gui", "items", "locale", "models")),
+		new Section("resolutions", Lists.of("8x-", "16x", "32x", "48x", "64x", "128x", "256x", "512x+")));
+	private static final List<Section> SHADER_SECTIONS = Lists.of(
+		new Section("categories", Lists.of("cartoon", "cursed", "fantasy", "realistic", "semi-realistic", "vanilla-like")),
+		new Section("features", Lists.of("atmosphere", "bloom", "colored-lighting", "foliage", "path-tracing", "pbr", "reflections", "shadows")),
+		new Section("performance", Lists.of("potato", "low", "medium", "high", "screenshot")));
 
 	private static Tab tab = Tab.RESOURCE;
 	private static String sort = "relevance";
 	private static final Map<Tab, Set<String>> FILTERS = new EnumMap<>(Tab.class);
-	private static final Set<String> COLLAPSED = new HashSet<>(Set.of("features"));
-	private static final List<String> LOCAL_SORTS = List.of("recent", "name", "active");
+	private static final Set<String> COLLAPSED = new HashSet<>(Lists.setOf("features"));
+	private static final List<String> LOCAL_SORTS = Lists.of("recent", "name", "active");
 	private static final int GOLD = 0xFFF5C451;
 	private static Show show = Show.ALL;
 	private static String localSort = "recent";
@@ -82,7 +165,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	private List<Line> lines;
 	private int linesWidth = -1;
 
-	public PClientModrinthScreen(Screen parent) {
+	public PClientModrinthScreen(ScreenRef parent) {
 		super("title.modrinth", parent);
 		search.onChange(v -> searchAt = System.currentTimeMillis() + SEARCH_DELAY_MS);
 		// Yerel arama ağ kullanmaz; her tuşta hemen süzülür.
@@ -95,7 +178,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	private PcTextField field() { return tab == Tab.INSTALLED ? localSearch : search; }
 
 	/** Ana sayfadaki ön gösterimden doğrudan proje sayfasıyla açılır. */
-	public PClientModrinthScreen(Screen parent, Modrinth.Hit open) {
+	public PClientModrinthScreen(ScreenRef parent, Modrinth.Hit open) {
 		this(parent);
 		tab = open.kind() == Modrinth.Kind.SHADER ? Tab.SHADER : Tab.RESOURCE;
 		openDetail(open);
@@ -116,7 +199,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	private List<List<String>> filterGroups() {
 		List<List<String>> groups = new ArrayList<>();
 		for (Section section : sections()) {
-			List<String> chosen = section.tags.stream().filter(filters()::contains).toList();
+			List<String> chosen = section.tags.stream().filter(filters()::contains).collect(java.util.stream.Collectors.toList());
 			if (!chosen.isEmpty()) groups.add(chosen);
 		}
 		return groups;
@@ -135,7 +218,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		loading = true;
 		failed = false;
 		Modrinth.Kind kind = tab == Tab.SHADER ? Modrinth.Kind.SHADER : Modrinth.Kind.RESOURCE;
-		Modrinth.search(kind, search.value().strip(), offset, sort, filterGroups()).whenComplete((result, error) -> minecraft.execute(() -> {
+		Modrinth.search(kind, Strings.strip(search.value()), offset, sort, filterGroups()).whenComplete((result, error) -> Platform.game().execute(() -> {
 			if (current != generation) return;
 			loading = false;
 			if (error != null) {
@@ -159,18 +242,16 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	}
 
 	private static boolean shows(Show s, Modrinth.Hit h, boolean on) {
-		return switch (s) {
-			case ALL -> true;
-			case RESOURCE -> h.kind() == Modrinth.Kind.RESOURCE;
-			case SHADER -> h.kind() == Modrinth.Kind.SHADER;
-			case FAVORITE -> Modrinth.favorite(h.id());
-			case ACTIVE -> on;
-		};
+		if (s == Show.RESOURCE) return h.kind() == Modrinth.Kind.RESOURCE;
+		if (s == Show.SHADER) return h.kind() == Modrinth.Kind.SHADER;
+		if (s == Show.FAVORITE) return Modrinth.favorite(h.id());
+		if (s == Show.ACTIVE) return on;
+		return true;
 	}
 
 	private static boolean matches(Modrinth.Hit h, String query) {
 		if (query.isEmpty()) return true;
-		for (String text : new String[] {h.title(), h.author(), h.description(), Objects.requireNonNullElse(Modrinth.installedFile(h.id()), "")})
+		for (String text : new String[] {h.title(), h.author(), h.description(), (Modrinth.installedFile(h.id()) != null ? Modrinth.installedFile(h.id()) : "")})
 			if (text.toLowerCase(Locale.ROOT).contains(query)) return true;
 		return false;
 	}
@@ -180,7 +261,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	 * çizim sırasında sayılar yeniden hesaplanmaz. Favoriler her sıralamada en üstte kalır.
 	 */
 	private void refilter() {
-		String query = localSearch.value().strip().toLowerCase(Locale.ROOT);
+		String query = Strings.strip(localSearch.value()).toLowerCase(Locale.ROOT);
 		Map<String, Boolean> on = new HashMap<>();
 		Map<String, Long> at = new HashMap<>();
 		for (Modrinth.Hit h : installedAll) {
@@ -195,11 +276,8 @@ public final class PClientModrinthScreen extends PcScreen26 {
 			if (found && shows(show, h, on.get(h.id()))) hits.add(h);
 		}
 		Comparator<Modrinth.Hit> recent = Comparator.comparingLong((Modrinth.Hit h) -> at.get(h.id())).reversed();
-		Comparator<Modrinth.Hit> order = switch (localSort) {
-			case "name" -> Comparator.comparing((Modrinth.Hit h) -> h.title().toLowerCase(Locale.ROOT));
-			case "active" -> Comparator.comparing((Modrinth.Hit h) -> !on.get(h.id())).thenComparing(recent);
-			default -> recent;
-		};
+		Comparator<Modrinth.Hit> order = localSort.equals("name") ? Comparator.comparing((Modrinth.Hit h) -> h.title().toLowerCase(Locale.ROOT))
+			: localSort.equals("active") ? Comparator.comparing((Modrinth.Hit h) -> !on.get(h.id())).thenComparing(recent) : recent;
 		hits.sort(Comparator.comparing((Modrinth.Hit h) -> !Modrinth.favorite(h.id())).thenComparing(order));
 		total = hits.size();
 	}
@@ -238,8 +316,8 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		lines = null;
 		linesWidth = -1;
 		scroll = scrollTarget = 0;
-		if (minecraft != null) focus(null);
-		Modrinth.project(hit).whenComplete((result, error) -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+		focus(null);
+		Modrinth.project(hit).whenComplete((result, error) -> Platform.game().execute(() -> {
 			if (detail != hit) return;
 			detailFailed = error != null;
 			project = result;
@@ -262,17 +340,17 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	}
 
 	/** Alt menüdeki düğme her durumda sekmeyi kapatır. */
-	@Override protected void closeFromDock() { minecraft.gui.setScreen(parent); }
+	@Override protected void closeFromDock() { open(parent); }
 
 	// --- Çizim ---
 
-	@Override protected void draw(GuiGraphicsExtractor g, int mx, int my) {
+	@Override protected void draw(Gfx g, int mx, int my) {
 		if (searchAt != 0 && System.currentTimeMillis() >= searchAt) {
 			searchAt = 0;
 			load(false);
 		}
 		placeFrame(800, 440);
-		Theme.rounded(Gfx26.of(g), fx, fy, fx + fw, fy + fh, 7, BG);
+		Theme.rounded(g, fx, fy, fx + fw, fy + fh, 7, BG);
 		g.fill(fx + 7, fy, fx + fw - 7, fy + 1, Theme.withAlpha(GREEN, 0x90));
 		header(g);
 		if (detail != null) drawDetail(g);
@@ -281,28 +359,28 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		if (zoom != null) drawZoom(g);
 	}
 
-	private void header(GuiGraphicsExtractor g) {
-		Theme.modrinthLogo(Gfx26.of(g), fx + 10, fy + 7, 16);
+	private void header(Gfx g) {
+		Theme.modrinthLogo(g, fx + 10, fy + 7, 16);
 		String word = "modrinth";
-		Theme.scaledText(Gfx26.of(g), word, fx + 30, fy + 9, 1.5f, GREEN, false);
-		int x = fx + 30 + (int) (font.width(word) * 1.5f) + 12;
+		Theme.scaledText(g, word, fx + 30, fy + 9, 1.5f, GREEN, false);
+		int x = fx + 30 + (int) (font().width(word) * 1.5f) + 12;
 		for (Tab t : Tab.values()) {
 			String label = L.t("modrinth.tab." + t.name().toLowerCase(Locale.ROOT));
-			int w = font.width(label) + 14;
+			int w = font().width(label) + 14;
 			boolean active = t == tab, hov = hit(x, fy + 7, x + w, fy + 23, () -> select(t));
-			Theme.rounded(Gfx26.of(g), x, fy + 7, x + w, fy + 23, 8, active ? GREEN_SOFT : hov ? RAISED_HOVER : 0);
-			g.text(font, label, x + 7, fy + 11, active ? GREEN : hov ? Theme.TEXT : SUB, false);
+			Theme.rounded(g, x, fy + 7, x + w, fy + 23, 8, active ? GREEN_SOFT : hov ? RAISED_HOVER : 0);
+			g.text(label, x + 7, fy + 11, active ? GREEN : hov ? Theme.TEXT : SUB, false);
 			x += w + 3;
 		}
 		if (iconButton(g, fx + fw - 24, fy + 7, 16, parent != null ? "back" : "close", this::closeFromDock)) tipNow(L.t(parent != null ? "common.back" : "common.close"));
 		g.fill(fx + 1, fy + HEADER, fx + fw - 1, fy + HEADER + 1, RULE);
 	}
 
-	private boolean brandButton(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, String label, boolean brand, Runnable action, boolean clip) {
+	private boolean brandButton(Gfx g, int x1, int y1, int x2, int y2, String label, boolean brand, Runnable action, boolean clip) {
 		boolean hov = action != null && (clip ? clipped(x1, y1, x2, y2, action) : hit(x1, y1, x2, y2, action));
-		Theme.rounded(Gfx26.of(g), x1, y1, x2, y2, 4, brand ? (hov ? GREEN_HOVER : GREEN) : hov ? 0xFF3A3F47 : CONTROL);
+		Theme.rounded(g, x1, y1, x2, y2, 4, brand ? (hov ? GREEN_HOVER : GREEN) : hov ? 0xFF3A3F47 : CONTROL);
 		String text = Theme.ellipsize(label, x2 - x1 - 8);
-		g.text(font, text, (x1 + x2 - font.width(text)) / 2, (y1 + y2) / 2 - 4, brand ? INK : action == null ? DIM : hov ? Theme.TEXT : SUB, false);
+		g.text(text, (x1 + x2 - font().width(text)) / 2, (y1 + y2) / 2 - 4, brand ? INK : action == null ? DIM : hov ? Theme.TEXT : SUB, false);
 		return hov;
 	}
 
@@ -311,14 +389,14 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		return bottom > top && action != null && hit(x1, top, x2, bottom, action);
 	}
 
-	private void statusStrip(GuiGraphicsExtractor g) {
+	private void statusStrip(Gfx g) {
 		int x1 = fx + 12, x2 = fx + fw - 12, y = fy + fh - 15;
 		String error = Modrinth.error();
 		String credit = "modrinth.com";
-		int creditX = x2 - font.width(credit) - 12;
-		boolean link = hit(creditX, y - 1, x2, y + 10, () -> Blaze3D.openUri(URI.create("https://modrinth.com")));
-		g.text(font, credit, creditX, y, link ? GREEN_HOVER : GREEN, false);
-		PixelIcons.drawCentered(Gfx26.of(g), "external", x2 - 4, y + 4, 1, link ? GREEN_HOVER : GREEN);
+		int creditX = x2 - font().width(credit) - 12;
+		boolean link = hit(creditX, y - 1, x2, y + 10, () -> Platform.game().openUri("https://modrinth.com"));
+		g.text(credit, creditX, y, link ? GREEN_HOVER : GREEN, false);
+		PixelIcons.drawCentered(g, "external", x2 - 4, y + 4, 1, link ? GREEN_HOVER : GREEN);
 		if (link) tipNow(L.t("modrinth.openSite"));
 		int room = creditX - x1 - 10;
 		if (error != null) {
@@ -327,16 +405,16 @@ public final class PClientModrinthScreen extends PcScreen26 {
 				room -= 58;
 				brandButton(g, x1 + room + 4, y - 3, x1 + room + 54, y + 10, L.t("support.getHelp"), false, help, false);
 			}
-			g.text(font, Theme.ellipsize(error, room), x1, y, ORANGE, false);
+			g.text(Theme.ellipsize(error, room), x1, y, ORANGE, false);
 			return;
 		}
 		String note = detail != null ? "" : tab != Tab.INSTALLED ? L.t("modrinth.results", String.format(Locale.ROOT, "%,d", total))
 			: hits.size() == installedAll.size() ? L.t("modrinth.count", hits.size()) : L.t("modrinth.countOf", hits.size(), installedAll.size());
 		String unofficial = L.t("modrinth.unofficial");
-		g.text(font, Theme.ellipsize(note.isEmpty() ? unofficial : note + "  ·  " + unofficial, room), x1, y, DIM, false);
+		g.text(Theme.ellipsize(note.isEmpty() ? unofficial : note + "  ·  " + unofficial, room), x1, y, DIM, false);
 	}
 
-	private void drawBrowse(GuiGraphicsExtractor g) {
+	private void drawBrowse(Gfx g) {
 		int x1 = fx + 12, x2 = fx + fw - 12, y = fy + HEADER + 7, bottom = fy + fh - 20;
 		boolean filterable = tab != Tab.INSTALLED, narrow = fw < NARROW;
 		int listRight = filterable && !narrow ? x2 - SIDE_W - 8 : x2;
@@ -370,13 +448,13 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	}
 
 	/** Tür/favori/etkin görünüm çipleri; sığmazsa alt satıra geçer. Alt kenarı döner. */
-	private int chips(GuiGraphicsExtractor g, int x1, int y, int x2) {
+	private int chips(Gfx g, int x1, int y, int x2) {
 		int x = x1;
 		for (Show s : Show.values()) {
 			String label = L.t("modrinth.show." + s.name().toLowerCase(Locale.ROOT));
 			String count = Integer.toString(showCounts.getOrDefault(s, 0));
 			boolean star = s == Show.FAVORITE;
-			int w = font.width(label) + font.width(count) + 18 + (star ? 13 : 0);
+			int w = font().width(label) + font().width(count) + 18 + (star ? 13 : 0);
 			if (x > x1 && x + w > x2) {
 				x = x1;
 				y += 17;
@@ -386,14 +464,14 @@ public final class PClientModrinthScreen extends PcScreen26 {
 				scroll = scrollTarget = 0;
 				refilter();
 			});
-			Theme.rounded(Gfx26.of(g), x, y, x + w, y + 14, 7, on ? GREEN_SOFT : hov ? RAISED_HOVER : RAISED);
+			Theme.rounded(g, x, y, x + w, y + 14, 7, on ? GREEN_SOFT : hov ? RAISED_HOVER : RAISED);
 			int tx = x + 7;
 			if (star) {
-				PixelIcons.drawCentered(Gfx26.of(g), "star", tx + 4, y + 7, 1, on ? GOLD : hov ? Theme.TEXT : DIM);
+				PixelIcons.drawCentered(g, "star", tx + 4, y + 7, 1, on ? GOLD : hov ? Theme.TEXT : DIM);
 				tx += 13;
 			}
-			g.text(font, label, tx, y + 3, on ? GREEN : hov ? Theme.TEXT : SUB, false);
-			g.text(font, count, tx + font.width(label) + 4, y + 3, on ? GREEN : DIM, false);
+			g.text(label, tx, y + 3, on ? GREEN : hov ? Theme.TEXT : SUB, false);
+			g.text(count, tx + font().width(label) + 4, y + 3, on ? GREEN : DIM, false);
 			x += w + 4;
 		}
 		return y + 14;
@@ -404,12 +482,12 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		load(false);
 	}
 
-	private int irisBanner(GuiGraphicsExtractor g, int x1, int y, int x2) {
-		Theme.rounded(Gfx26.of(g), x1, y, x2, y + 22, 4, 0x30E5A04D);
+	private int irisBanner(Gfx g, int x1, int y, int x2) {
+		Theme.rounded(g, x1, y, x2, y + 22, 4, 0x30E5A04D);
 		String text = L.t(Modrinth.irisInstalled() ? "modrinth.irisRestart" : Modrinth.sodiumLoaded() ? "modrinth.irisMissing" : "modrinth.sodiumMissing");
 		boolean canInstall = Modrinth.sodiumLoaded() && !Modrinth.irisInstalled();
 		int room = x2 - x1 - 12 - (canInstall ? 110 : 0);
-		g.text(font, Theme.ellipsize(text, room), x1 + 7, y + 7, 0xFFE5C07A, false);
+		g.text(Theme.ellipsize(text, room), x1 + 7, y + 7, 0xFFE5C07A, false);
 		if (canInstall) {
 			boolean working = Modrinth.progress("iris") >= 0;
 			brandButton(g, x2 - 104, y + 3, x2 - 4, y + 19, L.t(working ? "modrinth.installing" : "modrinth.installIris"), !working, working ? null : Modrinth::installIris, false);
@@ -419,17 +497,17 @@ public final class PClientModrinthScreen extends PcScreen26 {
 
 	// --- Filtreler ---
 
-	private void sidebar(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.rounded(Gfx26.of(g), x1, y1, x2, y2, 5, 0xFF1B1E22);
-		g.text(font, L.t("modrinth.filters"), x1 + 8, y1 + 7, Theme.TEXT, false);
+	private void sidebar(Gfx g, int x1, int y1, int x2, int y2) {
+		Theme.rounded(g, x1, y1, x2, y2, 5, 0xFF1B1E22);
+		g.text(L.t("modrinth.filters"), x1 + 8, y1 + 7, Theme.TEXT, false);
 		if (!filters().isEmpty()) {
 			String clear = L.t("modrinth.clearFilters");
-			int cx = x2 - font.width(clear) - 8;
+			int cx = x2 - font().width(clear) - 8;
 			boolean hov = hit(cx, y1 + 5, x2 - 6, y1 + 17, () -> {
 				filters().clear();
 				load(false);
 			});
-			g.text(font, clear, cx, y1 + 7, hov ? GREEN_HOVER : GREEN, false);
+			g.text(clear, cx, y1 + 7, hov ? GREEN_HOVER : GREEN, false);
 		}
 		sideY1 = y1 + 20;
 		sideY2 = y2 - 4;
@@ -439,14 +517,14 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		sideTarget = Math.max(0, Math.min(sideMax, sideTarget));
 		sideScroll += (sideTarget - sideScroll) * Math.min(1, dt * 16);
 		int y = sideY1 - (int) Math.round(sideScroll);
-		g.enableScissor(x1, sideY1, x2, sideY2);
+		g.scissor(x1, sideY1, x2, sideY2);
 		for (Section section : sections()) {
 			boolean open = !COLLAPSED.contains(section.key);
 			boolean hov = sideHit(x1, y, x2, y + FILTER_ROW, () -> {
 				if (!COLLAPSED.remove(section.key)) COLLAPSED.add(section.key);
 			});
-			g.text(font, L.t("modrinth.section." + section.key), x1 + 8, y + 3, hov ? Theme.TEXT : SUB, false);
-			g.text(font, open ? "−" : "+", x2 - 13, y + 3, DIM, false);
+			g.text(L.t("modrinth.section." + section.key), x1 + 8, y + 3, hov ? Theme.TEXT : SUB, false);
+			g.text(open ? "−" : "+", x2 - 13, y + 3, DIM, false);
 			y += FILTER_ROW;
 			if (open) for (String tag : section.tags) {
 				filterRow(g, tag, x1 + 8, y, x2 - 6);
@@ -454,7 +532,7 @@ public final class PClientModrinthScreen extends PcScreen26 {
 			}
 			y += 3;
 		}
-		g.disableScissor();
+		g.endScissor();
 		if (sideMax > 0) {
 			int track = sideY2 - sideY1, bar = Math.max(14, track * track / (content + 1)), barY = sideY1 + (int) ((track - bar) * (sideScroll / sideMax));
 			g.fill(x2 - 3, barY, x2 - 1, barY + bar, Theme.withAlpha(GREEN, 0x90));
@@ -466,25 +544,25 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		return bottom > top && hit(x1, top, x2, bottom, action);
 	}
 
-	private void filterRow(GuiGraphicsExtractor g, String tag, int x1, int y, int x2) {
+	private void filterRow(Gfx g, String tag, int x1, int y, int x2) {
 		boolean on = filters().contains(tag);
 		boolean hov = sideHit(x1, y, x2, y + FILTER_ROW, () -> {
 			if (!filters().remove(tag)) filters().add(tag);
 			searchAt = System.currentTimeMillis() + 150;
 		});
-		Theme.rounded(Gfx26.of(g), x1, y + 2, x1 + 9, y + 11, 2, on ? GREEN : hov ? 0xFF484E57 : CONTROL);
+		Theme.rounded(g, x1, y + 2, x1 + 9, y + 11, 2, on ? GREEN : hov ? 0xFF484E57 : CONTROL);
 		if (on) {
 			g.fill(x1 + 2, y + 6, x1 + 4, y + 8, INK);
 			g.fill(x1 + 3, y + 7, x1 + 5, y + 9, INK);
 			g.fill(x1 + 5, y + 5, x1 + 7, y + 7, INK);
 			g.fill(x1 + 4, y + 6, x1 + 6, y + 8, INK);
 		}
-		g.text(font, L.t("modrinth.tag." + tag), x1 + 13, y + 3, on ? GREEN : hov ? Theme.TEXT : SUB, false);
+		g.text(L.t("modrinth.tag." + tag), x1 + 13, y + 3, on ? GREEN : hov ? Theme.TEXT : SUB, false);
 	}
 
 	// --- Liste ---
 
-	private void list(GuiGraphicsExtractor g, int x1, int x2) {
+	private void list(Gfx g, int x1, int x2) {
 		int contentH = hits.size() * ROW;
 		maxScroll = Math.max(0, contentH - (listY2 - listY1));
 		scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
@@ -493,18 +571,18 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		int cx = (x1 + x2) / 2;
 		if (hits.isEmpty()) {
 			String key = loading ? "modrinth.loading" : failed ? "modrinth.failed"
-				: tab == Tab.INSTALLED ? (installedAll.isEmpty() ? "modrinth.noneInstalled" : show == Show.FAVORITE && localSearch.value().isBlank() ? "modrinth.noFavorites" : "modrinth.noMatch")
+				: tab == Tab.INSTALLED ? (installedAll.isEmpty() ? "modrinth.noneInstalled" : show == Show.FAVORITE && Strings.isBlank(localSearch.value()) ? "modrinth.noFavorites" : "modrinth.noMatch")
 				: "modrinth.empty";
-			g.centeredText(font, L.t(key), cx, listY1 + 40, Theme.MUTED);
+			Draw.centeredText(g, L.t(key), cx, listY1 + 40, Theme.MUTED, true);
 			return;
 		}
 		int right = x2 - 5;
-		g.enableScissor(x1 - 1, listY1, x2 + 1, listY2);
+		g.scissor(x1 - 1, listY1, x2 + 1, listY2);
 		for (int i = 0; i < hits.size(); i++) {
 			int y = listY1 + i * ROW - (int) Math.round(scroll);
 			if (y + ROW >= listY1 && y <= listY2) row(g, hits.get(i), x1, y, right);
 		}
-		g.disableScissor();
+		g.endScissor();
 		if (maxScroll > 0) {
 			int trackH = listY2 - listY1, barH = Math.max(18, trackH * trackH / contentH), barY = listY1 + (int) ((trackH - barH) * (scroll / maxScroll));
 			g.fill(x2 - 2, barY, x2, barY + barH, Theme.withAlpha(GREEN, 0x90));
@@ -527,15 +605,15 @@ public final class PClientModrinthScreen extends PcScreen26 {
 	}
 
 	private void install(Modrinth.Hit h, Modrinth.Release release) {
-		Modrinth.install(h, release).whenComplete((v, e) -> minecraft.execute(() -> {
+		Modrinth.install(h, release).whenComplete((v, e) -> Platform.game().execute(() -> {
 			if (tab == Tab.INSTALLED) load(false);
 		}));
 	}
 
-	private void row(GuiGraphicsExtractor g, Modrinth.Hit h, int x1, int y, int x2) {
+	private void row(Gfx g, Modrinth.Hit h, int x1, int y, int x2) {
 		boolean inList = mouseY >= listY1 && mouseY < listY2 && hover(x1, y, x2, y + ROW - 4);
 		clipped(x1, y, x2, y + ROW - 4, () -> openDetail(h));
-		Theme.rounded(Gfx26.of(g), x1, y, x2, y + ROW - 4, 5, inList ? RAISED_HOVER : RAISED);
+		Theme.rounded(g, x1, y, x2, y + ROW - 4, 5, inList ? RAISED_HOVER : RAISED);
 		icon(g, h, x1 + 5, y + 5, 40);
 		int bw = 84, bx = x2 - bw - 6, by = y + 27;
 		Act act = action(h);
@@ -549,25 +627,25 @@ public final class PClientModrinthScreen extends PcScreen26 {
 				Modrinth.remove(h);
 				if (tab == Tab.INSTALLED) load(false);
 			});
-			PixelIcons.drawCentered(Gfx26.of(g), "trash", tx + 7, by + 8, 1, hovTrash ? RED : DIM);
+			PixelIcons.drawCentered(g, "trash", tx + 7, by + 8, 1, hovTrash ? RED : DIM);
 			if (hovTrash) tipNow(L.t("modrinth.remove"));
 		}
 		if (h.downloads() > 0) {
 			String count = compact(h.downloads()), stars = compact(h.follows());
-			int sx = x2 - 6 - font.width(stars);
-			g.text(font, stars, sx, y + 8, SUB, false);
-			PixelIcons.drawCentered(Gfx26.of(g), "star", sx - 7, y + 12, 1, DIM);
-			int dx = sx - 18 - font.width(count);
-			g.text(font, count, dx, y + 8, SUB, false);
-			PixelIcons.drawCentered(Gfx26.of(g), "download", dx - 7, y + 12, 1, DIM);
+			int sx = x2 - 6 - font().width(stars);
+			g.text(stars, sx, y + 8, SUB, false);
+			PixelIcons.drawCentered(g, "star", sx - 7, y + 12, 1, DIM);
+			int dx = sx - 18 - font().width(count);
+			g.text(count, dx, y + 8, SUB, false);
+			PixelIcons.drawCentered(g, "download", dx - 7, y + 12, 1, DIM);
 		}
 		int tx = x1 + 52, room = bx - tx - 24;
 		int nameRoom = Math.max(40, x2 - 100 - tx);
 		String title = Theme.ellipsize(h.title(), nameRoom);
-		g.text(font, title, tx, y + 7, inList ? GREEN : Theme.TEXT, false);
+		g.text(title, tx, y + 7, inList ? GREEN : Theme.TEXT, false);
 		String by2 = L.t("modrinth.by", h.author());
-		g.text(font, Theme.ellipsize(by2, Math.max(0, nameRoom - font.width(title) - 6)), tx + font.width(title) + 6, y + 7, DIM, false);
-		g.text(font, Theme.ellipsize(h.description(), room + 18), tx, y + 19, SUB, false);
+		g.text(Theme.ellipsize(by2, Math.max(0, nameRoom - font().width(title) - 6)), tx + font().width(title) + 6, y + 7, DIM, false);
+		g.text(Theme.ellipsize(h.description(), room + 18), tx, y + 19, SUB, false);
 		int cx = tx;
 		if (tab == Tab.INSTALLED) {
 			// İndirilen paketlerde etiket yerine tür, durum ve sürüm gösterilir.
@@ -581,47 +659,47 @@ public final class PClientModrinthScreen extends PcScreen26 {
 			String label = L.t("modrinth.tag." + c);
 			// "minecraft", "iris" gibi yükleyici etiketleri filtre değildir, gösterilmez.
 			if (label.startsWith("pclient.")) continue;
-			int w = (int) (font.width(label) * 0.75f) + 8;
+			int w = (int) (font().width(label) * 0.75f) + 8;
 			if (cx + w > bx - 22) break;
-			Theme.rounded(Gfx26.of(g), cx, y + 33, cx + w, y + 44, 3, 0x22FFFFFF);
-			Theme.scaledText(Gfx26.of(g), label, cx + 4, y + 35.5f, 0.75f, SUB, false);
+			Theme.rounded(g, cx, y + 33, cx + w, y + 44, 3, 0x22FFFFFF);
+			Theme.scaledText(g, label, cx + 4, y + 35.5f, 0.75f, SUB, false);
 			cx += w + 3;
 		}
 	}
 
 	/** Küçük etiket rozeti; sığmazsa çizilmez. Sonraki rozetin x'ini döner. */
-	private int badge(GuiGraphicsExtractor g, String label, int x, int y, int limit, int color, int fill) {
-		int w = (int) (font.width(label) * 0.75f) + 8;
+	private int badge(Gfx g, String label, int x, int y, int limit, int color, int fill) {
+		int w = (int) (font().width(label) * 0.75f) + 8;
 		if (x + w > limit) return x;
-		Theme.rounded(Gfx26.of(g), x, y, x + w, y + 11, 3, fill);
-		Theme.scaledText(Gfx26.of(g), label, x + 4, y + 2.5f, 0.75f, color, false);
+		Theme.rounded(g, x, y, x + w, y + 11, 3, fill);
+		Theme.scaledText(g, label, x + 4, y + 2.5f, 0.75f, color, false);
 		return x + w + 3;
 	}
 
 	/** Favori yıldızı: doluysa altın, değilse soluk; tıklayınca durum değişir. */
-	private void favoriteStar(GuiGraphicsExtractor g, Modrinth.Hit h, int x, int y, boolean inList) {
+	private void favoriteStar(Gfx g, Modrinth.Hit h, int x, int y, boolean inList) {
 		boolean fav = Modrinth.favorite(h.id());
 		Runnable toggle = () -> {
 			Modrinth.toggleFavorite(h.id());
 			if (tab == Tab.INSTALLED && detail == null) refilter();
 		};
 		boolean hov = inList ? clipped(x, y, x + 13, y + 13, toggle) : hit(x, y, x + 13, y + 13, toggle);
-		if (hov) Theme.rounded(Gfx26.of(g), x, y, x + 13, y + 13, 3, 0x22FFFFFF);
-		PixelIcons.drawCentered(Gfx26.of(g), "star", x + 7, y + 7, 1, fav ? GOLD : hov ? Theme.TEXT : 0xFF555B64);
+		if (hov) Theme.rounded(g, x, y, x + 13, y + 13, 3, 0x22FFFFFF);
+		PixelIcons.drawCentered(g, "star", x + 7, y + 7, 1, fav ? GOLD : hov ? Theme.TEXT : 0xFF555B64);
 		if (hov) tipNow(L.t(fav ? "modrinth.unfavorite" : "modrinth.favorite"));
 	}
 
-	private void icon(GuiGraphicsExtractor g, Modrinth.Hit h, int x, int y, int size) {
+	private void icon(Gfx g, Modrinth.Hit h, int x, int y, int size) {
 		PcTextures.Image image = null;
 		if (!h.icon().isEmpty()) {
 			String key = "mr:" + h.icon();
 			imageKeys.add(key);
 			image = PcTextures.get(key, () -> Modrinth.icon(h.icon()));
 		}
-		if (image != null) image.blit(Gfx26.of(g), x, y, size, size);
+		if (image != null) image.blit(g, x, y, size, size);
 		else {
-			Theme.rounded(Gfx26.of(g), x, y, x + size, y + size, 4, 0x20FFFFFF);
-			PixelIcons.drawCentered(Gfx26.of(g), h.kind() == Modrinth.Kind.SHADER ? "sun" : "image", x + size / 2, y + size / 2, 2, DIM);
+			Theme.rounded(g, x, y, x + size, y + size, 4, 0x20FFFFFF);
+			PixelIcons.drawCentered(g, h.kind() == Modrinth.Kind.SHADER ? "sun" : "image", x + size / 2, y + size / 2, 2, DIM);
 		}
 	}
 
@@ -633,33 +711,30 @@ public final class PClientModrinthScreen extends PcScreen26 {
 
 	// --- Proje sayfası ---
 
-	private void drawDetail(GuiGraphicsExtractor g) {
+	private void drawDetail(Gfx g) {
 		int x1 = fx + 12, x2 = fx + fw - 12, y = fy + HEADER + 7;
 		if (iconButton(g, x1, y, 16, "back", this::closeDetail)) tipNow(L.t("common.back"));
 		icon(g, detail, x1 + 22, y, 40);
 		int tx = x1 + 70, bw = 104, bx = x2 - bw;
 		int room = bx - tx - 8;
-		Theme.scaledText(Gfx26.of(g), Theme.ellipsize(detail.title(), (int) (room / 1.25f)), tx, y + 1, 1.25f, Theme.TEXT, false);
-		g.text(font, Theme.ellipsize(L.t("modrinth.by", detail.author()), room), tx, y + 15, SUB, false);
-		g.text(font, Theme.ellipsize(detail.description(), room), tx, y + 27, DIM, false);
+		Theme.scaledText(g, Theme.ellipsize(detail.title(), (int) (room / 1.25f)), tx, y + 1, 1.25f, Theme.TEXT, false);
+		g.text(Theme.ellipsize(L.t("modrinth.by", detail.author()), room), tx, y + 15, SUB, false);
+		g.text(Theme.ellipsize(detail.description(), room), tx, y + 27, DIM, false);
 		Act act = action(detail);
 		brandButton(g, bx, y, x2, y + 20, act.label, act.brand, act.run, false);
 		if (Modrinth.installedFile(detail.id()) != null) favoriteStar(g, detail, bx - 18, y + 3, false);
-		brandButton(g, bx, y + 24, x2, y + 40, L.t("modrinth.openWeb"), false, () -> Blaze3D.openUri(URI.create("https://modrinth.com/project/" + detail.id())), false);
+		brandButton(g, bx, y + 24, x2, y + 40, L.t("modrinth.openWeb"), false, () -> Platform.game().openUri("https://modrinth.com/project/" + detail.id()), false);
 		y += 47;
 		int tabs = x1;
 		for (Page p : Page.values()) {
-			String label = L.t("modrinth.page." + p.name().toLowerCase(Locale.ROOT)) + (project == null ? "" : switch (p) {
-				case GALLERY -> " " + project.gallery().size();
-				case VERSIONS -> " " + project.releases().size();
-				default -> "";
-			});
-			int w = font.width(label) + 14;
+			String label = L.t("modrinth.page." + p.name().toLowerCase(Locale.ROOT)) + (project == null ? "" : p == Page.GALLERY ? " " + project.gallery().size()
+				: p == Page.VERSIONS ? " " + project.releases().size() : "");
+			int w = font().width(label) + 14;
 			boolean active = p == page, hov = hit(tabs, y, tabs + w, y + 15, () -> {
 				page = p;
 				scroll = scrollTarget = 0;
 			});
-			g.text(font, label, tabs + 7, y + 3, active ? GREEN : hov ? Theme.TEXT : SUB, false);
+			g.text(label, tabs + 7, y + 3, active ? GREEN : hov ? Theme.TEXT : SUB, false);
 			if (active) g.fill(tabs + 3, y + 13, tabs + w - 3, y + 15, GREEN);
 			tabs += w + 2;
 		}
@@ -671,26 +746,21 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		boolean wide = fw >= NARROW;
 		int contentRight = wide ? x2 - SIDE_W - 8 : x2;
 		if (project == null) {
-			g.centeredText(font, L.t(detailFailed ? "modrinth.failed" : "modrinth.loading"), (x1 + contentRight) / 2, listY1 + 30, Theme.MUTED);
+			Draw.centeredText(g, L.t(detailFailed ? "modrinth.failed" : "modrinth.loading"), (x1 + contentRight) / 2, listY1 + 30, Theme.MUTED, true);
 			return;
 		}
 		if (wide) info(g, contentRight + 8, listY1, x2, listY2);
-		int contentH = switch (page) {
-			case BODY -> bodyHeight(contentRight - x1 - 8);
-			case GALLERY -> galleryHeight(contentRight - x1 - 8);
-			case VERSIONS -> project.releases().size() * 28;
-		};
+		int contentH = page == Page.BODY ? bodyHeight(contentRight - x1 - 8)
+			: page == Page.GALLERY ? galleryHeight(contentRight - x1 - 8) : project.releases().size() * 28;
 		maxScroll = Math.max(0, contentH - (listY2 - listY1));
 		scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
 		scroll += (scrollTarget - scroll) * Math.min(1, dt * 16);
 		int top = listY1 - (int) Math.round(scroll);
-		g.enableScissor(x1 - 1, listY1, contentRight + 1, listY2);
-		switch (page) {
-			case BODY -> drawBody(g, x1, top);
-			case GALLERY -> drawGallery(g, x1, top, contentRight - x1 - 8);
-			case VERSIONS -> drawVersions(g, x1, top, contentRight - 6);
-		}
-		g.disableScissor();
+		g.scissor(x1 - 1, listY1, contentRight + 1, listY2);
+		if (page == Page.BODY) drawBody(g, x1, top);
+		else if (page == Page.GALLERY) drawGallery(g, x1, top, contentRight - x1 - 8);
+		else drawVersions(g, x1, top, contentRight - 6);
+		g.endScissor();
 		if (maxScroll > 0) {
 			int trackH = listY2 - listY1, barH = Math.max(18, trackH * trackH / contentH), barY = listY1 + (int) ((trackH - barH) * (scroll / maxScroll));
 			g.fill(contentRight - 2, barY, contentRight, barY + barH, Theme.withAlpha(GREEN, 0x90));
@@ -702,40 +772,38 @@ public final class PClientModrinthScreen extends PcScreen26 {
 			lines = new ArrayList<>();
 			linesWidth = width;
 			for (MarkdownText.Block block : MarkdownText.parse(project.body())) {
-				switch (block.kind()) {
-					case RULE -> lines.add(new Line(null, 0, 0, 10, true));
-					case HEADING -> {
-						lines.add(new Line(null, 0, 0, 4, false));
-						for (FormattedCharSequence s : font.split(Component.literal(block.text()).withStyle(ChatFormatting.BOLD), width)) lines.add(new Line(s, Theme.TEXT, 0, 12, false));
-						lines.add(new Line(null, 0, 0, 2, false));
+				MarkdownText.Kind kind = block.kind();
+				if (kind == MarkdownText.Kind.RULE) lines.add(new Line(null, 0, 0, 10, true));
+				else if (kind == MarkdownText.Kind.HEADING) {
+					lines.add(new Line(null, 0, 0, 4, false));
+					// Başlık kalın: § biçim kodu bölünen her satırda korunur.
+					for (String s : font().split("§l" + block.text(), width)) lines.add(new Line(s, Theme.TEXT, 0, 12, false));
+					lines.add(new Line(null, 0, 0, 2, false));
+				} else if (kind == MarkdownText.Kind.BULLET) {
+					boolean first = true;
+					for (String s : font().split(block.text(), width - 10)) {
+						lines.add(new Line(s, SUB, first ? 10 : -10, 10, false));
+						first = false;
 					}
-					case BULLET -> {
-						boolean first = true;
-						for (FormattedCharSequence s : font.split(FormattedText.of(block.text()), width - 10)) {
-							lines.add(new Line(s, SUB, first ? 10 : -10, 10, false));
-							first = false;
-						}
-						lines.add(new Line(null, 0, 0, 2, false));
-					}
-					default -> {
-						for (FormattedCharSequence s : font.split(FormattedText.of(block.text()), width)) lines.add(new Line(s, SUB, 0, 10, false));
-						lines.add(new Line(null, 0, 0, 6, false));
-					}
+					lines.add(new Line(null, 0, 0, 2, false));
+				} else {
+					for (String s : font().split(block.text(), width)) lines.add(new Line(s, SUB, 0, 10, false));
+					lines.add(new Line(null, 0, 0, 6, false));
 				}
 			}
-			if (lines.isEmpty()) lines.add(new Line(font.split(FormattedText.of(detail.description()), width).getFirst(), SUB, 0, 10, false));
+			if (lines.isEmpty()) lines.add(new Line(font().split(detail.description(), width).get(0), SUB, 0, 10, false));
 		}
 		return lines.stream().mapToInt(Line::height).sum();
 	}
 
-	private void drawBody(GuiGraphicsExtractor g, int x, int y) {
+	private void drawBody(Gfx g, int x, int y) {
 		for (Line line : lines) {
 			if (y + line.height >= listY1 && y <= listY2) {
 				if (line.rule) g.fill(x, y + 4, x + linesWidth, y + 5, RULE);
 				else if (line.text != null) {
 					// Madde işaretinin devam satırları (negatif girinti) aynı hizada başlar.
 					if (line.indent > 0) g.fill(x + 3, y + 3, x + 6, y + 6, GREEN);
-					g.text(font, line.text, x + Math.abs(line.indent), y, line.color, false);
+					g.text(line.text, x + Math.abs(line.indent), y, line.color, false);
 				}
 			}
 			y += line.height;
@@ -754,10 +822,10 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		return size == 0 ? 40 : rows * (galleryCellH(width) + 6);
 	}
 
-	private void drawGallery(GuiGraphicsExtractor g, int x, int y, int width) {
+	private void drawGallery(Gfx g, int x, int y, int width) {
 		List<Modrinth.Shot> gallery = project.gallery();
 		if (gallery.isEmpty()) {
-			g.centeredText(font, L.t("modrinth.noGallery"), x + width / 2, y + 16, Theme.MUTED);
+			Draw.centeredText(g, L.t("modrinth.noGallery"), x + width / 2, y + 16, Theme.MUTED, true);
 			return;
 		}
 		int columns = galleryColumns(width), cellH = galleryCellH(width), cellW = (width - (columns - 1) * 6) / columns;
@@ -769,8 +837,8 @@ public final class PClientModrinthScreen extends PcScreen26 {
 			clipped(cx, cy, cx + cellW, cy + cellH, () -> zoom = shot);
 			g.fill(cx, cy, cx + cellW, cy + cellH, 0xFF0D0F12);
 			PcTextures.Image image = galleryImage(shot.url(), 512);
-			if (image != null) image.cover(Gfx26.of(g), cx, cy, cellW, cellH);
-			else PixelIcons.drawCentered(Gfx26.of(g), "image", cx + cellW / 2, cy + cellH / 2, 2, DIM);
+			if (image != null) image.cover(g, cx, cy, cellW, cellH);
+			else PixelIcons.drawCentered(g, "image", cx + cellW / 2, cy + cellH / 2, 2, DIM);
 			if (hov) g.outline(cx, cy, cellW, cellH, GREEN);
 		}
 	}
@@ -781,31 +849,27 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		return PcTextures.get(key, () -> Modrinth.image(url, size));
 	}
 
-	private void drawVersions(GuiGraphicsExtractor g, int x1, int y, int x2) {
+	private void drawVersions(Gfx g, int x1, int y, int x2) {
 		List<Modrinth.Release> releases = project.releases();
 		if (releases.isEmpty()) {
-			g.centeredText(font, L.t("modrinth.noVersions"), (x1 + x2) / 2, y + 16, Theme.MUTED);
+			Draw.centeredText(g, L.t("modrinth.noVersions"), (x1 + x2) / 2, y + 16, Theme.MUTED, true);
 			return;
 		}
 		String installed = Modrinth.installedVersion(detail.id());
 		boolean busy = Modrinth.progress(detail.id()) >= 0;
 		for (Modrinth.Release release : releases) {
 			if (y + 28 >= listY1 && y <= listY2) {
-				Theme.rounded(Gfx26.of(g), x1, y, x2, y + 25, 4, RAISED);
-				int badgeColor = switch (release.type()) {
-					case "release" -> GREEN;
-					case "beta" -> ORANGE;
-					default -> RED;
-				};
+				Theme.rounded(g, x1, y, x2, y + 25, 4, RAISED);
+				int badgeColor = release.type().equals("release") ? GREEN : release.type().equals("beta") ? ORANGE : RED;
 				String badge = L.t("modrinth.release." + release.type());
-				int bw = font.width(badge) + 8;
-				Theme.rounded(Gfx26.of(g), x1 + 5, y + 7, x1 + 5 + bw, y + 18, 3, Theme.withAlpha(badgeColor, 0x38));
-				g.text(font, badge, x1 + 9, y + 9, badgeColor, false);
+				int bw = font().width(badge) + 8;
+				Theme.rounded(g, x1 + 5, y + 7, x1 + 5 + bw, y + 18, 3, Theme.withAlpha(badgeColor, 0x38));
+				g.text(badge, x1 + 9, y + 9, badgeColor, false);
 				int tx = x1 + bw + 11, buttonX = x2 - 74;
 				String meta = L.t("modrinth.versionMeta", compact(release.downloads()), release.date());
-				int room = buttonX - tx - 8 - font.width(meta);
-				g.text(font, Theme.ellipsize(release.name().isEmpty() ? release.number() : release.name(), Math.max(0, room)), tx, y + 9, Theme.TEXT, false);
-				g.text(font, meta, buttonX - 6 - font.width(meta), y + 9, DIM, false);
+				int room = buttonX - tx - 8 - font().width(meta);
+				g.text(Theme.ellipsize(release.name().isEmpty() ? release.number() : release.name(), Math.max(0, room)), tx, y + 9, Theme.TEXT, false);
+				g.text(meta, buttonX - 6 - font().width(meta), y + 9, DIM, false);
 				boolean current = release.id().equals(installed);
 				brandButton(g, buttonX, y + 4, x2 - 5, y + 21, L.t(current ? "modrinth.installed" : "modrinth.download"), !current, current || busy ? null : () -> install(detail, release), true);
 			}
@@ -813,8 +877,8 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		}
 	}
 
-	private void info(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
-		Theme.rounded(Gfx26.of(g), x1, y1, x2, y2, 5, 0xFF1B1E22);
+	private void info(Gfx g, int x1, int y1, int x2, int y2) {
+		Theme.rounded(g, x1, y1, x2, y2, 5, 0xFF1B1E22);
 		int x = x1 + 8, w = x2 - x1 - 16, y = y1 + 8;
 		y = fact(g, "modrinth.info.downloads", String.format(Locale.ROOT, "%,d", detail.downloads()), x, y, w);
 		y = fact(g, "modrinth.info.followers", String.format(Locale.ROOT, "%,d", project.followers()), x, y, w);
@@ -826,33 +890,33 @@ public final class PClientModrinthScreen extends PcScreen26 {
 		for (String[] link : new String[][] {{"modrinth.link.source", project.source()}, {"modrinth.link.issues", project.issues()}, {"modrinth.link.wiki", project.wiki()}, {"modrinth.link.discord", project.discord()}}) {
 			if (link[1].isEmpty() || !link[1].startsWith("http") || y + 11 > y2) continue;
 			String label = L.t(link[0]);
-			int lw = font.width(label);
+			int lw = font().width(label);
 			if (lx + lw > x + w) {
 				lx = x;
 				y += 11;
 			}
 			URI uri = URI.create(link[1]);
-			boolean hov = hit(lx, y - 1, lx + lw, y + 10, () -> Blaze3D.openUri(uri));
-			g.text(font, label, lx, y, hov ? GREEN_HOVER : GREEN, false);
+			boolean hov = hit(lx, y - 1, lx + lw, y + 10, () -> Platform.game().openUri(uri.toString()));
+			g.text(label, lx, y, hov ? GREEN_HOVER : GREEN, false);
 			lx += lw + 8;
 		}
 	}
 
-	private int fact(GuiGraphicsExtractor g, String key, String value, int x, int y, int w) {
-		g.text(font, L.t(key), x, y, DIM, false);
-		g.text(font, Theme.ellipsize(value, w), x, y + 10, Theme.TEXT, false);
+	private int fact(Gfx g, String key, String value, int x, int y, int w) {
+		g.text(L.t(key), x, y, DIM, false);
+		g.text(Theme.ellipsize(value, w), x, y + 10, Theme.TEXT, false);
 		return y + 24;
 	}
 
-	private void drawZoom(GuiGraphicsExtractor g) {
-		g.nextStratum();
+	private void drawZoom(Gfx g) {
+		g.nextLayer();
 		hit(0, 0, width, height, () -> zoom = null);
 		g.fill(0, 0, width, height, 0xE0000000);
 		PcTextures.Image image = galleryImage(zoom.full(), 1024);
 		if (image == null) image = galleryImage(zoom.url(), 512);
-		if (image != null) image.contain(Gfx26.of(g), 24, 16, width - 48, height - 40);
-		else g.centeredText(font, L.t("modrinth.loading"), width / 2, height / 2, Theme.MUTED);
-		if (!zoom.title().isEmpty()) g.centeredText(font, zoom.title(), width / 2, height - 18, Theme.TEXT);
+		if (image != null) image.contain(g, 24, 16, width - 48, height - 40);
+		else Draw.centeredText(g, L.t("modrinth.loading"), width / 2, height / 2, Theme.MUTED, true);
+		if (!zoom.title().isEmpty()) Draw.centeredText(g, zoom.title(), width / 2, height - 18, Theme.TEXT, true);
 	}
 
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {

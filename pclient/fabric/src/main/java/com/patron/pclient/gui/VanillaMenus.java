@@ -19,14 +19,14 @@ public final class VanillaMenus {
 	public static Screen replace(Screen screen) {
 		Minecraft mc = Minecraft.getInstance();
 		// Dünya yokken ekran kapatılırsa Minecraft kendi ana menüsünü açar; onun yerine PClient'ınki gelir.
-		if (screen == null) return mc.level == null ? new PClientTitleScreen() : null;
+		if (screen == null) return mc.level == null ? com.patron.pclient.fabric.HostScreen.of(new PClientTitleScreen()) : null;
 		// Yalnızca tam vanilla sınıfları değiştirilir; başka modların alt sınıflarına dokunulmaz.
 		Class<?> c = screen.getClass();
-		if (c == TitleScreen.class) return new PClientTitleScreen();
+		if (c == TitleScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientTitleScreen());
 		if (c == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu()) return com.patron.pclient.fabric.HostScreen.of(new PClientPauseScreen());
-		Screen home = mc.level == null ? new PClientTitleScreen() : null;
-		if (c == SelectWorldScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientWorldsScreen(com.patron.pclient.fabric.Screens26.wrap(home)));
-		if (c == JoinMultiplayerScreen.class || c == SafetyScreen.class) return new PClientServersScreen(home);
+		com.patron.pclient.platform.ScreenRef home = mc.level == null ? new PClientTitleScreen() : null;
+		if (c == SelectWorldScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientWorldsScreen(home));
+		if (c == JoinMultiplayerScreen.class || c == SafetyScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientServersScreen(home));
 		return screen;
 	}
 }

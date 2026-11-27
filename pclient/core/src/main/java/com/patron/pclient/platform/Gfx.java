@@ -41,4 +41,7 @@ public interface Gfx {
 	void nextLayer();
 
 	Fonts fonts();
+
+	/** Fonts.splitStyled satırını (ya da String) kendi biçimiyle çizer; renk biçimde yoksa argb kullanılır. */
+	void styledText(Object line, int x, int y, int argb, boolean shadow);
 }

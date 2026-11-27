@@ -30,7 +30,7 @@ public final class DevShots {
 	private record Shot(String name, Supplier<Screen> screen) {}
 
 	private static final List<Shot> SHOTS = List.of(
-		new Shot("00-title", com.patron.pclient.gui.PClientTitleScreen::new),
+		new Shot("00-title", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("01-home", () -> com.patron.pclient.fabric.HostScreen.of(new PClientHomeScreen())),
 		new Shot("09-pause", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientPauseScreen())),
 		new Shot("02-modules", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
@@ -40,7 +40,7 @@ public final class DevShots {
 		new Shot("06-hud-editor", () -> com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null))),
 		new Shot("07-music", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientMusicScreen(null))),
 		new Shot("24-themes", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
-		new Shot("25-mods", () -> new com.patron.pclient.gui.PClientModsScreen(null)),
+		new Shot("25-mods", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModsScreen(null))),
 		new Shot("26-modules-grid", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "grid";
 			com.patron.pclient.config.PClientConfig.get().modulesSort = "az";
@@ -72,11 +72,11 @@ public final class DevShots {
 		new Shot("51-friends-privacy", () -> friendsDemo("privacy")),
 		new Shot("52-title-profile", () -> {
 			friendsDemo(null);
-			return new com.patron.pclient.gui.PClientTitleScreen();
+			return com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
 		}),
-		new Shot("41-title-panels", com.patron.pclient.gui.PClientTitleScreen::new),
+		new Shot("41-title-panels", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("42-title-panels-loaded", () -> Minecraft.getInstance().gui.screen()),
-		new Shot("29-modrinth", () -> new com.patron.pclient.gui.PClientModrinthScreen(null)),
+		new Shot("29-modrinth", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
 		new Shot("31-preset-PvP", () -> preset("PvP")),
 		new Shot("32-preset-UHC", () -> preset("UHC")),
 		new Shot("33-preset-SkyBlock", () -> preset("SkyBlock")),
@@ -86,10 +86,10 @@ public final class DevShots {
 			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("08-schematics", () -> com.patron.pclient.fabric.HostScreen.of(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null))),
-		new Shot("10-worlds", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(com.patron.pclient.fabric.Screens26.wrap(new com.patron.pclient.gui.PClientTitleScreen())))),
+		new Shot("10-worlds", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
 		new Shot("11-create-world", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientCreateWorldScreen(null))),
-		new Shot("12-servers", () -> new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen())),
-		new Shot("13-server-add",() -> com.patron.pclient.gui.PClientServerEditScreen.add(null, d -> {})),
+		new Shot("12-servers", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
+		new Shot("13-server-add",() -> com.patron.pclient.fabric.HostScreen.of(com.patron.pclient.gui.PClientServerEditScreen.add(null, d -> {}))),
 		// Vanilla ekran istekleri PClient karşılıklarına yönlendirilmeli.
 		new Shot("14-vanilla-select-world", () -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(null)),
 		new Shot("15-vanilla-multiplayer", () -> new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null)),
@@ -175,7 +175,7 @@ public final class DevShots {
 					load.invoke(screen, false);
 					((com.patron.pclient.gui.PcTextField) local.get(screen)).set(parts[2]);
 				}
-				return screen;
+				return com.patron.pclient.fabric.HostScreen.of(screen);
 			}
 			if (page.equals("filtered")) {
 				var filters = type.getDeclaredField("FILTERS");
@@ -187,7 +187,7 @@ public final class DevShots {
 				@SuppressWarnings("unchecked")
 				var map = (java.util.Map<Object, java.util.Set<String>>) filters.get(null);
 				map.put(shader, new java.util.HashSet<>(java.util.Set.of("realistic", "shadows")));
-				return new com.patron.pclient.gui.PClientModrinthScreen(null);
+				return com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null));
 			}
 			var hit = new com.patron.pclient.bridge.Modrinth.Hit("HVnmMxH1", "Complementary Shaders - Reimagined", "EminGT", "Preserving the elements of Minecraft with exceptional quality.",
 				"", 72423937, 11573, List.of("vanilla-like"), com.patron.pclient.bridge.Modrinth.Kind.SHADER);
@@ -195,7 +195,7 @@ public final class DevShots {
 			var field = type.getDeclaredField("page");
 			field.setAccessible(true);
 			for (Object constant : field.getType().getEnumConstants()) if (constant.toString().equals(page)) field.set(screen, constant);
-			return screen;
+			return com.patron.pclient.fabric.HostScreen.of(screen);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -395,7 +395,7 @@ public final class DevShots {
 		// Pencere arka plana düşerse oyun duraklamasın (oyun içi çekimler duraklatma menüsüne dönüşüyordu).
 		mc.options.pauseOnLostFocus = false;
 		if (tick < 0) {
-			if (!(mc.gui.screen() instanceof TitleScreen || mc.gui.screen() instanceof com.patron.pclient.gui.PClientTitleScreen)) return;
+			if (!(mc.gui.screen() instanceof TitleScreen || mc.gui.screen() instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.PClientTitleScreen)) return;
 			tick = 0;
 		}
 		// Kaynaklar yeniden yüklenirken (yükleme ekranı) beklenir: yavaş makinede çekimler yükleme ekranına denk geliyordu.

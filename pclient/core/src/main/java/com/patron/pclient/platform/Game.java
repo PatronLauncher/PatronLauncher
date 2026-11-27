@@ -114,4 +114,28 @@ public interface Game {
 
 	/** Yeni dünya oluşturup açar; ad kullanılamıyorsa false. "İptal"/hata parent'a döner. */
 	boolean createWorld(NewWorld world, ScreenRef parent);
+
+	/** Oyunun kayıtlı sunucuları (her çağrıda dosyadan okunmuş yeni liste). */
+	ServerBook serverBook();
+
+	/** Kaydedilmemiş yeni sunucu kaydı (önerilen sunucular, doğrudan bağlanma, ekleme formu). */
+	ServerEntry newServer(String name, String address);
+
+	/** Ekrana ait yeni ping'leyici. */
+	Pinger newPinger();
+
+	/** Sunucu kaydıyla bağlanır (kaynak paketi tercihleri kayıtla gider); "İptal" parent'a döner. */
+	void join(ServerEntry server, ScreenRef parent);
+
+	/** Yüklü modlar (oyunun mod yükleyicisinden). */
+	java.util.List<ModInfo> mods();
+
+	/** Modun simgesi (PNG); yoksa hata. */
+	byte[] modIcon(String id) throws java.io.IOException;
+
+	/** Ana menüdeki oyuncu modeli (her ekran kendi örneğini tutar). */
+	PlayerModel playerModel();
+
+	/** Oyunu kapatır. */
+	void quit();
 }
