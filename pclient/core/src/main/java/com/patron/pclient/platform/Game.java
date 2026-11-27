@@ -223,4 +223,7 @@ public interface Game {
 
 	/** Açık ekran sohbet ekranı mı. */
 	boolean chatScreenOpen();
+
+	/** Oyun kaynakları yüklüyor mu (yükleme ekranı açık). */
+	boolean loading();
 }

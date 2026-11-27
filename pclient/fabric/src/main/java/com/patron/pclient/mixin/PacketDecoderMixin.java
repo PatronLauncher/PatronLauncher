@@ -1,6 +1,6 @@
 package com.patron.pclient.mixin;
 
-import com.patron.pclient.net.PacketGuard;
+import com.patron.pclient.fabric.PacketGuard;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import java.util.List;

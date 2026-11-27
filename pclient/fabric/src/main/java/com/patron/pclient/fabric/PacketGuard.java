@@ -1,6 +1,5 @@
-package com.patron.pclient.net;
+package com.patron.pclient.fabric;
 
-import com.patron.pclient.PClient;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.Set;
@@ -40,7 +39,7 @@ public final class PacketGuard {
 		}
 		if (!logged) {
 			logged = true;
-			PClient.LOG.warn("Sunucudan bozuk player_position çerçevesi geldi ({} bayt); atlandı", frame.readableBytes());
+			PClientFabric.LOG.warn("Sunucudan bozuk player_position çerçevesi geldi ({} bayt); atlandı", frame.readableBytes());
 		}
 		return true;
 	}
@@ -57,7 +56,7 @@ public final class PacketGuard {
 			positionId = VarInt.read(buf);
 		} catch (RuntimeException e) {
 			positionId = -1;
-			PClient.LOG.warn("player_position ölçülemedi; paket koruması kapalı", e);
+			PClientFabric.LOG.warn("player_position ölçülemedi; paket koruması kapalı", e);
 		} finally {
 			buf.release();
 		}

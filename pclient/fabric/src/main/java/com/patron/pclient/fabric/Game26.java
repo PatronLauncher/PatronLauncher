@@ -1,7 +1,6 @@
 package com.patron.pclient.fabric;
 
 import com.mojang.blaze3d.Blaze3D;
-import com.patron.pclient.PClient;
 import com.patron.pclient.platform.Game;
 import com.patron.pclient.platform.EffectInfo;
 import com.patron.pclient.platform.ItemInfo;
@@ -71,7 +70,7 @@ public final class Game26 implements Game {
 	@Override public void openUri(String uri) { Blaze3D.openUri(URI.create(uri)); }
 	@Override public void openPath(Path path) { Blaze3D.openPath(path); }
 	@Override public boolean isModLoaded(String modId) { return FabricLoader.getInstance().isModLoaded(modId); }
-	@Override public String modVersion() { return PClient.version; }
+	@Override public String modVersion() { return PClientFabric.version; }
 	@Override public boolean resourcePackActive(String id) { return mc().getResourcePackRepository().getSelectedIds().contains(id); }
 
 	@Override public boolean toggleResourcePack(String id) {
@@ -188,7 +187,7 @@ public final class Game26 implements Game {
 			access.deleteLevel();
 			return true;
 		} catch (Exception e) {
-			PClient.LOG.warn("Dünya silinemedi: {}", id, e);
+			PClientFabric.LOG.warn("Dünya silinemedi: {}", id, e);
 			return false;
 		}
 	}
@@ -211,7 +210,7 @@ public final class Game26 implements Game {
 		long seed = WorldOptions.parseSeed(w.seed).orElse(WorldOptions.randomSeed());
 		WorldOptions options = new WorldOptions(seed, w.structures, w.bonusChest && !hardcore);
 		ResourceKey<WorldPreset> preset = PRESETS.get(w.type);
-		PClient.LOG.info("PClient: yeni dünya {} ({})", id, preset.identifier());
+		PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, preset.identifier());
 		mc().createWorldOpenFlows().createFreshLevel(id, settings, options,
 			registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value().createWorldDimensions(), Screens26.unwrap(parent));
 		return true;
@@ -430,4 +429,6 @@ public final class Game26 implements Game {
 	@Override public float attackStrength() { return mc().player == null ? 1f : mc().player.getAttackStrengthScale(0f); }
 
 	@Override public boolean chatScreenOpen() { return mc().gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen; }
+
+	@Override public boolean loading() { return mc().gui.overlay() != null; }
 }

@@ -1,4 +1,4 @@
-package com.patron.pclient;
+package com.patron.pclient.fabric;
 
 import com.patron.pclient.gui.ComingSoonScreen;
 import com.patron.pclient.gui.HudEditorScreen;
@@ -30,30 +30,30 @@ public final class DevShots {
 	private record Shot(String name, Supplier<Screen> screen) {}
 
 	private static final List<Shot> SHOTS = List.of(
-		new Shot("00-title", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
-		new Shot("01-home", () -> com.patron.pclient.fabric.HostScreen.of(new PClientHomeScreen())),
-		new Shot("09-pause", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientPauseScreen())),
-		new Shot("02-modules", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
-		new Shot("03-settings", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS))),
-		new Shot("04-module-keystrokes", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null))),
-		new Shot("05-module-zoom", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("zoom"), null))),
-		new Shot("06-hud-editor", () -> com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null))),
-		new Shot("07-music", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientMusicScreen(null))),
-		new Shot("24-themes", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
-		new Shot("25-mods", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModsScreen(null))),
+		new Shot("00-title", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
+		new Shot("01-home", () -> HostScreen.of(new PClientHomeScreen())),
+		new Shot("09-pause", () -> HostScreen.of(new com.patron.pclient.gui.PClientPauseScreen())),
+		new Shot("02-modules", () -> HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
+		new Shot("03-settings", () -> HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS))),
+		new Shot("04-module-keystrokes", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null))),
+		new Shot("05-module-zoom", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("zoom"), null))),
+		new Shot("06-hud-editor", () -> HostScreen.of(new HudEditorScreen(null))),
+		new Shot("07-music", () -> HostScreen.of(new com.patron.pclient.gui.PClientMusicScreen(null))),
+		new Shot("24-themes", () -> HostScreen.of(new com.patron.pclient.gui.PClientThemesScreen(null))),
+		new Shot("25-mods", () -> HostScreen.of(new com.patron.pclient.gui.PClientModsScreen(null))),
 		new Shot("26-modules-grid", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "grid";
 			com.patron.pclient.config.PClientConfig.get().modulesSort = "az";
-			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
+			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("27-modules-list", () -> {
 			com.patron.pclient.config.PClientConfig.get().modulesView = "list";
 			com.patron.pclient.config.PClientConfig.get().modulesSort = "default";
-			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
+			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
 		new Shot("28-hud-arrange", () -> {
 			for (String id : List.of("fps", "cps", "ping", "clock", "coords", "keystrokes", "music", "minimap")) ModuleManager.byId(id).setEnabled(true);
-			return com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null));
+			return HostScreen.of(new HudEditorScreen(null));
 		}),
 		new Shot("36-modrinth-filtered", () -> modrinthPage("filtered")),
 		new Shot("43-modrinth-installed", () -> modrinthPage("installed:ALL")),
@@ -72,31 +72,31 @@ public final class DevShots {
 		new Shot("51-friends-privacy", () -> friendsDemo("privacy")),
 		new Shot("52-title-profile", () -> {
 			friendsDemo(null);
-			return com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
+			return HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
 		}),
-		new Shot("41-title-panels", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
+		new Shot("41-title-panels", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("42-title-panels-loaded", () -> Minecraft.getInstance().gui.screen()),
-		new Shot("29-modrinth", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
+		new Shot("29-modrinth", () -> HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
 		new Shot("31-preset-PvP", () -> preset("PvP")),
 		new Shot("32-preset-UHC", () -> preset("UHC")),
 		new Shot("33-preset-SkyBlock", () -> preset("SkyBlock")),
 		new Shot("34-preset-Survival", () -> preset("Survival")),
 		new Shot("35-profiles", () -> {
 			com.patron.pclient.config.PClientConfig.switchProfile(com.patron.pclient.config.PClientConfig.DEFAULT_PROFILE);
-			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
+			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
-		new Shot("08-schematics", () -> com.patron.pclient.fabric.HostScreen.of(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null))),
-		new Shot("10-worlds", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
-		new Shot("11-create-world", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientCreateWorldScreen(null))),
-		new Shot("12-servers", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
-		new Shot("13-server-add",() -> com.patron.pclient.fabric.HostScreen.of(com.patron.pclient.gui.PClientServerEditScreen.add(null, d -> {}))),
+		new Shot("08-schematics", () -> HostScreen.of(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null))),
+		new Shot("10-worlds", () -> HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
+		new Shot("11-create-world", () -> HostScreen.of(new com.patron.pclient.gui.PClientCreateWorldScreen(null))),
+		new Shot("12-servers", () -> HostScreen.of(new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
+		new Shot("13-server-add",() -> HostScreen.of(com.patron.pclient.gui.PClientServerEditScreen.add(null, d -> {}))),
 		// Vanilla ekran istekleri PClient karşılıklarına yönlendirilmeli.
 		new Shot("14-vanilla-select-world", () -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(null)),
 		new Shot("15-vanilla-multiplayer", () -> new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null)),
-		new Shot("17-waypoints-noworld", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS))),
-		new Shot("18-module-minimap", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("minimap"), null))),
-		new Shot("19-module-crosshair", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("crosshair"), null))),
-		new Shot("20-module-autotext", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("autotext"), null))));
+		new Shot("17-waypoints-noworld", () -> HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS))),
+		new Shot("18-module-minimap", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("minimap"), null))),
+		new Shot("19-module-crosshair", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("crosshair"), null))),
+		new Shot("20-module-autotext", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("autotext"), null))));
 
 	private DevShots() {}
 
@@ -141,7 +141,7 @@ public final class DevShots {
 				confirm.setAccessible(true);
 				confirm.invoke(screen, "justt2", "justt2");
 			}
-			return com.patron.pclient.fabric.HostScreen.of(screen);
+			return HostScreen.of(screen);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -175,7 +175,7 @@ public final class DevShots {
 					load.invoke(screen, false);
 					((com.patron.pclient.gui.PcTextField) local.get(screen)).set(parts[2]);
 				}
-				return com.patron.pclient.fabric.HostScreen.of(screen);
+				return HostScreen.of(screen);
 			}
 			if (page.equals("filtered")) {
 				var filters = type.getDeclaredField("FILTERS");
@@ -187,7 +187,7 @@ public final class DevShots {
 				@SuppressWarnings("unchecked")
 				var map = (java.util.Map<Object, java.util.Set<String>>) filters.get(null);
 				map.put(shader, new java.util.HashSet<>(java.util.Set.of("realistic", "shadows")));
-				return com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null));
+				return HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null));
 			}
 			var hit = new com.patron.pclient.bridge.Modrinth.Hit("HVnmMxH1", "Complementary Shaders - Reimagined", "EminGT", "Preserving the elements of Minecraft with exceptional quality.",
 				"", 72423937, 11573, List.of("vanilla-like"), com.patron.pclient.bridge.Modrinth.Kind.SHADER);
@@ -195,7 +195,7 @@ public final class DevShots {
 			var field = type.getDeclaredField("page");
 			field.setAccessible(true);
 			for (Object constant : field.getType().getEnumConstants()) if (constant.toString().equals(page)) field.set(screen, constant);
-			return com.patron.pclient.fabric.HostScreen.of(screen);
+			return HostScreen.of(screen);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -203,7 +203,7 @@ public final class DevShots {
 
 	private static Screen preset(String name) {
 		com.patron.pclient.config.PClientConfig.switchProfile(name);
-		return com.patron.pclient.fabric.HostScreen.of(new HudEditorScreen(null));
+		return HostScreen.of(new HudEditorScreen(null));
 	}
 
 	/** Profil kodu gidiş-dönüşü ve gerçek Modrinth kurulumu; sonuçlar günlüğe yazılır. */
@@ -215,10 +215,10 @@ public final class DevShots {
 				return com.patron.pclient.bridge.Modrinth.install(hit).thenRun(() -> mc.execute(() -> {
 					String file = com.patron.pclient.bridge.Modrinth.installedFile(hit.id());
 					com.patron.pclient.bridge.Modrinth.toggleShader(file);
-					PClient.LOG.info("devshot shader {} active -> {}, error {}", file, com.patron.pclient.bridge.Modrinth.shaderActive(file), com.patron.pclient.bridge.Modrinth.error());
+					PClientFabric.LOG.info("devshot shader {} active -> {}, error {}", file, com.patron.pclient.bridge.Modrinth.shaderActive(file), com.patron.pclient.bridge.Modrinth.error());
 				}));
 			}).exceptionally(e -> {
-				PClient.LOG.error("devshot shader", e);
+				PClientFabric.LOG.error("devshot shader", e);
 				return null;
 			});
 		}
@@ -226,7 +226,7 @@ public final class DevShots {
 			String code = com.patron.pclient.config.PClientConfig.exportCode("PvP");
 			String imported = com.patron.pclient.config.PClientConfig.importCode(code);
 			int enabled = (int) ModuleManager.all().stream().filter(m -> m.isAvailable() && m.isEnabled()).count();
-			PClient.LOG.info("devshot profile code {} chars -> {} ({} on), bad -> {}", code.length(), imported, enabled, com.patron.pclient.config.PClientConfig.importCode("PCLIENT1-bozuk"));
+			PClientFabric.LOG.info("devshot profile code {} chars -> {} ({} on), bad -> {}", code.length(), imported, enabled, com.patron.pclient.config.PClientConfig.importCode("PCLIENT1-bozuk"));
 			com.patron.pclient.config.PClientConfig.switchProfile("PvP");
 			com.patron.pclient.config.PClientConfig.deleteProfile(imported);
 		}
@@ -234,15 +234,15 @@ public final class DevShots {
 			var modrinth = com.patron.pclient.bridge.Modrinth.Kind.RESOURCE;
 			com.patron.pclient.bridge.Modrinth.search(modrinth, "dark mode gui", 0).thenCompose(page -> {
 				var hit = page.hits().getFirst();
-				PClient.LOG.info("devshot modrinth {} results, first {}", page.total(), hit.title());
+				PClientFabric.LOG.info("devshot modrinth {} results, first {}", page.total(), hit.title());
 				return com.patron.pclient.bridge.Modrinth.install(hit).thenRun(() -> mc.execute(() -> {
 					String file = com.patron.pclient.bridge.Modrinth.installedFile(hit.id());
 					com.patron.pclient.bridge.Modrinth.toggleResource(file);
-					PClient.LOG.info("devshot modrinth installed {} active -> {}", file, com.patron.pclient.bridge.Modrinth.resourceActive(file));
+					PClientFabric.LOG.info("devshot modrinth installed {} active -> {}", file, com.patron.pclient.bridge.Modrinth.resourceActive(file));
 					com.patron.pclient.bridge.Modrinth.toggleResource(file);
 				}));
 			}).exceptionally(e -> {
-				PClient.LOG.error("devshot modrinth", e);
+				PClientFabric.LOG.error("devshot modrinth", e);
 				return null;
 			});
 		}
@@ -253,9 +253,9 @@ public final class DevShots {
 				var close = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("closeFromDock");
 				close.setAccessible(true);
 				close.invoke(((com.patron.pclient.fabric.HostScreen) mc.gui.screen()).screen());
-				PClient.LOG.info("devshot dock close -> {}", name(mc.gui.screen()));
+				PClientFabric.LOG.info("devshot dock close -> {}", name(mc.gui.screen()));
 			} catch (ReflectiveOperationException e) {
-				PClient.LOG.error("devshot dock", e);
+				PClientFabric.LOG.error("devshot dock", e);
 			}
 		}
 	}
@@ -264,7 +264,7 @@ public final class DevShots {
 	private static void inWorld(Minecraft mc, int t) {
 		if (t == 0) {
 			var screen = new com.patron.pclient.gui.PClientCreateWorldScreen(null);
-			mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(screen));
+			mc.gui.setScreen(HostScreen.of(screen));
 			try {
 				var kind = screen.getClass().getDeclaredField("kind");
 				kind.setAccessible(true);
@@ -273,7 +273,7 @@ public final class DevShots {
 				create.setAccessible(true);
 				create.invoke(screen);
 			} catch (ReflectiveOperationException e) {
-				PClient.LOG.error("devshot dünya oluşturulamadı", e);
+				PClientFabric.LOG.error("devshot dünya oluşturulamadı", e);
 				mc.stop();
 			}
 			return;
@@ -310,22 +310,22 @@ public final class DevShots {
 			p.setYRot(-150f);
 			p.setXRot(25f);
 		}
-		if (w == 80) Screenshot.grab(new File(DIR), "21-hud-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 21-hud-ingame.png"));
-		if (w == 85) PClient.LOG.info("devshot fps {}", mc.getFps());
-		if (w == 90) mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)));
-		if (w == 110) Screenshot.grab(new File(DIR), "22-waypoints.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 22-waypoints.png"));
-		if (w == 115) mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
-		if (w == 135) Screenshot.grab(new File(DIR), "23-modules-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 23-modules-ingame.png"));
+		if (w == 80) Screenshot.grab(new File(DIR), "21-hud-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 21-hud-ingame.png"));
+		if (w == 85) PClientFabric.LOG.info("devshot fps {}", mc.getFps());
+		if (w == 90) mc.gui.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)));
+		if (w == 110) Screenshot.grab(new File(DIR), "22-waypoints.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 22-waypoints.png"));
+		if (w == 115) mc.gui.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
+		if (w == 135) Screenshot.grab(new File(DIR), "23-modules-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 23-modules-ingame.png"));
 		if (w == 140) mc.gui.setScreen(null);
 		if (w == 142) {
 			ModuleManager.byId("music").setEnabled(true);
-			PClient.onKey(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0), com.mojang.blaze3d.platform.InputConstants.PRESS);
-			PClient.LOG.info("devshot music key -> {}", name(mc.gui.screen()));
+			com.patron.pclient.platform.Hooks.onKey(com.mojang.blaze3d.platform.InputConstants.KEY_J);
+			PClientFabric.LOG.info("devshot music key -> {}", name(mc.gui.screen()));
 		}
-		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 30-music-overlay.png"));
+		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 30-music-overlay.png"));
 		if (w == 149 && mc.gui.screen() != null) {
 			mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0));
-			PClient.LOG.info("devshot music key again -> {}", name(mc.gui.screen()));
+			PClientFabric.LOG.info("devshot music key again -> {}", name(mc.gui.screen()));
 		}
 		if (w == 152) {
 			checkNetwork();
@@ -335,14 +335,14 @@ public final class DevShots {
 			chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("[VIP] " + name + " » merhaba"));
 			chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal(name + " oyuna katıldı"));
 			var self = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-			PClient.LOG.info("devcheck tab adı başlangıcı {}", (int) mc.gui.hud.getTabList().getNameForDisplay(self).getString().charAt(0));
+			PClientFabric.LOG.info("devcheck tab adı başlangıcı {}", (int) mc.gui.hud.getTabList().getNameForDisplay(self).getString().charAt(0));
 			mc.gui.hud.getTabList().setVisible(true);
 		}
-		if (w == 158) Screenshot.grab(new File(DIR), "44-badge.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 44-badge.png"));
+		if (w == 158) Screenshot.grab(new File(DIR), "44-badge.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 44-badge.png"));
 		if (w == 160) mc.gui.hud.getTabList().setVisible(false);
 		if (w == 162) mc.pauseGame(false);
-		if (w == 170) PClient.LOG.info("devshot ingame pause -> {}", name(mc.gui.screen()));
-		if (w == 175) Screenshot.grab(new File(DIR), "16-pause-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot 16-pause-ingame.png"));
+		if (w == 170) PClientFabric.LOG.info("devshot ingame pause -> {}", name(mc.gui.screen()));
+		if (w == 175) Screenshot.grab(new File(DIR), "16-pause-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 16-pause-ingame.png"));
 		if (w == 190) mc.stop();
 	}
 
@@ -372,20 +372,20 @@ public final class DevShots {
 			frame.writeByte(id);
 			frame.writeZero(length - 1);
 			channel.writeInbound(frame);
-			PClient.LOG.info("devcheck bozuk {} bayt -> çıktı {}", length, channel.inboundMessages().size());
+			PClientFabric.LOG.info("devcheck bozuk {} bayt -> çıktı {}", length, channel.inboundMessages().size());
 			channel.inboundMessages().clear();
 		}
 		channel.writeInbound(real);
-		PClient.LOG.info("devcheck gerçek {} bayt, id {} -> {}", size, id, channel.inboundMessages().peek());
+		PClientFabric.LOG.info("devcheck gerçek {} bayt, id {} -> {}", size, id, channel.inboundMessages().peek());
 		channel.finishAndReleaseAll();
-		PClient.LOG.info("devcheck rozet baş='{}' konum={}", com.patron.pclient.modules.PClientBadge.head("[12:30] [VIP] Dev_1 » selam: x"),
+		PClientFabric.LOG.info("devcheck rozet baş='{}' konum={}", com.patron.pclient.modules.PClientBadge.head("[12:30] [VIP] Dev_1 » selam: x"),
 			com.patron.pclient.modules.PClientBadge.nameIndex("[VIP] Dev_1 »", "Dev_1"));
 		String presence = System.getenv("PCLIENT_PRESENCE_TEST");
 		if (presence != null) {
 			var a = java.util.UUID.fromString("11111111-1111-4111-8111-111111111111");
 			var b = java.util.UUID.fromString("22222222-2222-4222-8222-222222222222");
 			com.patron.pclient.bridge.Presence.exchange(presence, a, List.of(a, b)).whenComplete((found, error) ->
-				PClient.LOG.info("devcheck varlık {} hata {}", found, error));
+				PClientFabric.LOG.info("devcheck varlık {} hata {}", found, error));
 		}
 	}
 
@@ -419,25 +419,25 @@ public final class DevShots {
 			double x = s.width / 2.0, y = s.height / 2.0 - 18 + 34 + 11;
 			s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y,
 				new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
-			PClient.LOG.info("devshot click -> {}", name(mc.gui.screen()));
+			PClientFabric.LOG.info("devshot click -> {}", name(mc.gui.screen()));
 		}
 		// Arama kutusu: modüller açılınca metin girişi (SDL) başlamış olmalı.
 		if (t == 20 && SHOTS.get(i).name.equals("02-modules")) {
 			try {
 				var f = com.mojang.blaze3d.platform.TextInputManager.class.getDeclaredField("textInputEnabled");
 				f.setAccessible(true);
-				PClient.LOG.info("devshot textInput -> {}", f.get(mc.textInputManager()));
+				PClientFabric.LOG.info("devshot textInput -> {}", f.get(mc.textInputManager()));
 			} catch (ReflectiveOperationException e) {
-				PClient.LOG.warn("devshot textInput okunamadı", e);
+				PClientFabric.LOG.warn("devshot textInput okunamadı", e);
 			}
 		}
 		// ESC testi: ayarlardan ESC ile çıkınca PClient ana menüsü gelmeli.
 		if (t == 28 && SHOTS.get(i).name.equals("03-settings")) {
 			mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
-			PClient.LOG.info("devshot esc -> {}", name(mc.gui.screen()));
+			PClientFabric.LOG.info("devshot esc -> {}", name(mc.gui.screen()));
 		}
 		if (t == 26 && SHOTS.get(i).name.startsWith("1") && SHOTS.get(i).name.contains("vanilla"))
-			PClient.LOG.info("devshot {} -> {}", SHOTS.get(i).name, name(mc.gui.screen()));
+			PClientFabric.LOG.info("devshot {} -> {}", SHOTS.get(i).name, name(mc.gui.screen()));
 		featureChecks(SHOTS.get(i).name, t, mc);
 		// HUD düzenleyici: otomatik hizalama ve geri alma gerçek düğme işleviyle denenir.
 		if (t == 15 && SHOTS.get(i).name.equals("28-hud-arrange")) {
@@ -455,7 +455,7 @@ public final class DevShots {
 					}
 				});
 			} catch (ReflectiveOperationException e) {
-				PClient.LOG.error("devshot otomatik hizalama", e);
+				PClientFabric.LOG.error("devshot otomatik hizalama", e);
 			}
 		}
 		if (t == 26 && SHOTS.get(i).name.equals("00-title")) com.patron.pclient.bridge.Accounts.select(DEV_ACCOUNT);
@@ -466,13 +466,13 @@ public final class DevShots {
 				open.setBoolean(null, true);
 				com.patron.pclient.bridge.Accounts.refresh();
 			} catch (ReflectiveOperationException e) {
-				PClient.LOG.error("devshot hesap menüsü", e);
+				PClientFabric.LOG.error("devshot hesap menüsü", e);
 			}
 		}
 		if (t == 25) {
-			PClient.LOG.info("devshot user -> {}", mc.getUser().getName());
+			PClientFabric.LOG.info("devshot user -> {}", mc.getUser().getName());
 			String name = SHOTS.get(i).name + ".png";
-			Screenshot.grab(new File(DIR), name, mc.gameRenderer.mainRenderTarget(), 1, msg -> PClient.LOG.info("devshot {}", name));
+			Screenshot.grab(new File(DIR), name, mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot {}", name));
 		}
 	}
 }

@@ -1,6 +1,11 @@
 package com.patron.pclient.platform;
 
+import com.patron.pclient.config.PClientConfig;
+import com.patron.pclient.gui.MusicOverlayScreen;
+import com.patron.pclient.gui.PClientFriendsScreen;
+import com.patron.pclient.gui.PClientHomeScreen;
 import com.patron.pclient.module.ModuleManager;
+import com.patron.pclient.modules.MusicModule;
 import com.patron.pclient.modules.CameraModules;
 import com.patron.pclient.modules.FullbrightModule;
 import com.patron.pclient.modules.PerformanceModules;
@@ -13,6 +18,55 @@ import com.patron.pclient.modules.ZoomModule;
  */
 public final class Hooks {
 	private Hooks() {}
+
+	/** Launcher'ın "oyun açılıyor" bildirimini kapatması için verilen işaret (oyun çıktısında aranır). */
+	public static final String READY_MARKER = "PCLIENT_READY";
+	/** Launcher Discord etkinliği için oyun çıktısındaki bu işaretleri okur. */
+	private static final String SERVER_JOIN_MARKER = "PCLIENT_SERVER_JOIN", SERVER_LEFT_MARKER = "PCLIENT_SERVER_LEFT";
+	private static boolean announced;
+	private static String currentServer;
+
+	/** Her oyun tikinde: açılış işareti (bir kez) ve sunucu değişimi bildirimi. */
+	public static void onTick() {
+		announceReady();
+		trackServer();
+	}
+
+	/** Yükleme ekranı bitip ilk menü ya da dünya göründüğünde bir kez işaret yazar. */
+	private static void announceReady() {
+		if (announced) return;
+		if (Platform.game().loading() || !Platform.game().screenOpen() && !Platform.game().inWorld()) return;
+		announced = true;
+		Platform.log().info("{} PClient {} açıldı", READY_MARKER, Platform.game().modVersion());
+	}
+
+	/** Bağlı olunan sunucu değiştiğinde launcher'a bildirir (tik başına yalnızca karşılaştırma). */
+	private static void trackServer() {
+		String ip = Platform.game().inWorld() ? Platform.game().currentServer() : null;
+		if (ip == null ? currentServer == null : ip.equals(currentServer)) return;
+		currentServer = ip;
+		if (ip == null) Platform.log().info(SERVER_LEFT_MARKER);
+		else Platform.log().info("{} {}", SERVER_JOIN_MARKER, ip);
+	}
+
+	/**
+	 * Oyundayken (ekran yok, oyuncu var) basılan tuş: müzik kontrolleri, arkadaşlar ya da PClient menüsü açılır.
+	 * true: tuş tüketildi, oyuna gitmez.
+	 */
+	public static boolean onKey(int key) {
+		MusicModule music = ModuleManager.get(MusicModule.class);
+		if (music.isEnabled() && key == music.controlsKey.get()) {
+			Platform.screens().open(new MusicOverlayScreen());
+			return true;
+		}
+		if (key == PClientConfig.get().friendsKey) {
+			Platform.screens().open(new PClientFriendsScreen(null));
+			return true;
+		}
+		if (key != PClientConfig.get().menuKey) return false;
+		Platform.screens().open(new PClientHomeScreen());
+		return true;
+	}
 
 	/** Görüş açısı (Camera.calculateFov dönüşü): yakınlaştırma tuşu basılıyken bölünür. */
 	public static float zoomFov(float fov) { return ModuleManager.get(ZoomModule.class).modifyFov(fov); }

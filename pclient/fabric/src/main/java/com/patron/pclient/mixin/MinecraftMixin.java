@@ -13,8 +13,7 @@ public abstract class MinecraftMixin {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void pclient$tick(CallbackInfo ci) {
 		ModuleManager.tick();
-		com.patron.pclient.PClient.announceReady();
-		com.patron.pclient.PClient.trackServer();
-		com.patron.pclient.DevShots.tick();
+		com.patron.pclient.platform.Hooks.onTick();
+		com.patron.pclient.fabric.DevShots.tick();
 	}
 }

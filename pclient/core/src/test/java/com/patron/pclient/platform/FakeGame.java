@@ -163,4 +163,5 @@ public class FakeGame implements Game {
 	@Override public void clearWeather() {}
 	@Override public float attackStrength() { return 1f; }
 	@Override public boolean chatScreenOpen() { return false; }
+	@Override public boolean loading() { return false; }
 }

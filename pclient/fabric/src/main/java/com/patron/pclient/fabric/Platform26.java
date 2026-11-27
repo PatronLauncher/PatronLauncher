@@ -1,7 +1,6 @@
 package com.patron.pclient.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.patron.pclient.PClient;
 import com.patron.pclient.bridge.Social;
 import com.patron.pclient.gui.MessageToasts;
 import com.patron.pclient.platform.Log;
@@ -15,12 +14,12 @@ public final class Platform26 {
 	public static void install() {
 		Platform.init(new Game26(), new Screens26(), new Textures26(), Fonts26.INSTANCE, FabricLoader.getInstance().getConfigDir());
 		Nav26.register();
-		Platform.setDevShots(com.patron.pclient.DevShots.active());
+		Platform.setDevShots(DevShots.active());
 		Platform.setLog(new Log() {
-			@Override public void info(String message, Object... args) { PClient.LOG.info(message, args); }
-			@Override public void warn(String message, Object... args) { PClient.LOG.warn(message, args); }
-			@Override public void error(String message, Object... args) { PClient.LOG.error(message, args); }
-			@Override public void debug(String message, Object... args) { PClient.LOG.debug(message, args); }
+			@Override public void info(String message, Object... args) { PClientFabric.LOG.info(message, args); }
+			@Override public void warn(String message, Object... args) { PClientFabric.LOG.warn(message, args); }
+			@Override public void error(String message, Object... args) { PClientFabric.LOG.error(message, args); }
+			@Override public void debug(String message, Object... args) { PClientFabric.LOG.debug(message, args); }
 		});
 		// Gelen mesaj bildirimleri çekirdekteki MessageToasts'a gider (bridge gui'ye bağımlı olmasın diye burada bağlanır).
 		Social.toastSink = MessageToasts::show;
@@ -39,6 +38,6 @@ public final class Platform26 {
 			{ com.patron.pclient.platform.Keys.MOUSE_LEFT, InputConstants.MOUSE_BUTTON_LEFT },
 			{ com.patron.pclient.platform.Keys.MOUSE_RIGHT, InputConstants.MOUSE_BUTTON_RIGHT } };
 		for (int[] p : pairs)
-			if (p[0] != p[1]) PClient.LOG.error("PClient tuş kodu uyuşmuyor: çekirdek {} ≠ oyun {}", p[0], p[1]);
+			if (p[0] != p[1]) PClientFabric.LOG.error("PClient tuş kodu uyuşmuyor: çekirdek {} ≠ oyun {}", p[0], p[1]);
 	}
 }
