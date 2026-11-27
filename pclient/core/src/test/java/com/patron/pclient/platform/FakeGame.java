@@ -13,6 +13,8 @@ public class FakeGame implements Game {
 	public final Set<Integer> keysDown = new HashSet<>();
 	/** Oyun durumunu değiştiren çağrılar, sırasıyla ("connect <adres>", "disconnect", …). */
 	public final java.util.List<String> calls = new java.util.ArrayList<>();
+	/** Son createWorld çağrısının formu. */
+	public NewWorld createdWorld;
 
 	/** Platform'u bu oyunla ve kayıt tutan sahte çizim yüzeyinin yazı tipiyle kurar. */
 	public static FakeGame install() {
@@ -49,7 +51,18 @@ public class FakeGame implements Game {
 	@Override public boolean isValidAddress(String address) { return address != null && !address.trim().isEmpty() && !address.contains(" "); }
 	@Override public String currentServer() { return null; }
 	@Override public void disconnect() { calls.add("disconnect"); }
-	@Override public void connect(String address) { calls.add("connect " + address); }
-	@Override public void playMessageSound() { calls.add("sound"); }
+	@Override public void connect(String address, ScreenRef parent) { calls.add("connect " + address); }
+	@Override public void playChime(float pitch, float volume) { calls.add("chime"); }
 	@Override public void grabMouse() {}
+	@Override public String translate(String key) { return key; }
+	@Override public boolean hasTranslation(String key) { return false; }
+	@Override public Object itemStack(String id) { return null; }
+	@Override public String gameModeName(String mode) { return "Mode " + mode; }
+	@Override public String difficultyName(String difficulty) { return "Difficulty " + difficulty; }
+	@Override public java.util.concurrent.CompletableFuture<java.util.List<WorldInfo>> worlds() {
+		return java.util.concurrent.CompletableFuture.completedFuture(java.util.Collections.<WorldInfo>emptyList());
+	}
+	@Override public void openWorld(String id, ScreenRef parent) { calls.add("open " + id); }
+	@Override public boolean deleteWorld(String id) { calls.add("delete " + id); return true; }
+	@Override public boolean createWorld(NewWorld world, ScreenRef parent) { createdWorld = world; return true; }
 }

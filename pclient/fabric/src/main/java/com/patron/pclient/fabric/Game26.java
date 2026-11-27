@@ -3,6 +3,35 @@ package com.patron.pclient.fabric;
 import com.mojang.blaze3d.Blaze3D;
 import com.patron.pclient.PClient;
 import com.patron.pclient.platform.Game;
+import com.patron.pclient.platform.NewWorld;
+import com.patron.pclient.platform.ScreenRef;
+import com.patron.pclient.platform.WorldInfo;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.locale.Language;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FileUtil;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.LevelSummary;
 import java.net.URI;
 import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Path;
@@ -87,25 +116,92 @@ public final class Game26 implements Game {
 		return cur == null ? null : cur.ip;
 	}
 
-	/** Çıkıştan önce açık olan ekran: bağlantı ekranında "İptal" oraya döner (eskiden arkadaşlar ekranıydı). */
-	private net.minecraft.client.gui.screens.Screen connectParent;
-
 	@Override public void disconnect() {
-		connectParent = mc().gui.screen();
 		if (mc().level != null) mc().disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
 	}
 
-	@Override public void connect(String address) {
-		var parent = connectParent != null ? connectParent : mc().gui.screen();
-		connectParent = null;
-		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(parent, mc(),
-			net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(address),
-			new net.minecraft.client.multiplayer.ServerData(address, address, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+	@Override public void connect(String address, ScreenRef parent) {
+		ConnectScreen.startConnecting(Screens26.unwrap(parent), mc(), ServerAddress.parseString(address),
+			new ServerData(address, address, ServerData.Type.OTHER), false, null);
 	}
 
-	@Override public void playMessageSound() {
-		mc().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.7F, 0.9F));
+	@Override public void playChime(float pitch, float volume) {
+		mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, pitch, volume));
 	}
 
 	@Override public void grabMouse() { mc().mouseHandler.grabMouse(); }
+
+	@Override public String translate(String key) { return I18n.get(key); }
+
+	@Override public boolean hasTranslation(String key) { return Language.getInstance().has(key); }
+
+	/** Dünya yokken eşya bileşenleri hazır değildir; çağıran simgeye düşer. */
+	@Override public Object itemStack(String id) {
+		if (mc().level == null) return null;
+		return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
+	}
+
+	@Override public String gameModeName(String mode) { return GameType.byName(mode).getLongDisplayName().getString(); }
+
+	@Override public String difficultyName(String difficulty) { return Difficulty.byName(difficulty).getDisplayName().getString(); }
+
+	@Override public CompletableFuture<List<WorldInfo>> worlds() {
+		try {
+			var source = mc().getLevelSource();
+			return source.loadLevelSummaries(source.findLevelCandidates()).thenApply(summaries -> {
+				List<LevelSummary> sorted = new ArrayList<>(summaries);
+				sorted.sort(null);
+				List<WorldInfo> out = new ArrayList<>();
+				for (LevelSummary w : sorted) {
+					var icon = w.getIcon();
+					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), w.hasCommands(), w.isLocked(),
+						w.primaryActionActive() && !w.isLocked(), w.canDelete(), w.getGameMode().getLongDisplayName().getString(),
+						w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
+				}
+				return out;
+			});
+		} catch (Exception e) {
+			CompletableFuture<List<WorldInfo>> failed = new CompletableFuture<>();
+			failed.completeExceptionally(e);
+			return failed;
+		}
+	}
+
+	@Override public void openWorld(String id, ScreenRef parent) {
+		mc().createWorldOpenFlows().openWorld(id, () -> mc().gui.setScreen(Screens26.unwrap(parent)));
+	}
+
+	@Override public boolean deleteWorld(String id) {
+		try (var access = mc().getLevelSource().createAccess(id)) {
+			access.deleteLevel();
+			return true;
+		} catch (Exception e) {
+			PClient.LOG.warn("Dünya silinemedi: {}", id, e);
+			return false;
+		}
+	}
+
+	private static final Map<String, ResourceKey<WorldPreset>> PRESETS = Map.of("normal", WorldPresets.NORMAL, "flat", WorldPresets.FLAT,
+		"large", WorldPresets.LARGE_BIOMES, "amplified", WorldPresets.AMPLIFIED);
+
+	@Override public boolean createWorld(NewWorld w, ScreenRef parent) {
+		String id;
+		try {
+			id = FileUtil.findAvailableName(mc().getLevelSource().getBaseDir(), w.name, "");
+		} catch (Exception e) {
+			return false;
+		}
+		boolean hardcore = w.mode.equals("hardcore");
+		GameType type = w.mode.equals("creative") ? GameType.CREATIVE : GameType.SURVIVAL;
+		Difficulty diff = hardcore ? Difficulty.HARD : Difficulty.byName(w.difficulty);
+		LevelSettings settings = new LevelSettings(w.name, type,
+			new LevelSettings.DifficultySettings(diff, hardcore, false), w.cheats && !hardcore, WorldDataConfiguration.DEFAULT);
+		long seed = WorldOptions.parseSeed(w.seed).orElse(WorldOptions.randomSeed());
+		WorldOptions options = new WorldOptions(seed, w.structures, w.bonusChest && !hardcore);
+		ResourceKey<WorldPreset> preset = PRESETS.get(w.type);
+		PClient.LOG.info("PClient: yeni dünya {} ({})", id, preset.identifier());
+		mc().createWorldOpenFlows().createFreshLevel(id, settings, options,
+			registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value().createWorldDimensions(), Screens26.unwrap(parent));
+		return true;
+	}
 }

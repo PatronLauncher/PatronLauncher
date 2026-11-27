@@ -55,7 +55,7 @@ public final class MessageToasts {
 			ACTIVE.add(new Toast(from, body, System.currentTimeMillis()));
 			while (ACTIVE.size() > MAX) ACTIVE.remove(0);
 		}
-		if (PClientConfig.get().messageSound) Platform.game().playMessageSound();
+		if (PClientConfig.get().messageSound) Platform.game().playChime(1.7F, 0.9F);
 	}
 
 	/** 0→1 yumuşak yavaşlayan eğri. */

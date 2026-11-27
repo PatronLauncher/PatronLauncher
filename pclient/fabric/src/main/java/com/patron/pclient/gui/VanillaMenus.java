@@ -23,9 +23,9 @@ public final class VanillaMenus {
 		// Yalnızca tam vanilla sınıfları değiştirilir; başka modların alt sınıflarına dokunulmaz.
 		Class<?> c = screen.getClass();
 		if (c == TitleScreen.class) return new PClientTitleScreen();
-		if (c == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu()) return new PClientPauseScreen();
+		if (c == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu()) return com.patron.pclient.fabric.HostScreen.of(new PClientPauseScreen());
 		Screen home = mc.level == null ? new PClientTitleScreen() : null;
-		if (c == SelectWorldScreen.class) return new PClientWorldsScreen(home);
+		if (c == SelectWorldScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientWorldsScreen(com.patron.pclient.fabric.Screens26.wrap(home)));
 		if (c == JoinMultiplayerScreen.class || c == SafetyScreen.class) return new PClientServersScreen(home);
 		return screen;
 	}

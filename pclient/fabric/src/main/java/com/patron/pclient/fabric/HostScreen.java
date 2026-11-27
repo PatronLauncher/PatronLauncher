@@ -38,6 +38,8 @@ public final class HostScreen extends Screen {
 
 	@Override public boolean isPauseScreen() { return screen.isPauseScreen(); }
 
+	@Override public void tick() { screen.tick(); }
+
 	@Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		if (screen.background() == PcScreen.Background.THEME) {
 			// Temalar ekranı: oyun içindeyken de tema görünür, bulanıklaştırma yok.

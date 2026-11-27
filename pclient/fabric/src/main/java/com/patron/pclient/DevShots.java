@@ -31,8 +31,8 @@ public final class DevShots {
 
 	private static final List<Shot> SHOTS = List.of(
 		new Shot("00-title", com.patron.pclient.gui.PClientTitleScreen::new),
-		new Shot("01-home", PClientHomeScreen::new),
-		new Shot("09-pause", com.patron.pclient.gui.PClientPauseScreen::new),
+		new Shot("01-home", () -> com.patron.pclient.fabric.HostScreen.of(new PClientHomeScreen())),
+		new Shot("09-pause", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientPauseScreen())),
 		new Shot("02-modules", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
 		new Shot("03-settings", () -> com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS))),
 		new Shot("04-module-keystrokes", () -> com.patron.pclient.fabric.HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("keystrokes"), null))),
@@ -85,9 +85,9 @@ public final class DevShots {
 			com.patron.pclient.config.PClientConfig.switchProfile(com.patron.pclient.config.PClientConfig.DEFAULT_PROFILE);
 			return com.patron.pclient.fabric.HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
-		new Shot("08-schematics", () -> new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null)),
-		new Shot("10-worlds", () -> new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen())),
-		new Shot("11-create-world", () -> new com.patron.pclient.gui.PClientCreateWorldScreen(null)),
+		new Shot("08-schematics", () -> com.patron.pclient.fabric.HostScreen.of(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null))),
+		new Shot("10-worlds", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(com.patron.pclient.fabric.Screens26.wrap(new com.patron.pclient.gui.PClientTitleScreen())))),
+		new Shot("11-create-world", () -> com.patron.pclient.fabric.HostScreen.of(new com.patron.pclient.gui.PClientCreateWorldScreen(null))),
 		new Shot("12-servers", () -> new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("13-server-add",() -> com.patron.pclient.gui.PClientServerEditScreen.add(null, d -> {})),
 		// Vanilla ekran istekleri PClient karşılıklarına yönlendirilmeli.
@@ -264,7 +264,7 @@ public final class DevShots {
 	private static void inWorld(Minecraft mc, int t) {
 		if (t == 0) {
 			var screen = new com.patron.pclient.gui.PClientCreateWorldScreen(null);
-			mc.gui.setScreen(screen);
+			mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(screen));
 			try {
 				var kind = screen.getClass().getDeclaredField("kind");
 				kind.setAccessible(true);
@@ -461,7 +461,7 @@ public final class DevShots {
 		if (t == 26 && SHOTS.get(i).name.equals("00-title")) com.patron.pclient.bridge.Accounts.select(DEV_ACCOUNT);
 		if (t == 20 && SHOTS.get(i).name.equals("01-home")) {
 			try {
-				var open = com.patron.pclient.gui.PcScreen26.class.getDeclaredField("accountOpen");
+				var open = com.patron.pclient.gui.PcScreen.class.getDeclaredField("accountOpen");
 				open.setAccessible(true);
 				open.setBoolean(null, true);
 				com.patron.pclient.bridge.Accounts.refresh();

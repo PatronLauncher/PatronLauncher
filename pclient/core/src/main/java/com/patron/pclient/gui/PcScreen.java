@@ -82,6 +82,9 @@ public abstract class PcScreen implements ScreenRef {
 	/** Ekran (yeniden) kurulurken; boyut değişince de çağrılır. */
 	protected void init() {}
 
+	/** Oyun tikinde (saniyede 20) çağrılır. */
+	public void tick() {}
+
 	public final void resize(int w, int h) {
 		width = w;
 		height = h;

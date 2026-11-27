@@ -74,7 +74,7 @@ public final class PClient implements ClientModInitializer {
 			return true;
 		}
 		if (event.key() != PClientConfig.get().menuKey) return false;
-		mc.gui.setScreen(new PClientHomeScreen());
+		mc.gui.setScreen(com.patron.pclient.fabric.HostScreen.of(new PClientHomeScreen()));
 		return true;
 	}
 }

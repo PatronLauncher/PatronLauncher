@@ -54,5 +54,17 @@ public class RecordingGfx implements Gfx {
 
 	public List<String> calls() { return calls; }
 
+	/** Harf harf (aralıklı, Theme.spaced) çizilen etiketin ilk harfinin konumu {x, y}; en son çizilen eşleşme, yoksa null. */
+	public int[] spacedAt(String label) {
+		for (int i = calls.size() - label.length(); i >= 0; i--) {
+			boolean match = true;
+			for (int k = 0; k < label.length() && match; k++) match = calls.get(i + k).startsWith("text " + label.charAt(k) + " ");
+			if (!match) continue;
+			String[] p = calls.get(i).split(" ");
+			return new int[] { Integer.parseInt(p[2]), Integer.parseInt(p[3]) };
+		}
+		return null;
+	}
+
 	public static List<String> list(String... s) { return Arrays.asList(s); }
 }

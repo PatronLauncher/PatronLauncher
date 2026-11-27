@@ -80,12 +80,38 @@ public interface Game {
 	/** Dünyadan/sunucudan çıkar (tek oyunculu dünya kaydedilir). */
 	void disconnect();
 
-	/** Sunucuya bağlanır (bağlantı ekranını açar). */
-	void connect(String address);
+	/** Sunucuya bağlanır (bağlantı ekranını açar; "İptal" parent ekranına döner). */
+	void connect(String address, ScreenRef parent);
 
-	/** Arkadaş mesajı bildirim sesi. */
-	void playMessageSound();
+	/** Ametist çınlaması (mesaj bildirimi, menü açılışı). */
+	void playChime(float pitch, float volume);
 
 	/** Ekran kapanınca oyuna dönerken fareyi yeniden yakalar. */
 	void grabMouse();
+
+	/** Oyunun kendi çeviri anahtarı (ör. "menu.returnToGame") oyunun diliyle. */
+	String translate(String key);
+
+	boolean hasTranslation(String key);
+
+	/** Eşya kimliğinden ("minecraft:oak_log") Gfx.item'a verilecek eşya; dünya yokken null. */
+	Object itemStack(String id);
+
+	/** "survival" | "creative" oyun modunun oyundaki uzun adı. */
+	String gameModeName(String mode);
+
+	/** "peaceful" | "easy" | "normal" | "hard" zorluğunun oyundaki adı. */
+	String difficultyName(String difficulty);
+
+	/** Tek oyunculu dünyalar (oyunun sıralamasıyla); arka planda okunur. */
+	java.util.concurrent.CompletableFuture<java.util.List<WorldInfo>> worlds();
+
+	/** Dünyayı açar; açılamazsa parent ekranına dönülür. */
+	void openWorld(String id, ScreenRef parent);
+
+	/** Dünyayı siler; olmazsa false. */
+	boolean deleteWorld(String id);
+
+	/** Yeni dünya oluşturup açar; ad kullanılamıyorsa false. "İptal"/hata parent'a döner. */
+	boolean createWorld(NewWorld world, ScreenRef parent);
 }

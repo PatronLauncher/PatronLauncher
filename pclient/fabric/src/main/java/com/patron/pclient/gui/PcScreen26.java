@@ -263,7 +263,7 @@ public abstract class PcScreen26 extends Screen {
 		// Kozmetikler soldaki profil panelinde. Oyun içinde (duraklatma menüsü) tüm öğeler çubukta kalır.
 		boolean menu = minecraft.level == null;
 		List<DockItem> items = new ArrayList<>();
-		items.add(new DockItem("home", "home", L.t("dock.home"), () -> open(menu ? new PClientTitleScreen() : new PClientHomeScreen())));
+		items.add(new DockItem("home", "home", L.t("dock.home"), () -> { if (menu) open(new PClientTitleScreen()); else Nav.open("home", com.patron.pclient.fabric.Screens26.wrap(this)); }));
 		if (!menu) items.add(new DockItem("modules", "grid", L.t("dock.modules"), () -> Nav.open("modules", com.patron.pclient.fabric.Screens26.wrap(this))));
 		items.add(new DockItem("hud", "hud", L.t("dock.hud"), () -> Nav.open("hud", com.patron.pclient.fabric.Screens26.wrap(this))));
 		if (!menu) items.add(new DockItem("friends", "chat", L.t("dock.friends"), () -> Nav.open("friends", com.patron.pclient.fabric.Screens26.wrap(this))));
@@ -272,8 +272,8 @@ public abstract class PcScreen26 extends Screen {
 			new DockItem("themes", "image", L.t("dock.themes"), () -> com.patron.pclient.gui.Nav.open("themes", com.patron.pclient.fabric.Screens26.wrap(this))),
 			new DockItem("mods", "puzzle", L.t("dock.mods"), () -> open(new PClientModsScreen(this))),
 			new DockItem("modrinth", "download", L.t("dock.modrinth"), () -> open(new PClientModrinthScreen(this))),
-			new DockItem("schematics", "house", L.t("module.schematics.name"), () -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), this)))));
-		if (!menu) items.add(new DockItem("cosmetics", "shirt", L.t("module.cosmetics.name"), () -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("cosmetics"), this))));
+			new DockItem("schematics", "house", L.t("module.schematics.name"), () -> Nav.open("schematics", com.patron.pclient.fabric.Screens26.wrap(this)))));
+		if (!menu) items.add(new DockItem("cosmetics", "shirt", L.t("module.cosmetics.name"), () -> Nav.open("cosmetics", com.patron.pclient.fabric.Screens26.wrap(this))));
 		items.addAll(List.of(
 			new DockItem("minecraft", "grass", L.t("dock.minecraft"), () -> open(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options))),
 			new DockItem("settings", "gear", L.t("dock.settings"), () -> Nav.open("settings", com.patron.pclient.fabric.Screens26.wrap(this)))));

@@ -194,7 +194,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		// Gardırop ve Arkadaşlar (alt çubuktan buraya taşındı).
 		int mid = (x1 + x2) / 2, unread = Social.unread();
 		button(g, x1 + 6, y, mid - 2, y + 18, L.up("home.wardrobe"), Style.SECONDARY,
-			() -> open(new ComingSoonScreen((SoonModule) ModuleManager.byId("cosmetics"), this)));
+			() -> Nav.open("cosmetics", com.patron.pclient.fabric.Screens26.wrap(this)));
 		button(g, mid + 2, y, x2 - 6, y + 18, L.up("home.friends"), Style.SECONDARY, () -> open(com.patron.pclient.fabric.Screens26.unwrap(new PClientFriendsScreen(com.patron.pclient.fabric.Screens26.wrap(this)))));
 		if (unread > 0) {
 			String n = unread > 99 ? "99+" : String.valueOf(unread);
@@ -493,7 +493,7 @@ public final class PClientTitleScreen extends PcScreen26 {
 		y += 18;
 
 		int x1 = cx - w / 2, x2 = cx + w / 2;
-		button(g, x1, y, x2, y + 20, mc("menu.singleplayer"), Style.PRIMARY, () -> open(new PClientWorldsScreen(this)));
+		button(g, x1, y, x2, y + 20, mc("menu.singleplayer"), Style.PRIMARY, () -> open(com.patron.pclient.fabric.Screens26.unwrap(new PClientWorldsScreen(com.patron.pclient.fabric.Screens26.wrap(this)))));
 		y += 24;
 		button(g, x1, y, x2, y + bh, mc("menu.multiplayer"), Style.SECONDARY, () -> open(new PClientServersScreen(this)));
 		y += bh + 4;

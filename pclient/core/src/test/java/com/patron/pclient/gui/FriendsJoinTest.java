@@ -27,19 +27,6 @@ class FriendsJoinTest {
 		return game;
 	}
 
-	/** Harf harf (aralıklı) çizilen etiketin ilk harfinin konumu; en son çizilen eşleşme. */
-	private static int[] spacedAt(RecordingGfx g, String label) {
-		for (int i = g.calls.size() - label.length(); i >= 0; i--) {
-			boolean match = true;
-			for (int k = 0; k < label.length() && match; k++)
-				match = g.calls.get(i + k).startsWith("text " + label.charAt(k) + " ");
-			if (!match) continue;
-			String[] p = g.calls.get(i).split(" ");
-			return new int[] { Integer.parseInt(p[2]), Integer.parseInt(p[3]) };
-		}
-		return null;
-	}
-
 	@Test
 	void inAWorldJoinAsksFirstThenDisconnectsAndConnects() {
 		FakeGame game = install(true);
@@ -50,7 +37,7 @@ class FriendsJoinTest {
 
 		RecordingGfx g = new RecordingGfx();
 		s.render(g, 0, 0);
-		int[] ok = spacedAt(g, L.upper(L.t("friends.join")));
+		int[] ok = g.spacedAt(L.upper(L.t("friends.join")));
 		assertNotNull(ok, "onay penceresi çizilmedi");
 		s.mouseClicked(ok[0] + 1, ok[1] + 2, Keys.MOUSE_LEFT);
 		assertEquals(Arrays.asList("disconnect", "connect play.example.net"), game.calls);

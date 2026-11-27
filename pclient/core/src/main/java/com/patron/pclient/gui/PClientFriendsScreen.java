@@ -148,7 +148,7 @@ public final class PClientFriendsScreen extends PcScreen {
 		if (address == null || alreadyOn(address)) return;
 		Runnable go = () -> {
 			if (Platform.game().inWorld()) Platform.game().disconnect();
-			Platform.game().connect(address);
+			Platform.game().connect(address, this);
 		};
 		if (!Platform.game().inWorld()) go.run();
 		else askConfirm("server", L.t("friends.joinTitle", address), L.t(Platform.game().isLocalServer() ? "friends.joinTextWorld" : "friends.joinTextServer"), L.t("friends.join"), go);

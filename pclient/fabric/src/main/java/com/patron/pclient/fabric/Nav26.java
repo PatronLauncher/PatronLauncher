@@ -22,7 +22,7 @@ final class Nav26 {
 
 	static void register() {
 		Nav.register("title", p -> Screens26.wrap(new PClientTitleScreen()));
-		Nav.register("home", p -> Screens26.wrap(new PClientHomeScreen()));
+		Nav.register("home", p -> new PClientHomeScreen());
 		Nav.register("modules", p -> new ModulesScreen(ModulesScreen.Tab.MODULES));
 		Nav.register("settings", p -> new ModulesScreen(ModulesScreen.Tab.SETTINGS));
 		Nav.register("hud", HudEditorScreen::new);
@@ -33,7 +33,7 @@ final class Nav26 {
 		Nav.register("modrinth", p -> Screens26.wrap(new PClientModrinthScreen(Screens26.unwrap(p))));
 		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
 		for (String soon : new String[] { "schematics", "replay", "cosmetics" })
-			Nav.register(soon, p -> Screens26.wrap(new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), Screens26.unwrap(p))));
+			Nav.register(soon, p -> new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), p));
 		Nav.register("minecraft", p -> Screens26.wrap(new OptionsScreen(Screens26.unwrap(p), Minecraft.getInstance().options)));
 	}
 }
