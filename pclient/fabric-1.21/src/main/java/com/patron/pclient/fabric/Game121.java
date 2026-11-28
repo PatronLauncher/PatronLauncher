@@ -443,4 +443,19 @@ public final class Game121 implements Game {
 	@Override public boolean chatScreenOpen() { return mc().screen instanceof net.minecraft.client.gui.screens.ChatScreen; }
 
 	@Override public boolean loading() { return mc().getOverlay() != null; }
+
+	@Override public void applyVideoSettings(com.patron.pclient.platform.VideoSettings s) {
+		var o = mc().options;
+		// Önce "Şık" ön ayarı (doku süzme, mipmap vb.), sonra öneriler; Minecraft ön ayarı kendiliğinden "Özel" yapar.
+		if (s.fancyGraphics()) o.graphicsPreset().set(net.minecraft.client.GraphicsPreset.FANCY);
+		o.renderDistance().set(s.renderDistance());
+		o.simulationDistance().set(s.simulationDistance());
+		o.framerateLimit().set(s.maxFps());
+		o.enableVsync().set(s.vsync());
+		o.cloudStatus().set(s.fastClouds() ? net.minecraft.client.CloudStatus.FAST : net.minecraft.client.CloudStatus.FANCY);
+		o.particles().set(s.reducedParticles() ? net.minecraft.server.level.ParticleStatus.DECREASED : net.minecraft.server.level.ParticleStatus.ALL);
+		o.entityShadows().set(s.entityShadows());
+		o.inactivityFpsLimit().set(s.throttleOnlyWhenMinimized() ? net.minecraft.client.InactivityFpsLimit.MINIMIZED : net.minecraft.client.InactivityFpsLimit.AFK);
+		o.save();
+	}
 }

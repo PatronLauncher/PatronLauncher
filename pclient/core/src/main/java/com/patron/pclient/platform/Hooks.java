@@ -30,6 +30,7 @@ public final class Hooks {
 	public static void onTick() {
 		announceReady();
 		trackServer();
+		com.patron.pclient.config.RecommendedSettings.onTick();
 	}
 
 	/** Yükleme ekranı bitip ilk menü ya da dünya göründüğünde bir kez işaret yazar. */

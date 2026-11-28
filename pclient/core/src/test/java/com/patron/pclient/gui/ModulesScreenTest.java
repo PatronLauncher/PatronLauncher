@@ -76,4 +76,28 @@ class ModulesScreenTest {
 		JsonObject written = (JsonObject) new JsonParser().parse(new String(Files.readAllBytes(profile), StandardCharsets.UTF_8));
 		assertTrue(written.getAsJsonObject("modules").getAsJsonObject("zoom").get("enabled").getAsBoolean());
 	}
+
+	@Test
+	void performanceTabOffersTheRecommendedSettings() throws Exception {
+		FakeGame game = FakeGame.install();
+		Platform.init(game, new PcScreenTest.FakeScreens(), new FakeTextures(), RecordingGfx.FONTS, freshDir());
+		// Modül kaydetmez: ModuleManager.init yalnızca ilk çağrıda kaydeder, diğer testlerin modüllerini gölgelemesin.
+		PClientConfig.load();
+		java.lang.reflect.Field sub = ModulesScreen.class.getDeclaredField("sub");
+		sub.setAccessible(true);
+		Object old = sub.get(null);
+		try {
+			sub.set(null, Enum.valueOf((Class) sub.getType(), "PERFORMANCE"));
+			ModulesScreen s = new ModulesScreen(ModulesScreen.Tab.SETTINGS);
+			s.resize(640, 360);
+			RecordingGfx g = new RecordingGfx();
+			s.render(g, 0, 0);
+			assertNotNull(textAt(g, L.t("settings.recommended")), g.calls.toString());
+			// Satırın açıklaması çevrilmiş olmalı (anahtar adı görünmemeli).
+			assertFalse(String.join(" ", g.calls).contains("settings.recommended.desc"), g.calls.toString());
+			s.removed();
+		} finally {
+			sub.set(null, old);
+		}
+	}
 }

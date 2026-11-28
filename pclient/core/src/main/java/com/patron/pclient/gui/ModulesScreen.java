@@ -559,6 +559,14 @@ public final class ModulesScreen extends PcScreen {
 		button(g, x2 - vw, y - ROW + 5, x2, y - ROW + 21, vl, Style.GHOST,
 			() -> open(Platform.screens().vanilla("options")));
 
+		// Önerilen video ayarları (ilk açılışta kendiliğinden uygulanır; burada istenince, onayla).
+		y = row(g, x1, x2, y, "settings.recommended");
+		String rl = L.up("settings.recommendedApply");
+		int rw = Theme.spacedWidth(rl, 1) + 20;
+		if (button(g, x2 - rw, y - ROW + 5, x2, y - ROW + 21, rl, Style.GHOST, () -> askConfirm("gear", L.t("settings.recommendedTitle"),
+			L.t("settings.recommendedText"), L.t("settings.recommendedApply"), com.patron.pclient.config.RecommendedSettings::apply)))
+			tipNow(L.t("settings.recommendedTip"));
+
 		List<String> lines = font().split(L.t("settings.performanceNote"), x2 - x1);
 		for (int i = 0; i < Math.min(3, lines.size()); i++) g.text(lines.get(i), x1, y + 6 + i * 10, Theme.FAINT, false);
 	}

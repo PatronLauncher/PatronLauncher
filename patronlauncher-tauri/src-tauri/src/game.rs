@@ -243,6 +243,27 @@ pub fn launch_to(
     run(root, state, version, cancel, notify, false, server)
 }
 /// 1.20+ sürümleri Quick Play argümanını tanır; eskiler --server/--port kullanır.
+/// Bellek ve çöp toplayıcı ayarları. G1 ayarları resmî Minecraft launcher'ının varsayılanlarıdır:
+/// çöp toplama duraklamaları kısa kalır, oyunda takılma azalır.
+fn memory_args(memory_mb: u32) -> Vec<String> {
+    let mut args = vec![
+        "-Xms512M".to_string(),
+        format!("-Xmx{}M", memory_mb.clamp(1024, 32768)),
+    ];
+    args.extend(
+        [
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:+UseG1GC",
+            "-XX:G1NewSizePercent=20",
+            "-XX:G1ReservePercent=20",
+            "-XX:MaxGCPauseMillis=50",
+            "-XX:G1HeapRegionSize=32M",
+        ]
+        .map(String::from),
+    );
+    args
+}
+
 fn join_arguments(game_arguments: &Value, server: &ServerTarget) -> Vec<String> {
     if game_arguments.to_string().contains("quickPlayMultiplayer") {
         let target = match server.port {
@@ -516,8 +537,7 @@ fn run(
         ("user_properties", "{}".into()),
     ]);
     let mut args = arguments(&metadata["arguments"]["jvm"], &vars)?;
-    args.push("-Xms512M".into());
-    args.push(format!("-Xmx{}M", state.memory_mb.clamp(1024, 32768)));
+    args.extend(memory_args(state.memory_mb));
     args.push(s(&metadata, "mainClass")?.into());
     args.extend(arguments(&metadata["arguments"]["game"], &vars)?);
     if let Some(server) = server {
@@ -620,6 +640,23 @@ pub fn java_status(root: &Path, custom: &str, version: &Version) -> Result<runti
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn memory_args_use_the_official_launcher_gc_settings() {
+        let args = memory_args(4096);
+        assert_eq!(&args[..2], ["-Xms512M", "-Xmx4096M"]);
+        for flag in [
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:+UseG1GC",
+            "-XX:G1NewSizePercent=20",
+            "-XX:G1ReservePercent=20",
+            "-XX:MaxGCPauseMillis=50",
+            "-XX:G1HeapRegionSize=32M",
+        ] {
+            assert!(args.iter().any(|a| a == flag), "{flag} eksik: {args:?}");
+        }
+        assert_eq!(memory_args(100)[1], "-Xmx1024M");
+    }
     #[test]
     fn server_lines_become_presence_events() {
         assert_eq!(

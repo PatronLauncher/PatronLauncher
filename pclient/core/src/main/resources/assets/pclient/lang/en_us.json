@@ -831,5 +831,11 @@
 	"pclient.accounts.hiddenTag": "Hidden",
 	"pclient.accounts.add": "Add",
 	"pclient.accounts.rowTip": "Click to switch to this account. Drag to reorder.",
-	"pclient.accounts.dragTip": "Drag to reorder"
+	"pclient.accounts.dragTip": "Drag to reorder",
+	"pclient.settings.recommended": "Recommended settings",
+	"pclient.settings.recommendedApply": "Apply",
+	"pclient.settings.recommendedTitle": "Apply recommended settings?",
+	"pclient.settings.recommendedText": "Render distance 12 (8 with little memory), simulation 8, max FPS 240, VSync off, Fancy graphics, fast clouds, decreased particles and entity shadows off. This replaces your changes to these video settings.",
+	"pclient.settings.recommendedTip": "The video settings we recommend for smooth play",
+	"pclient.settings.recommended.desc": "Also applied automatically on first launch"
 }

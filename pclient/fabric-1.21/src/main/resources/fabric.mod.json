@@ -8,7 +8,7 @@
 	"license": "AGPL-3.0-only",
 	"icon": "assets/pclient/icon.png",
 	"environment": "client",
-	"entrypoints": { "client": ["com.patron.pclient.fabric.PClientFabric"] },
+	"entrypoints": { "preLaunch": ["com.patron.pclient.fabric.PClientPreLaunch"], "client": ["com.patron.pclient.fabric.PClientFabric"] },
 	"mixins": ["pclient.mixins.json"],
 	"depends": { "fabricloader": ">=0.20.1", "minecraft": "~1.21.11", "java": ">=21", "fabric-resource-loader-v1": "*" }
 }

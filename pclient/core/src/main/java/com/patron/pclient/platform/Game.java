@@ -226,4 +226,7 @@ public interface Game {
 
 	/** Oyun kaynakları yüklüyor mu (yükleme ekranı açık). */
 	boolean loading();
+
+	/** Video ayarlarını oyunun ayarlarına yazar ve kaydeder (önerilen ayarlar). */
+	void applyVideoSettings(VideoSettings settings);
 }

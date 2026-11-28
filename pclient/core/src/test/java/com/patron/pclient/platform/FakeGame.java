@@ -165,5 +165,10 @@ public class FakeGame implements Game {
 	@Override public void clearWeather() {}
 	@Override public float attackStrength() { return 1f; }
 	@Override public boolean chatScreenOpen() { return false; }
-	@Override public boolean loading() { return false; }
+	/** true: oyun hâlâ yükleniyor. */
+	public boolean loading;
+	@Override public boolean loading() { return loading; }
+	/** Son uygulanan video ayarları (null: hiç uygulanmadı). */
+	public VideoSettings videoSettings;
+	@Override public void applyVideoSettings(VideoSettings s) { videoSettings = s; calls.add("video"); }
 }

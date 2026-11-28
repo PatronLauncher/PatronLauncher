@@ -1,0 +1,13 @@
+package com.patron.pclient.fabric;
+
+import com.patron.pclient.config.RecommendedSettings;
+import java.nio.file.Files;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+
+/** Minecraft yüklenmeden önce: oyunun ayar dosyası yoksa ilk açılıştır ve önerilen ayarlar uygulanacaktır. */
+public final class PClientPreLaunch implements PreLaunchEntrypoint {
+	@Override public void onPreLaunch() {
+		RecommendedSettings.markFreshOptions(!Files.exists(FabricLoader.getInstance().getGameDir().resolve("options.txt")));
+	}
+}
