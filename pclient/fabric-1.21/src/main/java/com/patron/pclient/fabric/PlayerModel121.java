@@ -18,8 +18,9 @@ final class PlayerModel121 implements PlayerModel {
 		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(mc.getGameProfile(), false));
 	}
 
+	/** Çekirdeğin düğme kodu (SDL: sol 1) 1.21.11 bileşenine GLFW koduyla (sol 0) verilir. */
 	private static MouseButtonEvent event(double x, double y, int button) {
-		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
+		return new MouseButtonEvent(x, y, new MouseButtonInfo(com.patron.pclient.platform.KeyCodes.mouseToGlfw(button), 0));
 	}
 
 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
