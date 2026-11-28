@@ -833,5 +833,6 @@
 	"pclient.accounts.up": "Move up",
 	"pclient.accounts.down": "Move down",
 	"pclient.accounts.manage": "Manage accounts",
-	"pclient.accounts.manageTip": "Remove, hide and reorder accounts"
+	"pclient.accounts.manageTip": "Remove, hide and reorder accounts",
+	"pclient.accounts.selectTip": "Switch to this account"
 }

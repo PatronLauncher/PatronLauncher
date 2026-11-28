@@ -601,6 +601,28 @@ test("accounts can be hidden, moved, sorted and removed", async ({ page }) => {
   ])
     expect(commands).toContainEqual(c);
 });
+test("hidden accounts leave the launcher menus but the selected one stays", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.setState({
+      accounts: [
+        { id: "a", name: "OldPlayer", uuid: "a", kind: "Local", hidden: true },
+        { id: "b", name: "OtherPlayer", uuid: "b", kind: "Microsoft", hidden: true },
+        { id: "c", name: "ThirdPlayer", uuid: "c", kind: "Local" },
+      ],
+    });
+  });
+  await page.getByLabel("Oyun hesabı", { exact: true }).click();
+  await expect(page.getByRole("option", { name: /OtherPlayer/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /OldPlayer/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hesap menüsü" }).click();
+  const items = page.locator(".as-menu .as-item");
+  await expect(items.filter({ hasText: "OtherPlayer" })).toHaveCount(0);
+  await expect(items.filter({ hasText: "OldPlayer" })).toHaveCount(1);
+  await expect(items.filter({ hasText: "ThirdPlayer" })).toHaveCount(1);
+});
 test("the account the game uses cannot be removed while it runs", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => (window as any).setState({ running: true, busy: true }));

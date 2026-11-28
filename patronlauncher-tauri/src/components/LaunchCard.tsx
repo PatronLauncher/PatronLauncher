@@ -1,4 +1,5 @@
 import { statusText } from "../statusText";
+import { menuAccounts } from "./AccountManager";
 import { msg, t } from "../i18n";
 import { Select } from "./Controls";
 import { useEffect, useRef, useState } from "react";
@@ -268,7 +269,7 @@ export default function LaunchCard({
               }
             >
               <option value="" disabled>{t("Hesap seç")}</option>
-              {s.accounts.map((a) => (
+              {menuAccounts(s).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ·{" "}
                   {a.kind === "Microsoft" ? "Microsoft" : t("Yerel hesap")}

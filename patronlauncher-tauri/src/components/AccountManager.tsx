@@ -21,6 +21,11 @@ export function visibleAccounts(accounts: Account[], tab: AccountTab, query: str
   });
 }
 
+/** Hesap menülerinde gösterilenler: gizlenmemişler ve (gizli olsa da) seçili hesap. */
+export function menuAccounts(s: Snapshot): Account[] {
+  return s.accounts.filter((a) => !a.hidden || a.id === s.selected_account);
+}
+
 /** Sayfaların ortak durumu: sekme, arama ve görünen liste. */
 export function useAccountView(s: Snapshot) {
   const [tab, setTab] = useState<AccountTab>("all"),

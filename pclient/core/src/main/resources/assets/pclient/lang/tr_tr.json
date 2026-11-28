@@ -833,5 +833,6 @@
 	"pclient.accounts.up": "Yukarı taşı",
 	"pclient.accounts.down": "Aşağı taşı",
 	"pclient.accounts.manage": "Hesapları yönet",
-	"pclient.accounts.manageTip": "Hesapları sil, gizle ve sırala"
+	"pclient.accounts.manageTip": "Hesapları sil, gizle ve sırala",
+	"pclient.accounts.selectTip": "Bu hesaba geç"
 }

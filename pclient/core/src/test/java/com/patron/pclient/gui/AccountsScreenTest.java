@@ -37,6 +37,7 @@ class AccountsScreenTest {
 		@Override public void setHidden(String id, boolean hidden) { calls.add("hidden " + id + " " + hidden); }
 		@Override public void remove(String id) { calls.add("remove " + id); }
 		@Override public void sort() { calls.add("sort"); }
+		@Override public void select(String id) { calls.add("select " + id); }
 	}
 
 	private FakeStore store;
@@ -84,6 +85,49 @@ class AccountsScreenTest {
 		PClientAccountsScreen s = new PClientAccountsScreen(null);
 		assertEquals(false, s.canRemove(A));
 		assertEquals(true, s.canRemove(C));
+	}
+
+	/** RecordingGfx'teki "text <metin> x y" kaydının konumu. */
+	private static int[] textAt(RecordingGfx g, String text) {
+		for (String c : g.calls) {
+			if (!c.startsWith("text " + text + " ")) continue;
+			String[] p = c.substring(("text " + text + " ").length()).split(" ");
+			if (p.length == 2) return new int[] { (int) Double.parseDouble(p[0]), (int) Double.parseDouble(p[1]) };
+		}
+		return null;
+	}
+
+	@Test
+	void rowsScrolledUnderTheTabsDoNotTakeClicks() {
+		List<Accounts.Entry> many = new ArrayList<>();
+		for (int i = 0; i < 16; i++) many.add(new Accounts.Entry("x" + i, "Player" + i, UUID.randomUUID(), false, false));
+		many.add(new Accounts.Entry("h", "Ghost", UUID.randomUUID(), false, true));
+		store.list = many;
+		PClientAccountsScreen s = new PClientAccountsScreen(null);
+		s.resize(640, 360);
+		RecordingGfx g = new RecordingGfx();
+		s.render(g, 0, 0);
+		int[] hidden = textAt(g, com.patron.pclient.L.t("accounts.tab.hidden"));
+		// Liste 20 piksel aşağı kaydırılır: ilk satırın düğmeleri sekmelerin altına girer.
+		s.mouseScrolled(320, hidden[1] + 60, 0, -20 / 24.0);
+		g = new RecordingGfx();
+		s.render(g, hidden[0] + 2, hidden[1] + 9);
+		s.mouseClicked(hidden[0] + 2, hidden[1] + 9, com.patron.pclient.platform.Keys.MOUSE_LEFT);
+		assertTrue(store.calls.isEmpty(), store.calls.toString());
+		g = new RecordingGfx();
+		s.render(g, 0, 0);
+		assertTrue(textAt(g, "Ghost") != null, "Gizli sekmesine geçmeliydi");
+	}
+
+	@Test
+	void clickingARowSelectsThatAccount() {
+		PClientAccountsScreen s = new PClientAccountsScreen(null);
+		s.resize(640, 360);
+		RecordingGfx g = new RecordingGfx();
+		s.render(g, 0, 0);
+		int[] c = textAt(g, "Charlie");
+		s.mouseClicked(c[0] + 2, c[1] + 2, com.patron.pclient.platform.Keys.MOUSE_LEFT);
+		assertEquals(Arrays.asList("select c"), store.calls);
 	}
 
 	@Test

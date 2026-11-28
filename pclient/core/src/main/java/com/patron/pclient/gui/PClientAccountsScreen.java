@@ -28,6 +28,7 @@ public final class PClientAccountsScreen extends PcScreen {
 		void setHidden(String id, boolean hidden);
 		void remove(String id);
 		void sort();
+		void select(String id);
 	}
 
 	static Store store = new Store() {
@@ -40,6 +41,7 @@ public final class PClientAccountsScreen extends PcScreen {
 		@Override public void setHidden(String id, boolean hidden) { Accounts.setHidden(id, hidden); }
 		@Override public void remove(String id) { Accounts.remove(id); }
 		@Override public void sort() { Accounts.sort(); }
+		@Override public void select(String id) { Accounts.select(id); }
 	};
 
 	private static final int ROW = 24;
@@ -141,7 +143,9 @@ public final class PClientAccountsScreen extends PcScreen {
 		int ry = listTop - scroll;
 		for (int i = 0; i < view.size(); i++, ry += ROW) {
 			if (ry + ROW < listTop || ry > listBottom) continue;
-			row(g, view.get(i), x1, ry, x2, i == 0, i == view.size() - 1, current, busy);
+			// Yarısı listenin dışında kalan satır tıklama almaz (kırpılan düğmeler sekmelerin üstüne düşmesin).
+			boolean inside = ry >= listTop && ry + ROW <= listBottom;
+			row(g, view.get(i), x1, ry, x2, i == 0, i == view.size() - 1, current, busy || !inside);
 		}
 		g.endScissor();
 
@@ -158,7 +162,11 @@ public final class PClientAccountsScreen extends PcScreen {
 
 	private void row(Gfx g, final Accounts.Entry e, int x1, int y, int x2, boolean first, boolean last, UUID current, boolean busy) {
 		boolean on = e.uuid().equals(current);
-		Theme.notched(g, x1, y + 1, x2, y + ROW - 1, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hover(x1, y + 1, x2, y + ROW - 1) ? 0x14FFFFFF : 0x08FFFFFF);
+		// Satıra tıklamak o hesaba geçer (gizli hesaplar da buradan seçilir); düğmeler sonra kaydedildiği için önceliklidir.
+		boolean selectable = !busy && !on && !Platform.game().inWorld();
+		boolean rowHover = hit(x1, y + 1, x2, y + ROW - 1, selectable ? () -> store.select(e.id()) : null);
+		if (rowHover && selectable) tipNow(L.t("accounts.selectTip"));
+		Theme.notched(g, x1, y + 1, x2, y + ROW - 1, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : rowHover && selectable ? 0x1EFFFFFF : 0x08FFFFFF);
 		SkinHeads.draw(g, e, x1 + 4, y + 4, 16);
 		int tx = x1 + 26;
 		String tag = L.up(e.microsoft() ? "account.microsoft" : "account.local");
@@ -181,7 +189,7 @@ public final class PClientAccountsScreen extends PcScreen {
 		} else {
 			Theme.notched(g, bx + 60, y + 4, bx + 76, y + 20, 3, 0x08FFFFFF);
 			PixelIcons.drawCentered(g, "trash", bx + 68, y + 12, 1, Theme.FAINT);
-			if (hover(bx + 60, y + 4, bx + 76, y + 20)) tipNow(L.t("accounts.inUseTip"));
+			if (!busy && hover(bx + 60, y + 4, bx + 76, y + 20)) tipNow(L.t("accounts.inUseTip"));
 		}
 	}
 

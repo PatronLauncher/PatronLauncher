@@ -1,4 +1,5 @@
 import { statusText } from "../statusText";
+import { menuAccounts } from "../components/AccountManager";
 import { useEffect, useRef, useState } from "react";
 import type { Snapshot } from "../types/core";
 import type { Run } from "../backend";
@@ -78,7 +79,7 @@ export default function AccountMenu({ s, run, manage }: { s: Snapshot; run: Run;
             <>
               <h4>{t("Hesapların")}</h4>
               <div className="pc-acct-list">
-                {s.accounts.map((a) => {
+                {menuAccounts(s).map((a) => {
                   const on = a.id === s.selected_account;
                   return (
                     <button

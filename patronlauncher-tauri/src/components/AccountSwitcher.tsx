@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { menuAccounts } from "./AccountManager";
 import type { Snapshot } from "../types/core";
 import type { Run } from "../backend";
 import { t } from "../i18n";
@@ -61,7 +62,7 @@ export default function AccountSwitcher({ s, run, manage }: { s: Snapshot; run: 
             <p className="lbl">{t("Henüz hesap yok. Microsoft ile giriş yap ya da yerel bir oyuncu oluştur.")}</p>
           ) : (
             <div className="as-list">
-              {s.accounts.map((a) => {
+              {menuAccounts(s).map((a) => {
                 const on = a.id === s.selected_account;
                 return (
                   <button
