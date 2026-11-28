@@ -23,12 +23,16 @@ public final class Accounts {
 		private final String name;
 		private final UUID uuid;
 		private final boolean microsoft;
+		private final boolean hidden;
 
-		public Entry(String id, String name, UUID uuid, boolean microsoft) {
+		public Entry(String id, String name, UUID uuid, boolean microsoft) { this(id, name, uuid, microsoft, false); }
+
+		public Entry(String id, String name, UUID uuid, boolean microsoft, boolean hidden) {
 			this.id = id;
 			this.name = name;
 			this.uuid = uuid;
 			this.microsoft = microsoft;
+			this.hidden = hidden;
 		}
 
 		public String id() { return id; }
@@ -39,22 +43,28 @@ public final class Accounts {
 
 		public boolean microsoft() { return microsoft; }
 
+		/** Menüde gösterilmez; hesap yönetiminin "Gizli" sekmesinde kalır. */
+		public boolean hidden() { return hidden; }
+
 		@Override public boolean equals(Object o) {
 			if (this == o) return true;
 			if (!(o instanceof Entry)) return false;
 			Entry other = (Entry) o;
-			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(name, other.name) && java.util.Objects.equals(uuid, other.uuid) && java.util.Objects.equals(microsoft, other.microsoft);
+			return java.util.Objects.equals(id, other.id) && java.util.Objects.equals(name, other.name) && java.util.Objects.equals(uuid, other.uuid) && java.util.Objects.equals(microsoft, other.microsoft) && hidden == other.hidden;
 		}
 
-		@Override public int hashCode() { return java.util.Objects.hash(id, name, uuid, microsoft); }
+		@Override public int hashCode() { return java.util.Objects.hash(id, name, uuid, microsoft, hidden); }
 
-		@Override public String toString() { return "Entry[" + "id=" + id + ", " + "name=" + name + ", " + "uuid=" + uuid + ", " + "microsoft=" + microsoft + "]"; }
+		@Override public String toString() { return "Entry[" + "id=" + id + ", " + "name=" + name + ", " + "uuid=" + uuid + ", " + "microsoft=" + microsoft + ", hidden=" + hidden + "]"; }
 	}
 
 	private static volatile List<Entry> list = Lists.of();
 	private static volatile String selected;
 	private static volatile boolean reachable = true, busy, loginActive;
 	private static volatile String error, loginCode, loginUrl;
+
+	/** Launcher'ın izin verdiği en çok yerel hesap. */
+	public static final int LOCAL_LIMIT = 20;
 
 	private Accounts() {}
 
@@ -88,7 +98,7 @@ public final class Accounts {
 			JsonObject a = e.getAsJsonObject();
 			try {
 				out.add(new Entry(a.get("id").getAsString(), a.get("name").getAsString(), parseUuid(a.get("uuid").getAsString()),
-					"Microsoft".equals(a.get("kind").getAsString())));
+					"Microsoft".equals(a.get("kind").getAsString()), a.has("hidden") && a.get("hidden").getAsBoolean()));
 			} catch (RuntimeException skip) {
 				Platform.log().warn("Hesap kaydı atlandı: {}", a.has("name") ? a.get("name") : "?");
 			}
@@ -120,6 +130,50 @@ public final class Accounts {
 		Bridge.post("/v1/accounts/local", body, 15_000).thenCompose(json -> {
 			read(json);
 			return selectFuture(selected);
+		}).exceptionally(Accounts::failed);
+	}
+
+	/** Launcher'da seçili hesabın kimliği. */
+	public static String selectedId() { return selected; }
+
+	public static int localCount() {
+		int n = 0;
+		for (Entry e : list) if (!e.microsoft) n++;
+		return n;
+	}
+
+	public static void remove(String id) {
+		JsonObject body = new JsonObject();
+		body.addProperty("id", id);
+		manage("/v1/accounts/remove", body);
+	}
+
+	public static void setHidden(String id, boolean hidden) {
+		JsonObject body = new JsonObject();
+		body.addProperty("id", id);
+		body.addProperty("hidden", hidden);
+		manage("/v1/accounts/hidden", body);
+	}
+
+	/** Hesabı tam listedeki to sırasına taşır. */
+	public static void move(String id, int to) {
+		JsonObject body = new JsonObject();
+		body.addProperty("id", id);
+		body.addProperty("to", to);
+		manage("/v1/accounts/move", body);
+	}
+
+	/** Hesapları ada göre (A→Z) sıralar. */
+	public static void sort() { manage("/v1/accounts/sort", new JsonObject()); }
+
+	/** Launcher'daki listeyi değiştirir; yanıt yeni listedir. */
+	private static void manage(String path, JsonObject body) {
+		if (busy) return;
+		busy = true;
+		error = null;
+		Bridge.post(path, body, 15_000).thenAccept(json -> {
+			read(json);
+			busy = false;
 		}).exceptionally(Accounts::failed);
 	}
 
