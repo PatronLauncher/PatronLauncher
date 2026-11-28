@@ -288,6 +288,26 @@ pub async fn remove_account(
     state.call(Action::RemoveAccount { id }).await
 }
 #[tauri::command]
+pub async fn set_account_hidden(
+    state: tauri::State<'_, CoreService>,
+    id: uuid::Uuid,
+    hidden: bool,
+) -> Result<Reply, String> {
+    state.call(Action::SetAccountHidden { id, hidden }).await
+}
+#[tauri::command]
+pub async fn move_account(
+    state: tauri::State<'_, CoreService>,
+    id: uuid::Uuid,
+    to: usize,
+) -> Result<Reply, String> {
+    state.call(Action::MoveAccount { id, to }).await
+}
+#[tauri::command]
+pub async fn sort_accounts(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
+    state.call(Action::SortAccounts).await
+}
+#[tauri::command]
 pub async fn select_account(
     state: tauri::State<'_, CoreService>,
     id: uuid::Uuid,

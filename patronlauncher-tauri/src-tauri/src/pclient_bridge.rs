@@ -148,6 +148,30 @@ fn text_field(body: &Value, key: &str) -> Result<String> {
     Ok(body[key].as_str().with_context(|| format!("{key} alanı eksik."))?.to_string())
 }
 
+fn account_id(body: &Value) -> Result<Uuid> {
+    Uuid::parse_str(&text_field(body, "id")?).context("Hesap kimliği geçersiz.")
+}
+
+/// Taşıma isteği: hesap kimliği ve tam listedeki yeni sırası.
+fn parse_move(body: &Value) -> Result<(Uuid, usize)> {
+    let to = body["to"].as_u64().context("to alanı eksik.")?;
+    Ok((account_id(body)?, usize::try_from(to)?))
+}
+
+/// "data:image/png;base64,…" adresinden PNG'nin base64 kısmı.
+fn png_of(data_url: &str) -> Option<String> {
+    data_url.strip_prefix("data:image/png;base64,").map(str::to_string)
+}
+
+/// Hesabın skini (launcher'ın önbelleğinden); yoksa png: null.
+fn skin(bridge: &Bridge, id: Uuid) -> Result<Value> {
+    let state = call(bridge, Action::Read)?;
+    let account = state.accounts.iter().find(|a| a.id == id).context("Hesap bulunamadı.")?;
+    let uuid = (account.kind == crate::model::AccountKind::Microsoft).then_some(account.uuid.as_str());
+    let png = crate::skins::fetch(&bridge.root, &account.name, uuid).ok().flatten().and_then(|s| png_of(&s.data_url));
+    Ok(json!({ "png": png }))
+}
+
 fn session_json(account: &Account, client_id: &str) -> Result<Value> {
     let session = auth::session(account, client_id)?;
     Ok(json!({
@@ -274,6 +298,19 @@ fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
             let id = Uuid::parse_str(&text_field(&parsed, "id")?).context("Hesap kimliği geçersiz.")?;
             select(bridge, id)
         }
+        ("POST", "/v1/accounts/remove") => {
+            Ok(accounts_json(&call(bridge, Action::RemoveAccount { id: account_id(&parsed)? })?))
+        }
+        ("POST", "/v1/accounts/hidden") => {
+            let hidden = parsed["hidden"].as_bool().context("hidden alanı eksik.")?;
+            Ok(accounts_json(&call(bridge, Action::SetAccountHidden { id: account_id(&parsed)?, hidden })?))
+        }
+        ("POST", "/v1/accounts/move") => {
+            let (id, to) = parse_move(&parsed)?;
+            Ok(accounts_json(&call(bridge, Action::MoveAccount { id, to })?))
+        }
+        ("POST", "/v1/accounts/sort") => Ok(accounts_json(&call(bridge, Action::SortAccounts)?)),
+        ("POST", "/v1/skin") => skin(bridge, account_id(&parsed)?),
         ("POST", "/v1/accounts/microsoft/start") => microsoft_start(bridge),
         ("GET", "/v1/accounts/microsoft/status") => microsoft_status(bridge),
         ("POST", "/v1/accounts/microsoft/cancel") => microsoft_cancel(bridge),
@@ -394,6 +431,21 @@ mod tests {
             authorization: authorization.into(),
             length: 0,
         }
+    }
+
+    #[test]
+    fn move_body_needs_an_id_and_a_position() {
+        let id = Uuid::new_v4();
+        assert_eq!(parse_move(&json!({ "id": id.to_string(), "to": 2 })).unwrap(), (id, 2));
+        assert!(parse_move(&json!({ "id": id.to_string() })).is_err());
+        assert!(parse_move(&json!({ "id": id.to_string(), "to": -1 })).is_err());
+        assert!(parse_move(&json!({ "id": "x", "to": 0 })).is_err());
+    }
+
+    #[test]
+    fn skin_png_is_cut_from_the_data_url() {
+        assert_eq!(png_of("data:image/png;base64,QUJD"), Some("QUJD".to_string()));
+        assert_eq!(png_of("x"), None);
     }
 
     #[test]
