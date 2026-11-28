@@ -6,6 +6,8 @@ export interface Account {
   name: string;
   uuid: string;
   kind: AccountKind;
+  /** Hesap menülerinde gösterilmez (yalnızca "Gizli" sekmesinde). */
+  hidden?: boolean;
 }
 export type Loader = "Vanilla" | "Fabric" | "Quilt" | "NeoForge" | "Forge" | "OptiFine";
 export interface ProfileAppearance {
@@ -139,6 +141,9 @@ export interface CommandArgs {
   add_local_account: { name: string };
   microsoft_login: Record<string, never>;
   remove_account: { id: Uuid };
+  set_account_hidden: { id: Uuid; hidden: boolean };
+  move_account: { id: Uuid; to: number };
+  sort_accounts: Record<string, never>;
   select_account: { id: Uuid };
   read_settings: Record<string, never>;
   save_settings: { settings: Settings };

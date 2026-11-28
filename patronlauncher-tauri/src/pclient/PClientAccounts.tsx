@@ -7,16 +7,19 @@ import logo from "../assets/patronlauncher3transparent-mark.png";
 import { PcIcon } from "./icons";
 import SkinHead from "./SkinHead";
 import PatronAccountCard from "../components/PatronAccountCard";
+import { AccountActions, AccountToolbar, useAccountView } from "../components/AccountManager";
 
 /**
  * PClient hesap ekranı. Klasik Hesaplar sayfasıyla aynı çekirdek komutlarını
- * (add_local_account, microsoft_login, select_account, remove_account) kullanır.
+ * ve hesap yönetimini (AccountManager: sıralama, gizleme, silme) kullanır.
  */
 export default function PClientAccounts({ s, run }: { s: Snapshot; run: Run }) {
   const [name, setName] = useState(""),
     [error, setError] = useState("");
   const disabled = s.busy || s.load_failed;
-  const selected = s.accounts.find((a) => a.id === s.selected_account);
+  // Hesap yönetimine oyun açıkken de izin verilir (oyunun kullandığı hesabın silinmesi hariç).
+  const manageDisabled = s.load_failed || (s.busy && !s.running);
+  const { tab, setTab, query, setQuery, view } = useAccountView(s);
   const signingIn = s.busy && s.status.startsWith("Microsoft giriş");
   const device = s.busy
     ? s.status.match(
@@ -32,15 +35,19 @@ export default function PClientAccounts({ s, run }: { s: Snapshot; run: Run }) {
           <span className="pc-count">{s.accounts.length}</span>
         </header>
         <p className="pc-muted">{t("Oyuncunu seç, macerana devam et.")}</p>
+        {s.accounts.length > 0 && (
+          <AccountToolbar s={s} run={run} tab={tab} setTab={setTab} query={query} setQuery={setQuery} disabled={manageDisabled} />
+        )}
         {s.accounts.length === 0 ? (
           <div className="pc-empty">{t("Nasıl oynamak istersin?")}</div>
         ) : (
           <div className="pc-account-grid">
-            {s.accounts.map((a, i) => {
+            {!view.length && <p className="pc-muted">{t("Bu görünümde hesap yok.")}</p>}
+            {view.map((a, i) => {
               const on = a.id === s.selected_account;
               return (
+                <div key={a.id} className={"am-item" + (a.hidden ? " hidden" : "")}>
                 <button
-                  key={a.id}
                   className={"pc-account " + (on ? "sel" : "")}
                   style={{ "--i": i } as CSSProperties}
                   disabled={disabled || on}
@@ -56,18 +63,11 @@ export default function PClientAccounts({ s, run }: { s: Snapshot; run: Run }) {
                   </span>
                   <em>{on ? t("SEÇİLİ") : t("Seç")}</em>
                 </button>
+                <AccountActions s={s} run={run} account={a} view={view} disabled={manageDisabled} />
+                </div>
               );
             })}
           </div>
-        )}
-        {selected && (
-          <button
-            className="pc-btn ghost danger"
-            disabled={disabled}
-            onClick={() => void run("remove_account", { id: selected.id })}
-          >
-            {t("Seçili hesabı kaldır")}
-          </button>
         )}
       </section>
       <section className="pc-welcome">

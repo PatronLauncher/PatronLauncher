@@ -1,0 +1,23 @@
+/* Hesap yönetimi: sekmeler, arama, sayaç ve kart yanındaki ↑ ↓ / gizle / sil düğmeleri (iki hesap sayfasında ortak). */
+.am-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.am-tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.am-tabs button { border: 0; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.am-tabs button:hover { color: var(--text, #fff); }
+.am-tabs button.on { background: var(--page-account, var(--brand)); color: #fff; }
+.am-search { flex: 1; min-width: 120px; max-width: 220px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; font-size: 12px; }
+.am-count { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 600; }
+.am-count.full { color: #ffb454; }
+.am-sort { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: inherit; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.am-sort:disabled { opacity: 0.45; cursor: default; }
+.am-item { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.am-item > .acc-card, .am-item > .pc-account { flex: 1; min-width: 0; }
+.am-item.hidden > .acc-card, .am-item.hidden > .pc-account { opacity: 0.6; }
+.am-actions { display: grid; grid-template-columns: repeat(2, 26px); gap: 4px; align-content: center; }
+.am-actions button { width: 26px; height: 24px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--muted); border-radius: 6px; font: inherit; font-weight: 800; cursor: pointer; padding: 0; }
+.am-actions button:hover:not(:disabled) { color: var(--text, #fff); background: rgba(255, 255, 255, 0.1); }
+.am-actions button.danger:hover:not(:disabled) { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.4); }
+.am-actions button:disabled { opacity: 0.35; cursor: default; }
+.am-actions svg { width: 14px; height: 14px; }
+.am-confirm { display: flex; flex-direction: column; gap: 4px; max-width: 170px; font-size: 11px; color: var(--muted); }
+.am-confirm button { width: auto; padding: 0 8px; font-size: 11px; }
+.am-confirm button.danger { color: #fff; background: #d9363e; border-color: #d9363e; }

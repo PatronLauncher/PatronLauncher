@@ -266,6 +266,17 @@ async function setup(page: Page, empty = false, language: string | null = "tr", 
             );
             state.selected_profile = state.profiles[0]?.id ?? null;
           }
+          if (command === "move_account") {
+            const i = state.accounts.findIndex((a: any) => a.id === args.id);
+            const [moved] = state.accounts.splice(i, 1);
+            state.accounts.splice(args.to, 0, moved);
+          }
+          if (command === "set_account_hidden")
+            state.accounts.find((a: any) => a.id === args.id).hidden = args.hidden;
+          if (command === "sort_accounts")
+            state.accounts.sort((x: any, y: any) =>
+              x.name.toLowerCase().localeCompare(y.name.toLowerCase()),
+            );
           if (command === "remove_account") {
             state.accounts = state.accounts.filter(
               (a: any) => a.id !== args.id,
@@ -552,7 +563,8 @@ test("accounts preserve warnings and reject invalid names before invoking", asyn
   await page.getByRole("button", { name: "Yerel hesap oluştur" }).click();
   await expect(page.locator(".acc-card.sel")).toContainText("Valid_Player");
   await page.locator(".acc-card").filter({ hasText: "OtherPlayer" }).click();
-  await page.getByRole("button", { name: "Seçili hesabı kaldır" }).click();
+  await page.getByRole("button", { name: "Sil: OtherPlayer" }).click();
+  await page.getByRole("button", { name: "Evet, sil" }).click();
   await expect(
     page.locator(".acc-card").filter({ hasText: "OtherPlayer" }),
   ).toHaveCount(0);
@@ -560,6 +572,41 @@ test("accounts preserve warnings and reject invalid names before invoking", asyn
     command: "remove_account",
     args: { id: "b" },
   });
+});
+test("accounts can be hidden, moved, sorted and removed", async ({ page }) => {
+  await setup(page);
+  await page.locator('[data-p="account"]').click();
+  const cards = page.locator(".acc-card");
+  await expect(page.getByText("Yerel hesap: 1 / 20")).toBeVisible();
+  await page.getByRole("button", { name: "Aşağı taşı: OldPlayer" }).click();
+  await expect(cards.first()).toContainText("OtherPlayer");
+  await page.getByRole("button", { name: "A→Z" }).click();
+  await expect(cards.first()).toContainText("OldPlayer");
+  await page.getByRole("button", { name: "Menüde gizle: OtherPlayer" }).click();
+  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Gizli" }).click();
+  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Sil: OtherPlayer" }).click();
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Sil: OtherPlayer" }).click();
+  await page.getByRole("button", { name: "Evet, sil" }).click();
+  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(0);
+  const commands = await page.evaluate(() => (window as any).commands);
+  for (const c of [
+    { command: "move_account", args: { id: "a", to: 1 } },
+    { command: "sort_accounts", args: {} },
+    { command: "set_account_hidden", args: { id: "b", hidden: true } },
+    { command: "remove_account", args: { id: "b" } },
+  ])
+    expect(commands).toContainEqual(c);
+});
+test("the account the game uses cannot be removed while it runs", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => (window as any).setState({ running: true, busy: true }));
+  await page.locator('[data-p="account"]').click();
+  await expect(page.getByRole("button", { name: "Sil: OldPlayer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Sil: OtherPlayer" })).toBeEnabled();
 });
 test("Microsoft device code is visible, uses fixed verified URL and can be cancelled", async ({
   page,
