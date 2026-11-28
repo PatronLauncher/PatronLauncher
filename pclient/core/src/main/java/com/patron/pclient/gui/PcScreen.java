@@ -79,6 +79,12 @@ public abstract class PcScreen implements ScreenRef {
 
 	public Background background() { return Background.DEFAULT; }
 
+	/**
+	 * true: ekran oyunun arayüz ölçeğinden bağımsız, hep ölçek 2'deki gibi çizilir (pencere küçükse sığan en büyük ölçek).
+	 * Sürüm katmanı çizimi ve fare koordinatlarını buna göre ölçekler.
+	 */
+	public boolean fixedScale() { return true; }
+
 	/** Alt menü çubuğunda vurgulanacak öğe; null ise çubuk gizlenir. */
 	protected String dock() { return ""; }
 

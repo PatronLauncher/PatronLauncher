@@ -24,6 +24,12 @@ public final class Gfx121 implements Gfx {
 	static final int ELEMENTS_PER_STRATUM = 128;
 	private int sinceStratum;
 	private boolean split;
+	/** PClient ekranının sabit ölçeği: çekirdek koordinatı × uiScale = oyunun arayüz koordinatı (1: ölçeksiz). */
+	private float uiScale = 1f;
+
+	public void uiScale(float k) { uiScale = k; }
+
+	public float uiScale() { return uiScale; }
 
 	/** Ekran içeriğinin çizimi boyunca katmanlara bölmeyi açar/kapatır. */
 	public void splitStrata(boolean on) {
@@ -52,8 +58,8 @@ public final class Gfx121 implements Gfx {
 	/** Henüz çekirdeğe taşınmamış sürüme özgü kodun çizim nesnesine geri dönmesi için. */
 	public static GuiGraphics raw(Gfx gfx) { return ((Gfx121) gfx).g; }
 
-	@Override public int width() { return g.guiWidth(); }
-	@Override public int height() { return g.guiHeight(); }
+	@Override public int width() { return uiScale == 1f ? g.guiWidth() : (int) Math.ceil(g.guiWidth() / uiScale); }
+	@Override public int height() { return uiScale == 1f ? g.guiHeight() : (int) Math.ceil(g.guiHeight() / uiScale); }
 	@Override public void fill(int x1, int y1, int x2, int y2, int argb) { g.fill(x1, y1, x2, y2, argb); submitted(); }
 	@Override public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { g.fillGradient(x1, y1, x2, y2, top, bottom); submitted(); }
 	@Override public void outline(int x, int y, int w, int h, int argb) { g.renderOutline(x, y, w, h, argb); submitted(); }

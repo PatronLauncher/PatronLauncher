@@ -179,6 +179,9 @@ public final class HudEditorScreen extends PcScreen {
 	/** Bulanıklaştırma yok: oyun (ya da menü teması) karartılmış ızgaranın arkasında görünür. */
 	@Override public Background background() { return Background.PLAIN; }
 
+	/** HUD öğeleri oyunda arayüz ölçeğiyle çizilir; düzenleyici de aynı ölçekte kalmalı ki konumlar örtüşsün. */
+	@Override public boolean fixedScale() { return false; }
+
 	@Override protected void drawBackground(Gfx g) {
 		g.fill(0, 0, width, height, 0x50000000);
 		if (!showGrid) return;

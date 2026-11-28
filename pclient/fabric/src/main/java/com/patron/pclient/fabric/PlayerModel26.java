@@ -22,26 +22,36 @@ final class PlayerModel26 implements PlayerModel {
 		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
 	}
 
+	/** Ekranın sabit ölçeği (çekirdek koordinatı × k = arayüz koordinatı); fare olayları da bununla çevrilir. */
+	private float k = 1f;
+
 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
-		widget.setX(x);
-		widget.setY(y);
-		widget.setSize(w, h);
-		if (w > 0 && h > 0) widget.extractRenderState(Gfx26.raw(g), mouseX, mouseY, delta);
+		// Oyuncu modeli çizim dönüşümünü yok sayıp arayüz koordinatıyla çizilir: ölçek bu çizim için geri alınır.
+		k = ((Gfx26) g).uiScale();
+		widget.setX(Math.round(x * k));
+		widget.setY(Math.round(y * k));
+		widget.setSize(Math.round(w * k), Math.round(h * k));
+		if (w <= 0 || h <= 0) return;
+		var pose = Gfx26.raw(g).pose();
+		pose.pushMatrix();
+		pose.scale(1f / k, 1f / k);
+		widget.extractRenderState(Gfx26.raw(g), Math.round(mouseX * k), Math.round(mouseY * k), delta);
+		pose.popMatrix();
 	}
 
 	@Override public boolean mouseClicked(double x, double y, int button) {
-		boolean hit = widget.mouseClicked(event(x, y, button), false);
+		boolean hit = widget.mouseClicked(event(x * k, y * k, button), false);
 		if (hit && button == Keys.MOUSE_LEFT) dragging = true;
 		return hit;
 	}
 
 	@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-		return dragging && button == Keys.MOUSE_LEFT && widget.mouseDragged(event(x, y, button), dx, dy);
+		return dragging && button == Keys.MOUSE_LEFT && widget.mouseDragged(event(x * k, y * k, button), dx * k, dy * k);
 	}
 
 	@Override public boolean mouseReleased(double x, double y, int button) {
 		if (button != Keys.MOUSE_LEFT || !dragging) return false;
 		dragging = false;
-		return widget.mouseReleased(event(x, y, button));
+		return widget.mouseReleased(event(x * k, y * k, button));
 	}
 }

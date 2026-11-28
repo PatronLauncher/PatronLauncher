@@ -35,7 +35,19 @@ public final class HostScreen extends Screen {
 
 	public PcScreen screen() { return screen; }
 
-	@Override protected void init() { screen.resize(width, height); }
+	/** Çekirdek koordinatı × scale = oyunun arayüz koordinatı. Sabit ölçekli ekranlarda arayüz ölçeği ne olursa olsun ölçek 2. */
+	private float scale = 1f;
+
+	private float fixedScale() {
+		if (!screen.fixedScale()) return 1f;
+		var window = minecraft.getWindow();
+		return (float) window.calculateScale(2, false) / window.getGuiScale();
+	}
+
+	@Override protected void init() {
+		scale = fixedScale();
+		screen.resize((int) Math.ceil(width / scale), (int) Math.ceil(height / scale));
+	}
 
 	@Override public boolean isPauseScreen() { return screen.isPauseScreen(); }
 
@@ -69,29 +81,34 @@ public final class HostScreen extends Screen {
 
 	@Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		Gfx26 gfx = Gfx26.of(g);
+		g.pose().pushMatrix();
+		g.pose().scale(scale, scale);
+		gfx.uiScale(scale);
 		gfx.splitStrata(true);
 		try {
-			screen.render(gfx, mx, my);
+			screen.render(gfx, (int) Math.floor(mx / scale), (int) Math.floor(my / scale));
 		} finally {
 			gfx.splitStrata(false);
 		}
-		MessageToasts.render(Gfx26.of(g));
+		MessageToasts.render(gfx);
+		gfx.uiScale(1f);
+		g.pose().popMatrix();
 	}
 
 	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-		return screen.mouseClicked(e.x(), e.y(), e.button()) || super.mouseClicked(e, doubleClick);
+		return screen.mouseClicked(e.x() / scale, e.y() / scale, e.button()) || super.mouseClicked(e, doubleClick);
 	}
 
 	@Override public boolean mouseReleased(MouseButtonEvent e) {
-		return screen.mouseReleased(e.x(), e.y(), e.button()) || super.mouseReleased(e);
+		return screen.mouseReleased(e.x() / scale, e.y() / scale, e.button()) || super.mouseReleased(e);
 	}
 
 	@Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-		return screen.mouseDragged(e.x(), e.y(), e.button(), dx, dy) || super.mouseDragged(e, dx, dy);
+		return screen.mouseDragged(e.x() / scale, e.y() / scale, e.button(), dx / scale, dy / scale) || super.mouseDragged(e, dx, dy);
 	}
 
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
-		return screen.mouseScrolled(x, y, h, v) || super.mouseScrolled(x, y, h, v);
+		return screen.mouseScrolled(x / scale, y / scale, h, v) || super.mouseScrolled(x, y, h, v);
 	}
 
 	private static int mods(KeyEvent e) {
