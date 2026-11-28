@@ -69,7 +69,13 @@ public final class HostScreen extends Screen {
 	}
 
 	@Override public void render(GuiGraphics g, int mx, int my, float delta) {
-		screen.render(Gfx121.of(g), mx, my);
+		Gfx121 gfx = Gfx121.of(g);
+		gfx.splitStrata(true);
+		try {
+			screen.render(gfx, mx, my);
+		} finally {
+			gfx.splitStrata(false);
+		}
 		MessageToasts.render(Gfx121.of(g));
 	}
 

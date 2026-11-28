@@ -134,4 +134,18 @@ public final class Hooks {
 	public static String chatTimePrefix() { return VisualModules.ChatTweaks.prefix(); }
 
 	public static int chatTimeColor() { return VisualModules.ChatTweaks.prefixColor(); }
+
+	/** Minecraft'ın "sınırsız" kare hızı değeri. */
+	private static final int UNLIMITED_FPS = 260;
+	/** Ekranın yenileme hızı bilinmiyorsa menülerde kullanılacak üst sınır. */
+	private static final int UNKNOWN_DISPLAY_FPS = 144;
+
+	/**
+	 * Minecraft dünya dışındaki menülerde kare hızını 60'a sabitler. PClient oyuncunun "en yüksek FPS" ayarını kullanır;
+	 * menüde ekranın gösterebileceğinden fazla kare çizmek yalnızca ekran kartını ısıtacağı için yenileme hızını geçmez.
+	 */
+	public static int menuFramerate(int playerLimit, int refreshRate) {
+		int display = refreshRate >= 30 ? refreshRate : UNKNOWN_DISPLAY_FPS;
+		return playerLimit >= UNLIMITED_FPS ? display : Math.min(playerLimit, display);
+	}
 }
