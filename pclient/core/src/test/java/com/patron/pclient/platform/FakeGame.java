@@ -46,7 +46,9 @@ public class FakeGame implements Game {
 	@Override public boolean resourcePackActive(String id) { return false; }
 	@Override public boolean toggleResourcePack(String id) { return true; }
 	@Override public String playerName() { return "Player"; }
-	@Override public java.util.UUID playerUuid() { return new java.util.UUID(0, 1); }
+	public java.util.UUID uuid = new java.util.UUID(0, 1);
+
+	@Override public java.util.UUID playerUuid() { return uuid; }
 	@Override public void textInput(boolean on) {}
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) { done.run(); }
 	@Override public String worldKey() { return inWorld ? "sp:test" : null; }

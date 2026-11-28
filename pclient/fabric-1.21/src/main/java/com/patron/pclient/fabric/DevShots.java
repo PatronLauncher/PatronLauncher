@@ -74,6 +74,7 @@ public final class DevShots {
 			friendsDemo(null);
 			return HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
 		}),
+		new Shot("53-accounts", DevShots::accountsDemo),
 		new Shot("41-title-panels", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("42-title-panels-loaded", () -> Minecraft.getInstance().screen),
 		new Shot("29-modrinth", () -> HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
@@ -101,6 +102,21 @@ public final class DevShots {
 	private DevShots() {}
 
 	/** Arkadaş ekranı için örnek veriler (yalnızca -Pdevshots); mode: null | menu | confirm | privacy. */
+	/** Hesap yönetimi: launcher yokken listeye örnek hesaplar konur. */
+	private static Screen accountsDemo() {
+		try {
+			set(com.patron.pclient.bridge.Accounts.class, "list", List.of(
+				new com.patron.pclient.bridge.Accounts.Entry("1", "Justt_", java.util.UUID.nameUUIDFromBytes(new byte[] { 1 }), true, false),
+				new com.patron.pclient.bridge.Accounts.Entry("2", "Cekuuuu", java.util.UUID.nameUUIDFromBytes(new byte[] { 2 }), false, false),
+				new com.patron.pclient.bridge.Accounts.Entry("3", "s2kcipromaX", java.util.UUID.nameUUIDFromBytes(new byte[] { 3 }), false, false),
+				new com.patron.pclient.bridge.Accounts.Entry("4", "sdfsd", java.util.UUID.nameUUIDFromBytes(new byte[] { 4 }), false, true),
+				new com.patron.pclient.bridge.Accounts.Entry("5", "astropipicik", java.util.UUID.nameUUIDFromBytes(new byte[] { 5 }), false, false)));
+		} catch (ReflectiveOperationException ex) {
+			PClientFabric.LOG.error("devshot accounts", ex);
+		}
+		return HostScreen.of(new com.patron.pclient.gui.PClientAccountsScreen(null));
+	}
+
 	private static Screen friendsDemo(String mode) {
 		try {
 			var social = com.patron.pclient.bridge.Social.class;

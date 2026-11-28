@@ -166,7 +166,7 @@ public abstract class PcScreen implements ScreenRef {
 
 	public boolean mouseDragged(double x, double y, int button, double dx, double dy) { return false; }
 
-	public boolean mouseScrolled(double x, double y, double h, double v) { return false; }
+	public boolean mouseScrolled(double x, double y, double h, double v) { return scrollAccountMenu(x, y, v); }
 
 	protected void click() { Platform.screens().playClick(); }
 
@@ -471,13 +471,35 @@ public abstract class PcScreen implements ScreenRef {
 		}
 	}
 
+	/** Menüde gösterilen hesaplar: gizlenenler yalnızca hesap yönetiminde görünür. */
+	static List<Accounts.Entry> menuAccounts(List<Accounts.Entry> all) {
+		List<Accounts.Entry> out = new ArrayList<>();
+		for (Accounts.Entry e : all) if (!e.hidden()) out.add(e);
+		return out;
+	}
+
+	/** Menüde aynı anda görünen en çok hesap; fazlası tekerlekle kaydırılır. */
+	private static final int MENU_ROWS = 6;
+	private static int accountScroll;
+	private int accountListX1 = -1, accountListX2, accountListY1, accountListY2;
+
+	/** Hesap menüsü açıkken ve fare listedeyse tekerlek listeyi kaydırır. */
+	protected boolean scrollAccountMenu(double x, double y, double v) {
+		if (!accountOpen || accountClosing || x < accountListX1 || x >= accountListX2 || y < accountListY1 || y >= accountListY2) return false;
+		int max = Math.max(0, menuAccounts(Accounts.list()).size() - MENU_ROWS);
+		accountScroll = Math.max(0, Math.min(max, accountScroll - (int) Math.signum(v)));
+		return true;
+	}
+
 	private void accountMenu(Gfx g, int x, int y, float progress) {
 		// Kapanırken tıklamalar menüye gitmez.
 		if (!accountClosing) hit(0, 0, width, height, this::closeAccount);
 		boolean inWorld = Platform.game().inWorld(), reachable = Accounts.reachable();
-		List<Accounts.Entry> list = Accounts.list();
-		int w = 196, rowH = 20, rows = Math.min(7, Math.max(1, list.size()));
+		List<Accounts.Entry> list = menuAccounts(Accounts.list());
+		int w = 196, rowH = 20, rows = Math.min(MENU_ROWS, Math.max(1, list.size()));
+		accountScroll = Math.max(0, Math.min(accountScroll, list.size() - rows));
 		int h = 8 + rows * rowH + 4;
+		if (reachable) h += 24;
 		boolean login = Accounts.loginActive();
 		if (!reachable || inWorld) h += 26;
 		else h += login ? 64 : 52;
@@ -501,19 +523,34 @@ public abstract class PcScreen implements ScreenRef {
 		int ry = top + 6;
 		if (list.isEmpty()) g.text(L.t(reachable ? "account.empty" : "account.launcher"), x1 + 2, ry + 6, Theme.MUTED, false);
 		UUID current = Platform.game().playerUuid();
-		for (int i = 0; i < rows && i < list.size(); i++) {
-			final Accounts.Entry a = list.get(i);
+		accountListX1 = x1;
+		accountListX2 = x2;
+		accountListY1 = ry;
+		accountListY2 = ry + rows * rowH;
+		for (int i = 0; i < rows && i + accountScroll < list.size(); i++) {
+			final Accounts.Entry a = list.get(i + accountScroll);
 			boolean on = a.uuid().equals(current), enabled = !on && !inWorld && !Accounts.busy();
 			boolean hov = enabled ? hit(x1, ry, x2, ry + rowH - 2, () -> Accounts.select(a.id())) : hover(x1, ry, x2, ry + rowH - 2);
 			Theme.notched(g, x1, ry, x2, ry + rowH - 2, 3, on ? Theme.withAlpha(Theme.accent(), 0x2E) : hov && enabled ? 0x1EFFFFFF : 0x08FFFFFF);
-			PixelIcons.drawCentered(g, "user", x1 + 10, ry + 9, 1, on ? Theme.accent() : Theme.FAINT);
+			SkinHeads.draw(g, a, x1 + 3, ry + 2, 14);
 			String tag = L.up(a.microsoft() ? "account.microsoft" : "account.local");
 			int tagW = (int) Math.ceil(font().width(tag) * 0.7f);
 			g.text(Theme.ellipsize(a.name(), x2 - x1 - 26 - tagW), x1 + 20, ry + 5, on ? Theme.TEXT : Theme.MUTED, false);
 			Theme.scaledText(g, tag, x2 - 5 - tagW, ry + 6, 0.7f, a.microsoft() ? 0xFF57B6FF : Theme.FAINT, false);
 			ry += rowH;
 		}
+		// Kaydırılabilir liste: sağda ince kaydırma çubuğu.
+		if (list.size() > rows) {
+			int trackH = rows * rowH - 2, thumbH = Math.max(8, trackH * rows / list.size());
+			int thumbY = top + 6 + (trackH - thumbH) * accountScroll / Math.max(1, list.size() - rows);
+			g.fill(x2 + 2, thumbY, x2 + 4, thumbY + thumbH, Theme.LINE_STRONG);
+		}
 		ry = top + 8 + rows * rowH;
+		if (reachable) {
+			if (button(g, x1, ry, x2, ry + 20, L.up("accounts.manage"), Style.GHOST, () -> open(new PClientAccountsScreen(this))))
+				tipNow(L.t("accounts.manageTip"));
+			ry += 24;
+		}
 		for (String line : errorLines) {
 			g.text(line, x1 + 2, ry, 0xFFE5A04D, false);
 			ry += 10;
