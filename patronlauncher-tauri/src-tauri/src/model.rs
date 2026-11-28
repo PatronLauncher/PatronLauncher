@@ -19,7 +19,13 @@ pub struct Account {
     pub name: String,
     pub uuid: String,
     pub kind: AccountKind,
+    /// Hesap menülerinde gösterilmez (hesap yönetiminin "Gizli" sekmesinde kalır).
+    #[serde(default)]
+    pub hidden: bool,
 }
+
+/// Oluşturulabilecek en çok yerel hesap (Microsoft hesapları sayılmaz).
+pub const LOCAL_ACCOUNT_LIMIT: usize = 20;
 
 impl std::fmt::Display for Account {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -56,6 +62,7 @@ pub fn local_account(name: &str) -> Result<Account> {
         name: name.into(),
         uuid: Uuid::from_bytes(bytes).simple().to_string(),
         kind: AccountKind::Local,
+        hidden: false,
     })
 }
 

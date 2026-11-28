@@ -149,6 +149,15 @@ pub enum Action {
     SelectAccount {
         id: Uuid,
     },
+    SetAccountHidden {
+        id: Uuid,
+        hidden: bool,
+    },
+    MoveAccount {
+        id: Uuid,
+        to: usize,
+    },
+    SortAccounts,
     SaveSettings(Settings),
     News {
         refresh: bool,

@@ -284,6 +284,7 @@ pub fn login(
         name: session.name,
         uuid: session.uuid,
         kind: AccountKind::Microsoft,
+        hidden: false,
     };
     entry(&account)?
         .set_password(&field(&token, "refresh_token")?)

@@ -35,7 +35,10 @@ pub enum Message {
     Memory(String),
     AddLocal,
     AddMicrosoft,
-    RemoveAccount,
+    RemoveAccount(Account),
+    SetAccountHidden(Uuid, bool),
+    MoveAccount(Uuid, usize),
+    SortAccounts,
     AccountSelected(Account),
     ProfileSelected(Profile),
     VersionSelected(Version),
@@ -582,13 +585,31 @@ impl App {
         }
         // Oyun açıkken "meşgul" kalır; oyun içi hesap menüsünün iki işlemi buna takılmaz.
         let game_account =
-            self.running && matches!(message, Message::AddLocal | Message::AccountSelected(_));
+            self.running
+                && matches!(
+                    message,
+                    Message::AddLocal
+                        | Message::AccountSelected(_)
+                        | Message::RemoveAccount(_)
+                        | Message::SetAccountHidden(..)
+                        | Message::MoveAccount(..)
+                        | Message::SortAccounts
+                );
         if (self.busy && !game_account) || self.load_failed {
             return;
         }
         match message {
             Message::DraftVersionSelected(version) => self.draft_version = Some(version),
             Message::AddLocal => match model::local_account(&self.player_name) {
+                Ok(_)
+                    if self.state.accounts.iter().filter(|a| a.kind == model::AccountKind::Local).count()
+                        >= model::LOCAL_ACCOUNT_LIMIT =>
+                {
+                    self.status(format!(
+                        "Hesap sınırına ulaştın ({}). Kullanmadıklarını sil.",
+                        model::LOCAL_ACCOUNT_LIMIT
+                    ));
+                }
                 Ok(account) => {
                     if self.state.accounts.iter().any(|a| {
                         a.kind == account.kind && a.name.eq_ignore_ascii_case(&account.name)
@@ -630,17 +651,48 @@ impl App {
                     let _ = tx.send(Event::Account(result));
                 });
             }
-            Message::RemoveAccount => {
-                if let Some(account) = self.state.account() {
-                    if let Err(e) = auth::forget(&account) {
-                        self.status(format!("Oturum kaldırılamadı: {e:#}"));
-                        return;
-                    }
-                    let mut next = self.state.clone();
-                    next.accounts.retain(|a| a.id != account.id);
-                    next.selected_account = next.accounts.first().map(|a| a.id);
+            Message::RemoveAccount(account) => {
+                // Oyunun kullandığı hesap oyun açıkken silinemez.
+                if self.running && self.state.selected_account == Some(account.id) {
+                    self.status("Oyunda kullanılan hesap silinemez.".into());
+                    return;
+                }
+                if let Err(e) = auth::forget(&account) {
+                    self.status(format!("Oturum kaldırılamadı: {e:#}"));
+                    return;
+                }
+                let mut next = self.state.clone();
+                next.accounts.retain(|a| a.id != account.id);
+                if next.selected_account == Some(account.id) {
+                    next.selected_account = next
+                        .accounts
+                        .iter()
+                        .find(|a| !a.hidden)
+                        .or(next.accounts.first())
+                        .map(|a| a.id);
+                }
+                self.commit(next);
+            }
+            Message::SetAccountHidden(id, hidden) => {
+                let mut next = self.state.clone();
+                if let Some(a) = next.accounts.iter_mut().find(|a| a.id == id) {
+                    a.hidden = hidden;
                     self.commit(next);
                 }
+            }
+            Message::MoveAccount(id, to) => {
+                let mut next = self.state.clone();
+                if let Some(from) = next.accounts.iter().position(|a| a.id == id) {
+                    let account = next.accounts.remove(from);
+                    let to = to.min(next.accounts.len());
+                    next.accounts.insert(to, account);
+                    self.commit(next);
+                }
+            }
+            Message::SortAccounts => {
+                let mut next = self.state.clone();
+                next.accounts.sort_by_key(|a| a.name.to_lowercase());
+                self.commit(next);
             }
             Message::AccountSelected(account) => {
                 let mut next = self.state.clone();
@@ -1236,7 +1288,13 @@ impl App {
         } else if self.running
             && matches!(
                 &action,
-                Action::AddLocal { .. } | Action::SelectAccount { .. } | Action::AccountLoggedIn { .. }
+                Action::AddLocal { .. }
+                    | Action::SelectAccount { .. }
+                    | Action::AccountLoggedIn { .. }
+                    | Action::RemoveAccount { .. }
+                    | Action::SetAccountHidden { .. }
+                    | Action::MoveAccount { .. }
+                    | Action::SortAccounts
             )
         {
             // PClient'ın oyun içi hesap menüsü: oyun açıkken yalnızca bu işlemlere izin verilir.
@@ -1646,14 +1704,22 @@ impl App {
             }
             Action::RemoveAccount { id } => {
                 let a = self.account(id)?;
-                if Some(id) != self.state.selected_account {
-                    self.update(Message::AccountSelected(a));
-                    if self.state.selected_account != Some(id) {
-                        return Err(self.status.clone());
-                    }
-                }
                 commit_expected = true;
-                Message::RemoveAccount
+                Message::RemoveAccount(a)
+            }
+            Action::SetAccountHidden { id, hidden } => {
+                self.account(id)?;
+                commit_expected = true;
+                Message::SetAccountHidden(id, hidden)
+            }
+            Action::MoveAccount { id, to } => {
+                self.account(id)?;
+                commit_expected = true;
+                Message::MoveAccount(id, to)
+            }
+            Action::SortAccounts => {
+                commit_expected = true;
+                Message::SortAccounts
             }
             Action::SaveSettings(settings) => {
                 super::security::settings(&settings).map_err(|e| e.to_string())?;
@@ -2204,6 +2270,99 @@ mod tests {
         let root = app.root.clone();
         drop(app);
         std::fs::remove_dir_all(root).unwrap();
+    }
+    fn add_locals(app: &mut App, names: &[&str]) {
+        use super::super::types::Action;
+        for name in names {
+            app.dispatch(Action::AddLocal { name: (*name).into() }).unwrap();
+        }
+    }
+    fn id_of(app: &App, name: &str) -> Uuid {
+        app.state.accounts.iter().find(|a| a.name == name).unwrap().id
+    }
+    fn names(app: &App) -> Vec<String> {
+        app.state.accounts.iter().map(|a| a.name.clone()).collect()
+    }
+    fn cleanup(app: App) {
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn twenty_first_local_account_is_refused() {
+        use super::super::types::Action;
+        let mut app = command_fixture();
+        let list: Vec<String> = (1..=20).map(|i| format!("P{i:02}")).collect();
+        add_locals(&mut app, &list.iter().map(String::as_str).collect::<Vec<_>>());
+        let error = app.dispatch(Action::AddLocal { name: "P21".into() }).unwrap_err();
+        assert!(error.contains("20"), "{error}");
+        assert_eq!(app.state.accounts.len(), 20);
+        cleanup(app);
+    }
+    #[test]
+    fn remove_account_removes_that_account_only() {
+        use super::super::types::Action;
+        let mut app = command_fixture();
+        add_locals(&mut app, &["Alpha", "Bravo"]);
+        let (a, b) = (id_of(&app, "Alpha"), id_of(&app, "Bravo"));
+        app.dispatch(Action::SelectAccount { id: a }).unwrap();
+        app.dispatch(Action::RemoveAccount { id: b }).unwrap();
+        assert_eq!(app.state.selected_account, Some(a));
+        assert_eq!(names(&app), vec!["Alpha"]);
+        cleanup(app);
+    }
+    #[test]
+    fn removing_selected_falls_back_to_hidden_account() {
+        use super::super::types::Action;
+        let mut app = command_fixture();
+        add_locals(&mut app, &["Alpha", "Bravo"]);
+        let (a, b) = (id_of(&app, "Alpha"), id_of(&app, "Bravo"));
+        app.dispatch(Action::SetAccountHidden { id: b, hidden: true }).unwrap();
+        app.dispatch(Action::SelectAccount { id: a }).unwrap();
+        app.dispatch(Action::RemoveAccount { id: a }).unwrap();
+        assert_eq!(app.state.selected_account, Some(b));
+        cleanup(app);
+    }
+    #[test]
+    fn selected_account_cannot_be_removed_while_game_runs() {
+        use super::super::types::Action;
+        let mut app = command_fixture();
+        add_locals(&mut app, &["Alpha", "Bravo"]);
+        let (a, b) = (id_of(&app, "Alpha"), id_of(&app, "Bravo"));
+        app.dispatch(Action::SelectAccount { id: a }).unwrap();
+        app.running = true;
+        app.busy = true;
+        assert!(app.dispatch(Action::RemoveAccount { id: a }).is_err());
+        app.dispatch(Action::RemoveAccount { id: b }).unwrap();
+        assert_eq!(names(&app), vec!["Alpha"]);
+        cleanup(app);
+    }
+    #[test]
+    fn hide_move_sort_are_saved() {
+        use super::super::types::Action;
+        let mut app = command_fixture();
+        add_locals(&mut app, &["bravo", "Alpha", "charlie"]);
+        app.running = true;
+        app.busy = true;
+        let b = id_of(&app, "bravo");
+        app.dispatch(Action::SetAccountHidden { id: b, hidden: true }).unwrap();
+        assert!(app.state.accounts.iter().find(|a| a.id == b).unwrap().hidden);
+        app.dispatch(Action::MoveAccount { id: id_of(&app, "charlie"), to: 0 }).unwrap();
+        assert_eq!(names(&app), vec!["charlie", "bravo", "Alpha"]);
+        app.dispatch(Action::SortAccounts).unwrap();
+        assert_eq!(names(&app), vec!["Alpha", "bravo", "charlie"]);
+        let saved = State::load(&app.root).unwrap();
+        assert_eq!(saved.accounts.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["Alpha", "bravo", "charlie"]);
+        assert!(saved.accounts[1].hidden);
+        cleanup(app);
+    }
+    #[test]
+    fn old_accounts_load_visible() {
+        let account: crate::model::Account = serde_json::from_str(
+            r#"{"id":"5043c4c4-0000-4000-8000-000000000001","name":"x","uuid":"abc","kind":"Local"}"#,
+        )
+        .unwrap();
+        assert!(!account.hidden);
     }
     #[test]
     fn commands_create_select_remove_and_preserve_worlds() {
