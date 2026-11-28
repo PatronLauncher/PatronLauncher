@@ -2289,14 +2289,14 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    fn twenty_first_local_account_is_refused() {
+    fn fifty_first_local_account_is_refused() {
         use super::super::types::Action;
         let mut app = command_fixture();
-        let list: Vec<String> = (1..=20).map(|i| format!("P{i:02}")).collect();
+        let list: Vec<String> = (1..=50).map(|i| format!("P{i:02}")).collect();
         add_locals(&mut app, &list.iter().map(String::as_str).collect::<Vec<_>>());
-        let error = app.dispatch(Action::AddLocal { name: "P21".into() }).unwrap_err();
-        assert!(error.contains("20"), "{error}");
-        assert_eq!(app.state.accounts.len(), 20);
+        let error = app.dispatch(Action::AddLocal { name: "P51".into() }).unwrap_err();
+        assert!(error.contains("50"), "{error}");
+        assert_eq!(app.state.accounts.len(), 50);
         cleanup(app);
     }
     #[test]

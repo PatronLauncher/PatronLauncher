@@ -64,7 +64,7 @@ public final class Accounts {
 	private static volatile String error, loginCode, loginUrl;
 
 	/** Launcher'ın izin verdiği en çok yerel hesap. */
-	public static final int LOCAL_LIMIT = 20;
+	public static final int LOCAL_LIMIT = 50;
 
 	private Accounts() {}
 

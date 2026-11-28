@@ -475,6 +475,14 @@ public final class DevShots {
 			}
 		}
 		if (t == 26 && SHOTS.get(i).name.equals("00-title")) com.patron.pclient.bridge.Accounts.select(DEV_ACCOUNT);
+		// Hesap yönetimi: launcher olmadan da Microsoft düğmesi ve ekleme satırı görünsün (yenileme hatası "ulaşılamıyor" yapar).
+		if (t == 22 && SHOTS.get(i).name.equals("53-accounts")) {
+			try {
+				set(com.patron.pclient.bridge.Accounts.class, "reachable", true);
+			} catch (ReflectiveOperationException e) {
+				PClientFabric.LOG.error("devshot hesaplar", e);
+			}
+		}
 		if (t == 20 && SHOTS.get(i).name.equals("01-home")) {
 			try {
 				var open = com.patron.pclient.gui.PcScreen.class.getDeclaredField("accountOpen");

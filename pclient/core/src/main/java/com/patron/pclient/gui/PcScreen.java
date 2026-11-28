@@ -10,7 +10,6 @@ import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Keys;
 import com.patron.pclient.platform.Platform;
 import com.patron.pclient.platform.ScreenRef;
-import com.patron.pclient.util.Strings;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -398,7 +397,6 @@ public abstract class PcScreen implements ScreenRef {
 	/** Menünün açılma/kapanma animasyonunun başladığı an (ns). */
 	private static long accountAnimAt;
 	private static final float ACCOUNT_ANIM_MS = 160f;
-	private PcTextField accountField;
 
 	private void openAccount() {
 		accountOpen = true;
@@ -423,21 +421,6 @@ public abstract class PcScreen implements ScreenRef {
 		return accountClosing ? 1f - eased : eased;
 	}
 
-	private PcTextField accountField() {
-		if (accountField == null) {
-			accountField = new PcTextField(16, L.t("account.namePlaceholder")).onSubmit(this::addLocalAccount);
-			accountField.allow(c -> Character.isLetterOrDigit(c) && c < 128 || c == '_');
-		}
-		return accountField;
-	}
-
-	private void addLocalAccount() {
-		String name = Strings.strip(accountField().value());
-		if (name.isEmpty() || Accounts.busy()) return;
-		Accounts.addLocal(name);
-		accountField().set("");
-	}
-
 	/** Etkin hesabı gösterir; tıklayınca hesap değiştirme ve ekleme menüsü açılır. Ekranın sonunda çağrılır. */
 	protected void accountWidget(Gfx g) {
 		String name = Platform.game().playerName();
@@ -451,17 +434,19 @@ public abstract class PcScreen implements ScreenRef {
 		PixelIcons.drawCentered(g, "user", x + 11, y + h / 2, 1, Theme.accent());
 		g.text(name, x + 20, y + 6, Theme.TEXT, false);
 		PixelIcons.drawCentered(g, "chevron", x + w - 9, y + h / 2, 1, Theme.MUTED);
-		// Hesap eklenebildiğini belli eden + düğmesi; menüyü açar.
+		// + düğmesi hesap yönetimini açar (ekleme, Microsoft girişi, seçme, sıralama orada).
 		int px = x + w + 3;
 		boolean add = hit(px, y, px + h, y + h, () -> {
-			if (!accountOpen || accountClosing) openAccount();
+			accountOpen = false;
+			accountClosing = false;
+			open(new PClientAccountsScreen(this));
 		});
 		float pulse = (float) (Math.sin(System.nanoTime() / 1e9 * 3) * 0.5 + 0.5);
 		Theme.notched(g, px, y, px + h, y + h, 3, add ? Theme.accent() : Theme.withAlpha(Theme.accent(), 0x30 + (int) (pulse * 0x30)));
 		Theme.notchedOutline(g, px, y, px + h, y + h, 3, Theme.accent());
 		g.fill(px + 6, y + 9, px + 14, y + 11, Theme.TEXT);
 		g.fill(px + 9, y + 6, px + 11, y + 14, Theme.TEXT);
-		if (add) tipNow(L.t("account.add"));
+		if (add) tipNow(L.t("accounts.manageTip"));
 		if (accountOpen) {
 			float progress = accountProgress();
 			if (accountClosing && progress <= 0f) {
@@ -500,9 +485,7 @@ public abstract class PcScreen implements ScreenRef {
 		accountScroll = Math.max(0, Math.min(accountScroll, list.size() - rows));
 		int h = 8 + rows * rowH + 4;
 		if (reachable) h += 24;
-		boolean login = Accounts.loginActive();
-		if (!reachable || inWorld) h += 26;
-		else h += login ? 64 : 52;
+		if (!reachable || inWorld) h += 14;
 		String error = Accounts.error();
 		List<String> errorLines = error == null ? Collections.<String>emptyList() : font().split(error, w - 16);
 		h += errorLines.size() * 10;
@@ -546,38 +529,24 @@ public abstract class PcScreen implements ScreenRef {
 			g.fill(x2 + 2, thumbY, x2 + 4, thumbY + thumbH, Theme.LINE_STRONG);
 		}
 		ry = top + 8 + rows * rowH;
-		if (reachable) {
-			if (button(g, x1, ry, x2, ry + 20, L.up("accounts.manage"), Style.GHOST, () -> open(new PClientAccountsScreen(this))))
-				tipNow(L.t("accounts.manageTip"));
-			ry += 24;
-		}
 		for (String line : errorLines) {
 			g.text(line, x1 + 2, ry, 0xFFE5A04D, false);
 			ry += 10;
 		}
 		if (!reachable) {
-			if (!list.isEmpty()) g.text(Theme.ellipsize(L.t("account.launcher"), x2 - x1), x1 + 2, ry + 6, 0xFFE5A04D, false);
+			if (!list.isEmpty()) g.text(Theme.ellipsize(L.t("account.launcher"), x2 - x1), x1 + 2, ry + 2, 0xFFE5A04D, false);
 			g.endScissor();
 			return;
 		}
 		if (inWorld) {
-			g.text(Theme.ellipsize(L.t("account.inWorld"), x2 - x1), x1 + 2, ry + 6, Theme.MUTED, false);
-			g.endScissor();
-			return;
+			g.text(Theme.ellipsize(L.t("account.inWorld"), x2 - x1), x1 + 2, ry + 2, Theme.MUTED, false);
+			ry += 14;
 		}
-		g.fill(x1, ry, x2, ry + 1, Theme.LINE);
-		ry += 5;
-		if (login) {
-			g.text(Theme.ellipsize(L.t("account.msBrowser"), x2 - x1), x1 + 2, ry + 1, Theme.MUTED, false);
-			ry += 12;
-			button(g, x1, ry, x2, ry + 20, L.up("account.cancel"), Style.GHOST, Accounts::cancelMicrosoft);
-			ry += 24;
-		} else {
-			microsoftButton(g, x1, ry, x2, ry + 20);
-			ry += 24;
-		}
-		textField(g, x1, ry, x2 - 24, ry + 18, accountField());
-		button(g, x2 - 20, ry, x2, ry + 18, "+", Style.PRIMARY, this::addLocalAccount);
+		if (button(g, x1, ry, x2, ry + 20, L.up("accounts.manage"), Style.GHOST, () -> {
+			accountOpen = false;
+			accountClosing = false;
+			open(new PClientAccountsScreen(this));
+		})) tipNow(L.t("accounts.manageTip"));
 		g.endScissor();
 	}
 
@@ -634,8 +603,8 @@ public abstract class PcScreen implements ScreenRef {
 	}
 
 	/** Microsoft'un dört kareli logosuyla giriş düğmesi; tarayıcıda doğrudan giriş sayfası açılır. */
-	private void microsoftButton(Gfx g, int x1, int y1, int x2, int y2) {
-		boolean hov = hit(x1, y1, x2, y2, Accounts::startMicrosoft);
+	protected void microsoftButton(Gfx g, int x1, int y1, int x2, int y2, Runnable action) {
+		boolean hov = action != null && hit(x1, y1, x2, y2, action);
 		Theme.notched(g, x1, y1, x2, y2, 3, hov ? 0xFF2B2F3A : 0xFF20232C);
 		Theme.notchedOutline(g, x1, y1, x2, y2, 3, hov ? 0xFF57B6FF : Theme.LINE_STRONG);
 		int lx = x1 + 7, ly = y1 + 5;

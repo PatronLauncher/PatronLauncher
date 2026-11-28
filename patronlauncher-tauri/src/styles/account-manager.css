@@ -1,23 +1,52 @@
-/* Hesap yönetimi: sekmeler, arama, sayaç ve kart yanındaki ↑ ↓ / gizle / sil düğmeleri (iki hesap sayfasında ortak). */
-.am-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; }
-.am-tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
-.am-tabs button { border: 0; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.am-tabs button:hover { color: var(--text, #fff); }
-.am-tabs button.on { background: var(--page-account, var(--brand)); color: #fff; }
-.am-search { flex: 1; min-width: 120px; max-width: 220px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; font-size: 12px; }
+/* Hesap yönetimi (iki hesap sayfasında ortak): arama + sayaç + A→Z, altında tam genişlikte, sürüklenebilir hesap satırları. */
+.am-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; }
+.am-search { flex: 1; min-width: 140px; max-width: 280px; padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; font-size: 13px; }
 .am-count { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 600; }
 .am-count.full { color: #ffb454; }
-.am-sort { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: inherit; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.am-sort { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: inherit; border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .am-sort:disabled { opacity: 0.45; cursor: default; }
-.am-item { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
-.am-item > .acc-card, .am-item > .pc-account { flex: 1; min-width: 0; }
-.am-item.hidden > .acc-card, .am-item.hidden > .pc-account { opacity: 0.6; }
-.am-actions { display: grid; grid-template-columns: repeat(2, 26px); gap: 4px; align-content: center; }
-.am-actions button { width: 26px; height: 24px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--muted); border-radius: 6px; font: inherit; font-weight: 800; cursor: pointer; padding: 0; }
+
+.am-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.am-row {
+  position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 8px 4px 2px;
+  border-radius: 12px; border: 1px solid var(--line, rgba(255, 255, 255, 0.08)); background: var(--panel, #141720);
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.am-row:hover { border-color: rgba(255, 255, 255, 0.16); }
+.am-row.sel { border-color: color-mix(in srgb, var(--page-account, var(--brand)) 65%, transparent); background: color-mix(in srgb, var(--page-account, var(--brand)) 8%, var(--panel, #141720)); }
+.am-row.hidden .am-pick .pc-acct-head, .am-row.hidden .am-name { opacity: 0.55; }
+.am-row.dragging { opacity: 0.4; }
+.am-row.drop-before::before, .am-row.drop-after::after {
+  content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: var(--page-account, var(--brand));
+}
+.am-row.drop-before::before { top: -5px; }
+.am-row.drop-after::after { bottom: -5px; }
+
+.am-grip { flex: none; width: 22px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 6px; cursor: grab; padding: 0; }
+.am-grip:disabled { cursor: default; opacity: 0.3; }
+.am-grip:hover:not(:disabled) { color: var(--text, #fff); background: rgba(255, 255, 255, 0.06); }
+.am-grip svg { width: 8px; height: 14px; }
+
+.am-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 6px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.am-pick:disabled { cursor: default; }
+.am-pick .pc-acct-head { flex: none; width: 32px; height: 32px; border-radius: 7px; }
+.am-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.am-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.am-name small { color: var(--muted); font-size: 12px; }
+.am-tag { flex: none; font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); }
+.am-pick em { flex: none; min-width: 52px; text-align: right; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
+.am-pick:hover:not(:disabled) em { color: var(--text, #fff); }
+.am-row.sel .am-pick em { color: var(--page-account, var(--brand)); }
+
+.am-actions { flex: none; display: flex; gap: 4px; align-items: center; }
+.am-actions button { width: 30px; height: 28px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--muted); border-radius: 7px; font: inherit; font-weight: 800; cursor: pointer; padding: 0; }
 .am-actions button:hover:not(:disabled) { color: var(--text, #fff); background: rgba(255, 255, 255, 0.1); }
 .am-actions button.danger:hover:not(:disabled) { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.4); }
 .am-actions button:disabled { opacity: 0.35; cursor: default; }
-.am-actions svg { width: 14px; height: 14px; }
-.am-confirm { display: flex; flex-direction: column; gap: 4px; max-width: 170px; font-size: 11px; color: var(--muted); }
-.am-confirm button { width: auto; padding: 0 8px; font-size: 11px; }
+.am-actions svg { width: 15px; height: 15px; }
+.am-confirm { gap: 6px; font-size: 12px; color: var(--muted); }
+.am-confirm span { max-width: 220px; }
+.am-confirm button { width: auto; padding: 0 10px; font-size: 12px; }
 .am-confirm button.danger { color: #fff; background: #d9363e; border-color: #d9363e; }
+.am-list.am-dragging, .am-list.am-dragging * { cursor: grabbing !important; user-select: none; }
+.am-row { touch-action: none; }

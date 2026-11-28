@@ -25,7 +25,7 @@ pub struct Account {
 }
 
 /// Oluşturulabilecek en çok yerel hesap (Microsoft hesapları sayılmaz).
-pub const LOCAL_ACCOUNT_LIMIT: usize = 20;
+pub const LOCAL_ACCOUNT_LIMIT: usize = 50;
 
 impl std::fmt::Display for Account {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

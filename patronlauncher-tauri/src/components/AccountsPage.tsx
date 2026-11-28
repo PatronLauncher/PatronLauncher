@@ -5,20 +5,19 @@ import type { Snapshot } from "../types/core";
 import type { Run } from "../backend";
 import Icon from "./Icon";
 import PatronAccountCard from "./PatronAccountCard";
-import SkinHead from "../pclient/SkinHead";
-import { AccountActions, AccountToolbar, useAccountView } from "./AccountManager";
+import { AccountList, AccountToolbar, useAccountView } from "./AccountManager";
 import "../styles/patron-account.css";
 
 /**
  * Hesaplar sayfası: üstte PatronLauncher hesabı (site hesabı), altında Minecraft hesapları ve hesap ekleme.
- * Minecraft hesapları: seçme, sıralama (↑ ↓, A→Z), gizleme ve silme (AccountManager).
+ * Minecraft hesapları: seçme, sürükleyerek sıralama (A→Z), gizleme ve silme (AccountManager).
  */
 export default function AccountsPage({ s, run }: { s: Snapshot; run: Run }) {
   const [name, setName] = useState(""),
     [error, setError] = useState("");
   // Oyun açıkken hesap seçimine ve yerel hesap eklemeye çekirdek izin verir; Microsoft girişine vermez.
   const disabled = s.load_failed || (s.busy && !s.running);
-  const { tab, setTab, query, setQuery, view } = useAccountView(s);
+  const { query, setQuery, view } = useAccountView(s);
   const device = s.busy
     ? s.status.match(
         /^Microsoft girişi: https:\/\/microsoft\.com\/devicelogin adresini açın\. Kod: ([A-Za-z0-9-]{1,64})$/,
@@ -35,7 +34,7 @@ export default function AccountsPage({ s, run }: { s: Snapshot; run: Run }) {
         </header>
         {s.running && <p className="as-note">{t("Oyun açık: seçtiğin hesap bir sonraki oyunda kullanılır.")}</p>}
         {s.accounts.length > 0 && (
-          <AccountToolbar s={s} run={run} tab={tab} setTab={setTab} query={query} setQuery={setQuery} disabled={disabled} />
+          <AccountToolbar s={s} run={run} query={query} setQuery={setQuery} disabled={disabled} />
         )}
         {!s.accounts.length ? (
           <div className="acc-empty">
@@ -43,30 +42,10 @@ export default function AccountsPage({ s, run }: { s: Snapshot; run: Run }) {
             <p className="lbl">{t("Microsoft hesabını bağla veya yerel bir oyuncu oluştur.")}</p>
           </div>
         ) : (
-          <div className="acc-grid">
-            {!view.length && <p className="lbl">{t("Bu görünümde hesap yok.")}</p>}
-            {view.map((a) => {
-              const on = a.id === s.selected_account;
-              return (
-                <div key={a.id} className={"am-item" + (a.hidden ? " hidden" : "")}>
-                <button
-                  className={`acc-card ${on ? "sel" : ""}`}
-                  disabled={disabled || on}
-                  aria-pressed={on}
-                  onClick={() => void run("select_account", { id: a.id })}
-                >
-                  <SkinHead account={a} size={48} />
-                  <span className="meta">
-                    <b>{a.name}</b>
-                    <small>{a.kind === "Local" ? t("Yerel oyuncu hesabı") : t("Microsoft hesabı")}</small>
-                  </span>
-                  <em>{on ? t("SEÇİLİ") : t("Seç")}</em>
-                </button>
-                <AccountActions s={s} run={run} account={a} view={view} disabled={disabled} />
-                </div>
-              );
-            })}
-          </div>
+          <>
+            {!view.length && <p className="lbl">{t("Aramaya uyan hesap yok.")}</p>}
+            <AccountList s={s} run={run} view={view} query={query} disabled={disabled} selectDisabled={disabled} />
+          </>
         )}
       </section>
 

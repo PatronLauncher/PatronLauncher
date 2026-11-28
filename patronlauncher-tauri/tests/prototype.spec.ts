@@ -561,12 +561,12 @@ test("accounts preserve warnings and reject invalid names before invoking", asyn
   ).toEqual([]);
   await page.getByLabel("Oyuncu adı").fill("Valid_Player");
   await page.getByRole("button", { name: "Yerel hesap oluştur" }).click();
-  await expect(page.locator(".acc-card.sel")).toContainText("Valid_Player");
-  await page.locator(".acc-card").filter({ hasText: "OtherPlayer" }).click();
+  await expect(page.locator(".am-row.sel")).toContainText("Valid_Player");
+  await page.locator(".am-row").filter({ hasText: "OtherPlayer" }).locator(".am-pick").click();
   await page.getByRole("button", { name: "Sil: OtherPlayer" }).click();
   await page.getByRole("button", { name: "Evet, sil" }).click();
   await expect(
-    page.locator(".acc-card").filter({ hasText: "OtherPlayer" }),
+    page.locator(".am-row").filter({ hasText: "OtherPlayer" }),
   ).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).commands)).toContainEqual({
     command: "remove_account",
@@ -576,16 +576,26 @@ test("accounts preserve warnings and reject invalid names before invoking", asyn
 test("accounts can be hidden, moved, sorted and removed", async ({ page }) => {
   await setup(page);
   await page.locator('[data-p="account"]').click();
-  const cards = page.locator(".acc-card");
-  await expect(page.getByText("Yerel hesap: 1 / 20")).toBeVisible();
-  await page.getByRole("button", { name: "Aşağı taşı: OldPlayer" }).click();
+  const cards = page.locator(".am-row");
+  await expect(page.getByText("Yerel hesap: 1 / 50")).toBeVisible();
+  // Sürükle-bırak: OtherPlayer, OldPlayer'ın üst yarısına bırakılınca başa geçer.
+  await cards.filter({ hasText: "OtherPlayer" }).dragTo(cards.filter({ hasText: "OldPlayer" }), {
+    targetPosition: { x: 40, y: 4 },
+  });
   await expect(cards.first()).toContainText("OtherPlayer");
+  // Bırakış hesabı seçmez.
+  expect(
+    (await page.evaluate(() => (window as any).commands)).filter((c: any) => c.command === "select_account"),
+  ).toEqual([]);
+  // Klavyeyle de taşınır: tutamakta aşağı ok.
+  await page.getByRole("button", { name: "Sırasını değiştir: OtherPlayer" }).press("ArrowDown");
+  await expect(cards.first()).toContainText("OldPlayer");
   await page.getByRole("button", { name: "A→Z" }).click();
   await expect(cards.first()).toContainText("OldPlayer");
+  // Gizlenen hesap listede kalır, "Gizli" olarak işaretlenir.
   await page.getByRole("button", { name: "Menüde gizle: OtherPlayer" }).click();
-  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Gizli" }).click();
-  await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(1);
+  await expect(cards.filter({ hasText: "OtherPlayer" })).toContainText("Gizli");
+  await expect(page.getByRole("button", { name: "Menüde göster: OtherPlayer" })).toBeVisible();
   await page.getByRole("button", { name: "Sil: OtherPlayer" }).click();
   await page.getByRole("button", { name: "Vazgeç" }).click();
   await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(1);
@@ -594,7 +604,8 @@ test("accounts can be hidden, moved, sorted and removed", async ({ page }) => {
   await expect(cards.filter({ hasText: "OtherPlayer" })).toHaveCount(0);
   const commands = await page.evaluate(() => (window as any).commands);
   for (const c of [
-    { command: "move_account", args: { id: "a", to: 1 } },
+    { command: "move_account", args: { id: "b", to: 0 } },
+    { command: "move_account", args: { id: "b", to: 1 } },
     { command: "sort_accounts", args: {} },
     { command: "set_account_hidden", args: { id: "b", hidden: true } },
     { command: "remove_account", args: { id: "b" } },
