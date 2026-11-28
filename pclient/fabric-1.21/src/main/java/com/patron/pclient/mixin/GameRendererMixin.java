@@ -1,0 +1,24 @@
+package com.patron.pclient.mixin;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Hasar sallantısını kapatma ve yakınlaştırma (görüş alanı). */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+	private void pclient$noHurtCam(PoseStack pose, float partialTick, CallbackInfo ci) {
+		if (!com.patron.pclient.platform.Hooks.cameraShake()) ci.cancel();
+	}
+
+	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	private void pclient$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
+		cir.setReturnValue(com.patron.pclient.platform.Hooks.zoomFov(cir.getReturnValueF()));
+	}
+}

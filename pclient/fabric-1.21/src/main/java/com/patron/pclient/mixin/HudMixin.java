@@ -1,0 +1,77 @@
+package com.patron.pclient.mixin;
+
+import com.patron.pclient.module.ModuleManager;
+import com.patron.pclient.modules.InterfaceModules;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.scores.Objective;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** PClient HUD öğeleri sohbetin altına, oyun HUD'unun üstüne çizilir. F1 ile gizlenir. */
+@Mixin(Gui.class)
+public abstract class HudMixin {
+	@Inject(
+		method = "render",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;renderChat(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")
+	)
+	private void pclient$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player != null && !(mc.screen instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
+			ModuleManager.renderHud(com.patron.pclient.fabric.Gfx121.of(graphics));
+		com.patron.pclient.gui.MessageToasts.render(com.patron.pclient.fabric.Gfx121.of(graphics));
+	}
+
+	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */
+	@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+	private void pclient$crosshair(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+		if (com.patron.pclient.platform.Hooks.customCrosshair()) ci.cancel();
+	}
+
+	@Unique private boolean pclient$scoreboardScaled, pclient$bossScaled;
+
+	@Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+	private void pclient$scoreboardStart(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
+		if (InterfaceModules.Scoreboard.hidden()) ci.cancel();
+		else pclient$scoreboardScaled = InterfaceModules.Scoreboard.begin(graphics);
+	}
+
+	@Inject(method = "displayScoreboardSidebar", at = @At("RETURN"))
+	private void pclient$scoreboardEnd(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
+		if (pclient$scoreboardScaled) graphics.pose().popMatrix();
+		pclient$scoreboardScaled = false;
+	}
+
+	@Inject(method = "renderBossOverlay", at = @At("HEAD"), cancellable = true)
+	private void pclient$bossStart(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+		if (InterfaceModules.BossBar.hidden()) ci.cancel();
+		else pclient$bossScaled = InterfaceModules.BossBar.begin(graphics);
+	}
+
+	@Inject(method = "renderBossOverlay", at = @At("RETURN"))
+	private void pclient$bossEnd(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+		if (pclient$bossScaled) graphics.pose().popMatrix();
+		pclient$bossScaled = false;
+	}
+
+	@Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
+	private void pclient$vignette(GuiGraphics graphics, Entity camera, CallbackInfo ci) {
+		if (InterfaceModules.ScreenEffects.hideVignette()) ci.cancel();
+	}
+
+	@Inject(method = "renderPortalOverlay", at = @At("HEAD"), cancellable = true)
+	private void pclient$portal(GuiGraphics graphics, float alpha, CallbackInfo ci) {
+		if (InterfaceModules.ScreenEffects.hidePortal()) ci.cancel();
+	}
+
+	@Inject(method = "renderConfusionOverlay", at = @At("HEAD"), cancellable = true)
+	private void pclient$nausea(GuiGraphics graphics, float strength, CallbackInfo ci) {
+		if (InterfaceModules.ScreenEffects.hideNausea()) ci.cancel();
+	}
+}

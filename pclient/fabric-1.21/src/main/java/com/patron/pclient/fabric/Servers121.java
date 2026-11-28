@@ -1,0 +1,113 @@
+package com.patron.pclient.fabric;
+
+import com.patron.pclient.L;
+import com.patron.pclient.platform.Pinger;
+import com.patron.pclient.platform.ServerBook;
+import com.patron.pclient.platform.ServerEntry;
+import java.net.UnknownHostException;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.network.EventLoopGroupHolder;
+
+/** Minecraft 1.21.11 sunucu kayıtları: ServerData sarmalayıcısı, kayıtlı liste (servers.dat) ve ping'leyici. */
+final class Servers121 {
+	private Servers121() {}
+
+	/** Aynı ServerData için hep aynı kayıt (ekranlar seçimi kimlikle karşılaştırır). */
+	private static final Map<ServerData, java.lang.ref.WeakReference<Entry>> ENTRIES = new WeakHashMap<>();
+
+	/** Değer zayıf tutulur: kayıt sunucu nesnesini tuttuğu için güçlü değer haritayı hiç boşaltmazdı. */
+	static synchronized Entry wrap(ServerData d) {
+		java.lang.ref.WeakReference<Entry> ref = ENTRIES.get(d);
+		Entry e = ref == null ? null : ref.get();
+		if (e == null) ENTRIES.put(d, new java.lang.ref.WeakReference<>(e = new Entry(d)));
+		return e;
+	}
+
+	static ServerData data(ServerEntry e) { return ((Entry) e).data; }
+
+	static final class Entry implements ServerEntry {
+		final ServerData data;
+
+		Entry(ServerData data) { this.data = data; }
+
+		@Override public String name() { return data.name; }
+		@Override public String address() { return data.ip; }
+
+		@Override public void set(String name, String address) {
+			data.name = name;
+			data.ip = address;
+		}
+
+		@Override public State state() { return State.valueOf(data.state().name()); }
+		@Override public void resetPing() { data.setState(ServerData.State.INITIAL); }
+		@Override public long ping() { return data.ping; }
+		@Override public boolean hasPlayers() { return data.players != null; }
+		@Override public int online() { return data.players == null ? 0 : data.players.online(); }
+		@Override public int max() { return data.players == null ? 0 : data.players.max(); }
+		@Override public Object motd() { return data.motd; }
+		@Override public String motdText() { return data.motd == null ? "" : data.motd.getString(); }
+		@Override public String version() { return data.version == null ? null : data.version.getString(); }
+		@Override public byte[] icon() { return data.getIconBytes(); }
+	}
+
+	static final class Book implements ServerBook {
+		private final ServerList list = new ServerList(Minecraft.getInstance());
+
+		@Override public void load() { list.load(); }
+		@Override public void save() { list.save(); }
+		@Override public int size() { return list.size(); }
+		@Override public ServerEntry get(int index) { return wrap(list.get(index)); }
+
+		@Override public ServerEntry find(String address) {
+			ServerData d = list.get(address);
+			return d == null ? null : wrap(d);
+		}
+
+		@Override public void add(ServerEntry entry) { list.add(data(entry), false); }
+		@Override public void remove(ServerEntry entry) { list.remove(data(entry)); }
+	}
+
+	/** Ad çözümleme engelleyici olduğundan ping'ler ayrı iş parçacıklarında yapılır (vanilla gibi). */
+	private static final ExecutorService PING_POOL = Executors.newFixedThreadPool(4, r -> {
+		Thread t = new Thread(r, "PClient sunucu ping");
+		t.setDaemon(true);
+		return t;
+	});
+
+	static final class Ping implements Pinger {
+		private final ServerStatusPinger pinger = new ServerStatusPinger();
+
+		@Override public void ping(ServerEntry entry) {
+			ServerData d = data(entry);
+			if (d.state() != ServerData.State.INITIAL) return;
+			d.setState(ServerData.State.PINGING);
+			d.motd = Component.empty();
+			d.status = Component.empty();
+			PING_POOL.submit(() -> {
+				try {
+					pinger.pingServer(d, () -> {}, () -> d.setState(d.protocol == SharedConstants.getProtocolVersion()
+						? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE),
+						EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+				} catch (UnknownHostException e) {
+					d.setState(ServerData.State.UNREACHABLE);
+					d.motd = Component.literal(L.t("servers.unknownHost"));
+				} catch (Exception e) {
+					d.setState(ServerData.State.UNREACHABLE);
+					d.motd = Component.literal(L.t("servers.cantConnect"));
+				}
+			});
+		}
+
+		@Override public void tick() { pinger.tick(); }
+		@Override public void stop() { pinger.removeAll(); }
+	}
+}

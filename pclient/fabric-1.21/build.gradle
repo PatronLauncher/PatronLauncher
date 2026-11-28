@@ -1,0 +1,53 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base { archivesName = 'PClient-1.21.11' }
+
+dependencies {
+	// Çekirdek sınıfları geliştirme sınıf yoluna girer ve jar'ın içine gömülür (aşağıdaki jar bloğu).
+	implementation project(':core')
+	minecraft "com.mojang:minecraft:${project.mc121_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// Tam Fabric API'ye bağımlı değiliz. Yalnızca mod kaynaklarını (dil, doku) oyuna tanıtan modül
+	// jar içine gömülür (jar-in-jar); PClient tek jar olarak, yalnızca Fabric Loader ile çalışır.
+	modImplementation "net.fabricmc.fabric-api:fabric-api-base:${project.mc121_fabric_api_base_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.mc121_fabric_resource_loader_version}"
+	include "net.fabricmc.fabric-api:fabric-api-base:${project.mc121_fabric_api_base_version}"
+	include "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.mc121_fabric_resource_loader_version}"
+}
+
+loom {
+	// Çekirdeğin sınıfları ve varlıkları (dil, doku) geliştirme ortamında da PClient modunun parçası sayılır.
+	mods {
+		pclient {
+			sourceSet sourceSets.main
+			sourceSet project(':core').sourceSets.main
+		}
+	}
+	runs {
+		client {
+			programArgs "--width", "1280", "--height", "720"
+			// Geliştirme: gradle runClient -Pdevshots=<klasör> ekran görüntülerini otomatik alır.
+			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
+		}
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") { expand "version": version }
+}
+
+jar {
+	from(project(':core').sourceSets.main.output)
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8'; it.options.compilerArgs += ['-Xmaxerrs', '1000'] }
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
