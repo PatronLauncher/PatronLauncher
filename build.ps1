@@ -42,7 +42,7 @@ try {
         Invoke-Native 'npm.cmd' @('ci')
         if ($LASTEXITCODE -ne 0) { throw "npm ci başarısız: $LASTEXITCODE" }
     }
-    # PClient launcher'a gömülür (pclient/: core + fabric katmanı). Gradle 9.8+ ve JDK 25 varsa mod yeniden
+    # PClient launcher'a gömülür (pclient/: core + sürüm katmanları fabric = 26.3, fabric-1.21 = 1.21.11). Gradle 9.8+ ve JDK 25 varsa mod yeniden
     # derlenip kopyalanır; yoksa son derlenmiş jar (src-tauri/resources/pclient) kullanılır.
     $pclientRoot = Join-Path $projectRoot 'pclient'
     $pclientJar = Join-Path $appRoot 'src-tauri/resources/pclient/PClient.jar'
@@ -55,13 +55,21 @@ try {
         if (-not $validHome -and (Test-Path -LiteralPath $jdk -PathType Container)) { $env:JAVA_HOME = $jdk }
         Push-Location -LiteralPath $pclientRoot
         try {
-            Invoke-Native $gradle @(':core:test', ':fabric:build', '--console=plain', '-q')
+            Invoke-Native $gradle @(':core:test', ':fabric:build', ':fabric-1.21:build', '--console=plain', '-q')
             if ($LASTEXITCODE -ne 0) { throw "PClient derlemesi başarısız: $LASTEXITCODE" }
         } finally { Pop-Location }
-        $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot 'fabric/build/libs') -Filter 'PClient-*.jar' |
-            Where-Object { $_.Name -notmatch '-sources\.jar$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        if (-not $built) { throw 'PClient jar çıktısı bulunamadı.' }
-        Copy-Item -LiteralPath $built.FullName -Destination $pclientJar -Force
+        # Her Minecraft sürümünün kendi jar'ı: 26.3 → resources/pclient/PClient.jar, 1.21.11 → resources/pclient/1.21.11/.
+        $jars = @(
+            @{ Libs = 'fabric/build/libs'; Target = $pclientJar },
+            @{ Libs = 'fabric-1.21/build/libs'; Target = (Join-Path $appRoot 'src-tauri/resources/pclient/1.21.11/PClient.jar') }
+        )
+        foreach ($jar in $jars) {
+            $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot $jar.Libs) -Filter 'PClient-*.jar' |
+                Where-Object { $_.Name -notmatch '-sources\.jar$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+            if (-not $built) { throw "PClient jar çıktısı bulunamadı: $($jar.Libs)" }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jar.Target) | Out-Null
+            Copy-Item -LiteralPath $built.FullName -Destination $jar.Target -Force
+        }
     } elseif (-not (Test-Path -LiteralPath $pclientJar -PathType Leaf)) {
         throw 'PClient jar yok ve Gradle bulunamadı.'
     } else {

@@ -28,7 +28,7 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: MINECRAFT, loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "26.2", loader: FABRIC_LOADER, ready: false },
     Release { minecraft: "26.1.2", loader: FABRIC_LOADER, ready: false },
-    Release { minecraft: "1.21.11", loader: FABRIC_LOADER, ready: false },
+    Release { minecraft: "1.21.11", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.8", loader: FABRIC_LOADER, ready: false },
     Release { minecraft: "1.21.4", loader: FABRIC_LOADER, ready: false },
     Release { minecraft: "1.20.1", loader: FABRIC_LOADER, ready: false },
@@ -39,9 +39,19 @@ pub const PROFILE_NAME: &str = "PClient";
 pub const FABRIC_LOADER: &str = "0.20.1";
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
-/// Derleme sırasında gömülen mod (pclient/fabric çıktısı).
+/// Derleme sırasında gömülen modlar: 26.3 (pclient/fabric) ve 1.21.11 (pclient/fabric-1.21) çıktıları.
 const JAR: &[u8] = include_bytes!("../resources/pclient/PClient.jar");
+const JAR_1_21_11: &[u8] = include_bytes!("../resources/pclient/1.21.11/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
+
+/// Minecraft sürümü için derlenmiş PClient; o sürüm için PClient yoksa None.
+fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
+    match minecraft {
+        MINECRAFT => Some(JAR),
+        "1.21.11" => Some(JAR_1_21_11),
+        _ => None,
+    }
+}
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct Stored {
@@ -568,8 +578,10 @@ fn write_servers(root: &Path) -> Result<()> {
     crate::profiles::atomic_write(&dir.join("servers.json"), &body)
 }
 
-/// Gömülü jar'ı mods klasörüne yazar; içerik aynıysa dokunmaz. Eski PClient kopyaları kaldırılır.
+/// Profilin Minecraft sürümü için gömülü jar'ı mods klasörüne yazar; içerik aynıysa dokunmaz.
+/// Eski PClient kopyaları kaldırılır.
 fn install(root: &Path, profile: &crate::model::Profile) -> Result<()> {
+    let jar = jar_for(&profile.version).context("PClient bu Minecraft sürümü için hazır değil.")?;
     let mods = crate::mods::directory(root, profile)?.join("mods");
     fs::create_dir_all(&mods)?;
     for entry in fs::read_dir(&mods)? {
@@ -581,8 +593,8 @@ fn install(root: &Path, profile: &crate::model::Profile) -> Result<()> {
         }
     }
     let target = mods.join(JAR_NAME);
-    if fs::read(&target).ok().as_deref() != Some(JAR) {
-        crate::profiles::atomic_write(&target, JAR).context("PClient yazılamadı")?;
+    if fs::read(&target).ok().as_deref() != Some(jar) {
+        crate::profiles::atomic_write(&target, jar).context("PClient yazılamadı")?;
     }
     Ok(())
 }
@@ -626,6 +638,33 @@ mod tests {
         install(&root, &profile).unwrap();
         assert!(game_dir(&root).join("mods").join(JAR_NAME).is_file());
         assert!(!root.join("instances").join(PROFILE_ID.to_string()).exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Gömülü jar'ın fabric.mod.json'undaki Minecraft koşulu (ör. "~1.21.11").
+    fn minecraft_range(jar: &[u8]) -> String {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(jar)).unwrap();
+        let json: serde_json::Value = serde_json::from_reader(zip.by_name("fabric.mod.json").unwrap()).unwrap();
+        json["depends"]["minecraft"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn each_ready_release_bundles_the_jar_built_for_it() {
+        assert_eq!(minecraft_range(jar_for("26.3").unwrap()), "~26.3");
+        assert_eq!(minecraft_range(jar_for("1.21.11").unwrap()), "~1.21.11");
+        assert!(jar_for("1.20.1").is_none());
+        for r in RELEASES {
+            assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);
+        }
+    }
+
+    #[test]
+    fn installing_a_1_21_11_profile_writes_the_1_21_11_jar() {
+        let root = temp();
+        install(&root, &profile_for(MINECRAFT)).unwrap();
+        install(&root, &profile_for("1.21.11")).unwrap();
+        let written = fs::read(game_dir(&root).join("mods").join(JAR_NAME)).unwrap();
+        assert_eq!(minecraft_range(&written), "~1.21.11");
         fs::remove_dir_all(root).unwrap();
     }
 
