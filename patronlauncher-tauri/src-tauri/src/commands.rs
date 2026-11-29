@@ -194,6 +194,39 @@ pub async fn profile_statuses(
     .await
     .map_err(|e| e.to_string())
 }
+/// Başka launcher'ın Minecraft klasörünü tarar (salt okunur). `path` yoksa `%APPDATA%\.minecraft`;
+/// o da yoksa `None`.
+#[tauri::command]
+pub async fn import_scan(path: Option<String>) -> Result<Option<crate::import::Scan>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = match path {
+            Some(path) => Some(crate::import::locate(std::path::Path::new(&path)).map_err(|e| format!("{e:#}"))?),
+            None => crate::import::default_source(),
+        };
+        source
+            .map(|s| crate::import::scan(&s).map_err(|e| format!("{e:#}")))
+            .transpose()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn import_start(
+    state: tauri::State<'_, CoreService>,
+    source: String,
+    pclient: bool,
+    profile_version: Option<String>,
+    packs: bool,
+) -> Result<Reply, String> {
+    state
+        .call(Action::Import {
+            source,
+            pclient,
+            profile_version,
+            packs,
+        })
+        .await
+}
 #[tauri::command]
 pub async fn create_profile(
     state: tauri::State<'_, CoreService>,

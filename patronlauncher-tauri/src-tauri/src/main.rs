@@ -111,6 +111,8 @@ fn main() {
             commands::list_version_catalog,
             commands::list_profiles,
             commands::create_profile,
+            commands::import_scan,
+            commands::import_start,
             commands::create_wizard_profile,
             commands::rename_profile,
             commands::copy_profile,

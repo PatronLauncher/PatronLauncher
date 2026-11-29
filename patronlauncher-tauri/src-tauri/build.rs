@@ -24,6 +24,8 @@ fn main() {
             "list_version_catalog",
             "list_profiles",
             "create_profile",
+            "import_scan",
+            "import_start",
             "create_wizard_profile",
             "rename_profile",
             "copy_profile",

@@ -88,6 +88,7 @@ pub enum Event {
     JavaChecked(Result<JavaStatus, String>),
     JavaInstalled(Result<JavaStatus, String>),
     News(Result<Vec<crate::news::Article>, String>),
+    Imported(Result<crate::import::Summary, String>),
 }
 pub struct App {
     pub(super) root: PathBuf,
@@ -136,6 +137,8 @@ pub struct App {
     warm_checked: Instant,
     /// Ayarlar ekranındaki "Oyunu önceden hazırla" (kaydedilene kadar).
     warm_start: bool,
+    /// Son içe aktarmanın özeti (yeni içe aktarma başlarken silinir).
+    import_result: Option<crate::import::Summary>,
 }
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
@@ -219,6 +222,7 @@ impl App {
             warm_at: Some(Instant::now() + Duration::from_secs(5)),
             warm_checked: Instant::now(),
             warm_start,
+            import_result: None,
         };
         if recovered {
             app.status("Profil ve hesap kayıtları kurtarma kopyasından okundu. Bozuk asıl dosya korunuyor.".into());
@@ -548,6 +552,24 @@ impl App {
                     Event::JavaInstalled(result) => {
                         self.busy = false;
                         self.handle_java(result, true);
+                    }
+                    Event::Imported(result) => {
+                        self.busy = false;
+                        match result {
+                            Ok(summary) => {
+                                self.status(if summary.cancelled {
+                                    "İçe aktarma iptal edildi; tamamlanan öğeler korundu.".into()
+                                } else {
+                                    format!(
+                                        "İçe aktarma tamamlandı: {} dünya, {} sunucu, {} ekran görüntüsü.",
+                                        summary.worlds, summary.servers, summary.screenshots
+                                    )
+                                });
+                                self.import_result = Some(summary);
+                                self.warm_at = Some(Instant::now() + Duration::from_secs(5));
+                            }
+                            Err(e) => self.status(e),
+                        }
                     }
                 }
             }
@@ -1322,6 +1344,7 @@ impl App {
             java_status: self.java_status.clone(),
             news_loading: self.news_loading,
             news_error: self.news_error,
+            import_result: self.import_result.clone(),
         }
     }
     fn reply(&self, include_news: bool) -> super::types::Reply {
@@ -1674,6 +1697,76 @@ impl App {
                 return Ok(self.reply(false));
             }
             Action::Read | Action::Cancel | Action::News { .. } => unreachable!(),
+            Action::Import {
+                source,
+                pclient,
+                profile_version,
+                packs,
+            } => {
+                if !pclient && profile_version.is_none() {
+                    return Err("İçe aktarılacak bir hedef seç.".into());
+                }
+                let source = crate::import::locate(std::path::Path::new(&source)).map_err(|e| format!("{e:#}"))?;
+                let scan = crate::import::scan(&source).map_err(|e| format!("{e:#}"))?;
+                const MB: u64 = 1024 * 1024;
+                let targets = u64::from(pclient) + u64::from(profile_version.is_some());
+                let need = crate::import::required_bytes(&scan, packs) * targets + 500 * MB;
+                if let Some(free) = crate::import::free_bytes(&self.root)
+                    && free < need
+                {
+                    return Err(format!("Diskte yeterli yer yok: {} MB daha gerekiyor.", (need - free).div_ceil(MB)));
+                }
+                let profile = match profile_version {
+                    Some(id) => {
+                        let version = self.version(&id)?;
+                        let profile = Profile {
+                            appearance: Default::default(),
+                            kind: model::ProfileKind::Custom,
+                            id: Uuid::new_v4(),
+                            name: "Minecraft (içe aktarıldı)".into(),
+                            version: version.id.clone(),
+                            loader: Default::default(),
+                            loader_version: None,
+                        };
+                        let next = crate::profile_creation::persist(&self.root, &self.state, profile.clone())
+                            .map_err(|e| format!("{e:#}"))?;
+                        self.state = next;
+                        self.revision += 1;
+                        self.selected_version = Some(version);
+                        Some(profile)
+                    }
+                    None => None,
+                };
+                if pclient {
+                    // Bekleyen hazır oyun eski dünya/sunucu listesiyle devralınmasın; içe aktarma bitince yeniden hazırlanır.
+                    crate::warm::interrupt();
+                    crate::warm::discard();
+                }
+                let plan = crate::import::Plan {
+                    source: source.to_string_lossy().into_owned(),
+                    pclient,
+                    profile: profile.as_ref().map(|p| p.id),
+                    packs,
+                };
+                self.import_result = None;
+                self.busy = true;
+                self.cancel = Arc::new(AtomicBool::new(false));
+                let cancel = self.cancel.clone();
+                let root = self.root.clone();
+                let tx = self.tx.clone();
+                let lease = self._instance_lock.clone();
+                self.status("İçe aktarma başladı…".into());
+                std::thread::spawn(move || {
+                    let _lease = lease;
+                    let status_tx = tx.clone();
+                    let result = crate::import::run(&root, &plan, profile.as_ref(), &cancel, |s| {
+                        let _ = status_tx.send(Event::Status(s));
+                    })
+                    .map_err(|e| format!("{e:#}"));
+                    let _ = tx.send(Event::Imported(result));
+                });
+                return Ok(self.reply(false));
+            }
             Action::Versions { .. } => {
                 job_expected = true;
                 Message::Refresh
@@ -2251,6 +2344,80 @@ mod tests {
         app._instance_lock = Some(Arc::new(super::super::lock::acquire(&app.root).unwrap()));
         app
     }
+    fn import_source() -> std::path::PathBuf {
+        let src = crate::import::tests::temp("core-src");
+        crate::import::tests::put(&src.join("saves/World/level.dat"), b"level");
+        src
+    }
+    fn import_action(src: &std::path::Path, pclient: bool, version: Option<&str>) -> super::super::types::Action {
+        super::super::types::Action::Import {
+            source: src.to_string_lossy().into(),
+            pclient,
+            profile_version: version.map(String::from),
+            packs: false,
+        }
+    }
+    fn finish_import(app: &mut App) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while app.busy && Instant::now() < deadline {
+            app.update(Message::Tick);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!app.busy, "içe aktarma bitmedi");
+    }
+    #[test]
+    fn import_refused_while_game_running() {
+        let src = import_source();
+        let mut app = command_fixture();
+        app.running = true;
+        assert!(app.dispatch(import_action(&src, true, None)).is_err());
+        assert!(app.dispatch(import_action(&src, false, None)).is_err(), "hedefsiz içe aktarma reddedilir");
+        app.running = false;
+        assert!(app.dispatch(import_action(&src, false, None)).is_err(), "hedefsiz içe aktarma reddedilir");
+        assert!(app.import_result.is_none());
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(src).unwrap();
+    }
+    #[test]
+    fn import_creates_profile_and_reports_summary() {
+        let src = import_source();
+        let mut app = command_fixture();
+        app.dispatch(import_action(&src, false, Some("1.21.11"))).unwrap();
+        let profile = app.state.profiles.iter().find(|p| p.name == "Minecraft (içe aktarıldı)").cloned().unwrap();
+        assert_eq!(profile.version, "1.21.11");
+        assert_eq!(profile.loader, model::Loader::Vanilla);
+        finish_import(&mut app);
+        assert_eq!(app.import_result.as_ref().map(|s| s.worlds), Some(1));
+        assert!(profiles::dir(&app.root, &profile).join("saves/World/level.dat").is_file());
+        assert_eq!(State::load(&app.root).unwrap().profiles.len(), 1, "profil kaydedildi");
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(src).unwrap();
+    }
+    #[test]
+    fn import_into_pclient_discards_warm_game() {
+        let _serial = crate::warm::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        crate::warm::wait_idle(std::time::Duration::from_secs(10), &AtomicBool::new(false));
+        let src = import_source();
+        let mut app = command_fixture();
+        crate::warm::store(crate::warm::WarmGame::new(
+            crate::warm::tests::waiting_process(),
+            crate::warm::tests::key(97),
+            crate::warm::tests::profile(),
+        ));
+        app.dispatch(import_action(&src, true, None)).unwrap();
+        assert!(!crate::warm::exists(), "eski sunucu listesiyle bekleyen oyun devralınmasın");
+        finish_import(&mut app);
+        assert!(crate::pclient::game_dir(&app.root).join("saves/World/level.dat").is_file());
+        assert!(app.warm_at.is_some(), "içe aktarmadan sonra yeniden hazırlanır");
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(src).unwrap();
+    }
     #[test]
     fn configured_profile_is_published_only_after_worker_completion() {
         use super::super::types::Action;
@@ -2745,6 +2912,7 @@ mod tests {
             warm_at: None,
             warm_checked: Instant::now(),
             warm_start: false,
+            import_result: None,
         }
     }
 

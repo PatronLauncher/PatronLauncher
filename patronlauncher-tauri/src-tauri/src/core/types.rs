@@ -37,6 +37,8 @@ pub struct Snapshot {
     pub java_status: Option<JavaStatus>,
     pub news_loading: bool,
     pub news_error: bool,
+    /// Son içe aktarmanın özeti; içe aktarma sürerken ya da hiç yapılmadıysa yok.
+    pub import_result: Option<crate::import::Summary>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Reply {
@@ -102,6 +104,13 @@ pub enum Action {
         completion: tokio::sync::oneshot::Sender<Result<(), String>>,
     },
     Read,
+    /// Başka launcher'ın klasöründen içe aktarma (PClient ve/veya yeni vanilla profil).
+    Import {
+        source: String,
+        pclient: bool,
+        profile_version: Option<String>,
+        packs: bool,
+    },
     Versions {
         refresh: bool,
     },
