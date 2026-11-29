@@ -132,7 +132,9 @@ public final class Game26 implements Game {
 	}
 
 	@Override public void connect(String address, ScreenRef parent) {
-		ConnectScreen.startConnecting(Screens26.unwrap(parent), mc(), ServerAddress.parseString(address),
+		// Ebeveyn verilmezse (hazır oyuna "sunucuya katıl") geri dönüş o anki ekrana olur.
+		var back = Screens26.unwrap(parent);
+		ConnectScreen.startConnecting(back != null ? back : mc().gui.screen(), mc(), ServerAddress.parseString(address),
 			new ServerData(address, address, ServerData.Type.OTHER), false, null);
 	}
 
@@ -254,6 +256,13 @@ public final class Game26 implements Game {
 	@Override public PlayerModel playerModel() { return new PlayerModel26(); }
 
 	@Override public void quit() { mc().stop(); }
+
+	@Override public void showWindow() {
+		long window = mc().getWindow().handle();
+		org.lwjgl.sdl.SDLVideo.SDL_ShowWindow(window);
+		org.lwjgl.sdl.SDLVideo.SDL_RaiseWindow(window);
+		mc().getSoundManager().refreshCategoryVolume(net.minecraft.sounds.SoundSource.MASTER);
+	}
 
 	@Override public PlayerView player() {
 		var p = mc().player;

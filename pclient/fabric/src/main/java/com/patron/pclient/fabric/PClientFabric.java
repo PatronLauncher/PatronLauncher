@@ -19,5 +19,6 @@ public final class PClientFabric implements ClientModInitializer {
 		Platform26.install();
 		version = FabricLoader.getInstance().getModContainer(ID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		PClientCore.init(Modules26.create());
+		com.patron.pclient.platform.WarmStart.start(System.in);
 	}
 }

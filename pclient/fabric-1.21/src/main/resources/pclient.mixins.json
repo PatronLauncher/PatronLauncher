@@ -28,7 +28,9 @@
 		"RenderLimitMixins$TabList",
 		"RenderLimitMixins$Toasts",
 		"RenderLimitMixins$Totem",
-		"ScreenEffectRendererMixin"
+		"ScreenEffectRendererMixin",
+		"SoundVolumeMixin",
+		"WindowMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

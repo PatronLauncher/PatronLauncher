@@ -136,7 +136,9 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void connect(String address, ScreenRef parent) {
-		ConnectScreen.startConnecting(Screens121.unwrap(parent), mc(), ServerAddress.parseString(address),
+		// Ebeveyn verilmezse (hazır oyuna "sunucuya katıl") geri dönüş o anki ekrana olur.
+		var back = Screens121.unwrap(parent);
+		ConnectScreen.startConnecting(back != null ? back : mc().screen, mc(), ServerAddress.parseString(address),
 			new ServerData(address, address, ServerData.Type.OTHER), false, null);
 	}
 
@@ -258,6 +260,15 @@ public final class Game121 implements Game {
 	@Override public PlayerModel playerModel() { return new PlayerModel121(); }
 
 	@Override public void quit() { mc().stop(); }
+
+	@Override public void showWindow() {
+		var window = mc().getWindow();
+		org.lwjgl.glfw.GLFW.glfwShowWindow(window.handle());
+		org.lwjgl.glfw.GLFW.glfwFocusWindow(window.handle());
+		// Gizli pencere pencereli açılır; tam ekran isteniyorsa şimdi uygulanır.
+		if (mc().options.fullscreen().get() && !window.isFullscreen()) window.toggleFullScreen();
+		mc().getSoundManager().refreshCategoryVolume(net.minecraft.sounds.SoundSource.MASTER);
+	}
 
 	@Override public PlayerView player() {
 		var p = mc().player;

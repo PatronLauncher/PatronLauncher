@@ -3,6 +3,7 @@ package com.patron.pclient.mixin;
 import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import com.patron.pclient.config.PClientConfig;
 import com.patron.pclient.platform.Hooks;
+import com.patron.pclient.platform.WarmStart;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +26,10 @@ public abstract class FramerateLimitTrackerMixin {
 		if (getThrottleReason() == FramerateLimitTracker.FramerateThrottleReason.OUT_OF_LEVEL_MENU)
 			cir.setReturnValue(Hooks.menuFramerate(framerateLimit, pclient$refreshRate()));
 		PClientConfig c = PClientConfig.get();
+		if (WarmStart.hidden()) {
+			cir.setReturnValue(WarmStart.HIDDEN_FPS);
+			return;
+		}
 		if (c.backgroundFpsLimit && !Minecraft.getInstance().isWindowActive())
 			cir.setReturnValue(Math.min(cir.getReturnValueI(), c.backgroundFps));
 	}
