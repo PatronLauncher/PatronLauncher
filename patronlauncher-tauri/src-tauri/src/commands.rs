@@ -197,15 +197,31 @@ pub async fn profile_statuses(
 /// Başka launcher'ın Minecraft klasörünü tarar (salt okunur). `path` yoksa `%APPDATA%\.minecraft`;
 /// o da yoksa `None`.
 #[tauri::command]
-pub async fn import_scan(path: Option<String>) -> Result<Option<crate::import::Scan>, String> {
+pub async fn import_scan(
+    state: tauri::State<'_, CoreService>,
+    path: Option<String>,
+) -> Result<Option<crate::import::Scan>, String> {
+    let releases: Vec<String> = state
+        .call(Action::Read)
+        .await?
+        .state
+        .versions
+        .into_iter()
+        .filter(|v| v.kind == "release")
+        .map(|v| v.id)
+        .collect();
     tauri::async_runtime::spawn_blocking(move || {
         let source = match path {
             Some(path) => Some(crate::import::locate(std::path::Path::new(&path)).map_err(|e| format!("{e:#}"))?),
             None => crate::import::default_source(),
         };
-        source
+        let mut scan = source
             .map(|s| crate::import::scan(&s).map_err(|e| format!("{e:#}")))
-            .transpose()
+            .transpose()?;
+        if let Some(scan) = &mut scan {
+            scan.suggested_version = crate::import::resolve_version(scan.last_version.as_deref(), &releases);
+        }
+        Ok(scan)
     })
     .await
     .map_err(|e| e.to_string())?

@@ -18,7 +18,7 @@ import {
   t,
   type Language,
 } from "./i18n";
-import LanguageGrid from "./components/LanguageGrid";
+import SetupWizard from "./components/SetupWizard";
 import Portal from "./pclient/Portal";
 import { ambience, ambienceLayers, type AmbienceLayer } from "./ambience";
 import { useSyncExternalStore } from "react";
@@ -89,6 +89,8 @@ export interface Appearance {
   ui_mode: UiMode;
   /** null: oyuncuya henüz sorulmadı (PClient'a ilk girişte sorulur). */
   startup_ui: StartupUi | null;
+  /** İlk açılış kurulumu sürüyor (dil seçildi; klasör/içe aktarma adımları kaldı). */
+  setup_pending: boolean;
 }
 export const skins = [
   ["patron", msg("Patron Kırmızı")],
@@ -140,6 +142,7 @@ const defaults: Appearance = {
   music: musicDefaults,
   ui_mode: "launcher",
   startup_ui: null,
+  setup_pending: false,
 };
 const isUiMode = (v: unknown): v is UiMode => v === "launcher" || v === "pclient";
 /** Açılış tercihi sabit bir arayüz ise o arayüzle başlanır; aksi halde son kullanılan kalır. */
@@ -186,6 +189,7 @@ function normalize(raw: any): Appearance | null {
       "restore_on_exit",
       "home_on_launch",
       "server_panel_collapsed",
+      "setup_pending",
     ].every(
       (k) => typeof v[k] === "boolean",
     ) &&
@@ -714,23 +718,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {loaded && !prefs.language && (
-        <div className="language-onboarding" role="dialog" aria-modal="true" aria-label={t("Dilini seç")}>
-          <div className="language-onboarding-card">
-            <img src={logo} alt="" />
-            <h2>{t("PatronLauncher’a hoş geldin")}</h2>
-            <p className="lbl">
-              {t("Başlamak için launcher dilini seç. Daha sonra Ayarlar › Genel bölümünden değiştirebilirsin.")}
-            </p>
-            <LanguageGrid value={language} onChange={setDraft} />
-            <button
-              className="btn primary language-continue"
-              onClick={() => update({ language: draft })}
-            >
-              {t("Devam et")} →
-            </button>
-          </div>
-        </div>
+      {loaded && (!prefs.language || prefs.setup_pending) && (
+        <SetupWizard
+          language={language}
+          chosen={prefs.language}
+          setDraft={setDraft}
+          save={(p) => update(p)}
+        />
       )}
       {drawer && (
         <div className="appearance-drawer-host">

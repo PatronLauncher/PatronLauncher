@@ -66,6 +66,37 @@ export interface Snapshot {
   java_status: JavaStatus | null;
   news_loading: boolean;
   news_error: boolean;
+  /** Son içe aktarmanın özeti; sürerken ya da hiç yapılmadıysa null. */
+  import_result?: ImportSummary | null;
+}
+/** Başka launcher'dan içe aktarma özeti. */
+export interface ImportSummary {
+  worlds: number;
+  renamed: number;
+  servers: number;
+  screenshots: number;
+  packs: number;
+  options: boolean;
+  servers_unreadable: boolean;
+  cancelled: boolean;
+}
+/** Taranan Minecraft klasörü (salt okunur). */
+export interface ImportScan {
+  path: string;
+  worlds: { folder: string; bytes: number }[];
+  servers: number;
+  options: boolean;
+  screenshots: number;
+  screenshots_bytes: number;
+  packs_bytes: number;
+  last_version: string | null;
+  suggested_version: string | null;
+}
+export interface DataFolder {
+  path: string;
+  default_path: string;
+  /** Hesap ve profil yok: veri klasörü değiştirilebilir. */
+  fresh: boolean;
 }
 export interface Reply {
   state: Snapshot;
@@ -157,6 +188,7 @@ export interface CommandArgs {
   pclient_install: Record<string, never>;
   join_server: { id: string; pclient?: boolean };
   cancel_operation: Record<string, never>;
+  import_start: { source: string; pclient: boolean; profileVersion: string | null; packs: boolean };
   backup_profile: Record<string, never>;
   restore_profile: { confirmed: boolean };
   recover_profiles: Record<string, never>;

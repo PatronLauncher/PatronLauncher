@@ -23,6 +23,8 @@ pub struct Scan {
     pub screenshots_bytes: u64,
     pub packs_bytes: u64,
     pub last_version: Option<String>,
+    /// Yeni profil için önerilen sürüm (komut, launcher'ın sürüm listesiyle doldurur).
+    pub suggested_version: Option<String>,
 }
 
 /// Bağlantı (symlink/junction) değil, gerçek bir klasör mü.
@@ -114,6 +116,7 @@ pub fn scan(source: &Path) -> Result<Scan> {
         screenshots_bytes: shots.iter().map(|e| e.metadata().map(|m| m.len()).unwrap_or(0)).sum(),
         packs_bytes,
         last_version: last_version_id(source),
+        suggested_version: None,
     })
 }
 

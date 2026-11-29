@@ -16,6 +16,8 @@ import { paths } from "../icons";
 import { Select, Toggle } from "./Controls";
 import Icon from "./Icon";
 import LanguageGrid from "./LanguageGrid";
+import ImportPanel from "./ImportPanel";
+import Modal from "./Modal";
 import { JavaCard } from "./Management";
 import { MusicSettings } from "./MusicPlayer";
 import wordmark from "../assets/patronlauncher3transparent-cropped.png";
@@ -221,7 +223,8 @@ export default function SettingsPage({
   const { prefs, update, preview, error, language, switchUi } = useAppearance();
   const [category, setCategory] = useState<Category>("game"),
     [query, setQuery] = useState(""),
-    [confirmReset, setConfirmReset] = useState(false);
+    [confirmReset, setConfirmReset] = useState(false),
+    [importing, setImporting] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     content.current?.scrollTo({ top: 0 });
@@ -363,6 +366,20 @@ export default function SettingsPage({
       title: t("Açılış arayüzü"),
       description: t("Launcher her açıldığında hangi arayüzle başlayacağını seç."),
       body: <StartupUiChoice />,
+    },
+    {
+      id: "import",
+      category: "general",
+      icon: "folder",
+      title: t("Başka launcher'dan içe aktar"),
+      description: t(
+        "Resmi launcher, TLauncher, Lunar ya da Prism gibi bir launcher'daki dünyalarını, sunucularını ve tuş ayarlarını kopyala. Eski dosyalar olduğu gibi kalır.",
+      ),
+      body: (
+        <button className="btn" disabled={disabled || s.running} onClick={() => setImporting(true)}>
+          {t("İçe aktar")}
+        </button>
+      ),
     },
     {
       id: "language",
@@ -590,6 +607,11 @@ export default function SettingsPage({
   );
   return (
     <div className="settings-shell">
+      {importing && (
+        <Modal title={t("Başka launcher'dan içe aktar")} close={() => setImporting(false)}>
+          <ImportPanel finish={() => setImporting(false)} finishLabel={t("Kapat")} />
+        </Modal>
+      )}
       <aside className="settings-nav">
         <label className="settings-search">
           <Icon name="search" />

@@ -194,3 +194,31 @@ main{overflow-x:hidden}
 .activity-log p{padding:8px 12px;border-left:3px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:8px;background:color-mix(in srgb,var(--text) 3%,transparent);overflow-wrap:anywhere;animation:in .35s calc(var(--i)*25ms) both}
 
 :root[data-motion="off"] .settings-tab:hover,:root[data-motion="off"] .storage-folder:hover,:root[data-motion="off"] .storage-profile:hover,:root[data-motion="off"] .language-choice:hover,:root[data-motion="off"] .window-controls button:hover{transform:none!important}
+/* İlk açılış kurulumu ve içe aktarma */
+.setup-card{text-align:left;max-width:680px}
+.setup-card>img,.setup-card>h2{display:block;text-align:center;margin-left:auto;margin-right:auto}
+.setup-card>.lbl{text-align:center}
+.setup-steps{display:flex;gap:8px;justify-content:center;list-style:none;margin:0 0 14px;padding:0;font-size:12px;color:var(--muted)}
+.setup-steps li{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+.setup-steps li span{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--panel2);font-weight:700;font-size:11px}
+.setup-steps li.active{color:var(--text);border-color:var(--brand)}
+.setup-steps li.active span,.setup-steps li.done span{background:var(--brand);color:var(--ink)}
+.setup-folders,.import-options{display:grid;gap:10px;margin:14px 0}
+.import-choice{display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer}
+.import-choice strong{font-size:14px}
+.import-choice span{font-size:12px;color:var(--muted)}
+.import-choice code,.import-source code{font-size:12px;word-break:break-all;color:var(--muted)}
+.import-choice.active{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--panel))}
+.import-choice:disabled{opacity:.6;cursor:default}
+.import-panel{display:grid;gap:12px;text-align:left}
+.import-source{display:grid;gap:4px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.import-panel>.btn{justify-self:start}
+.import-targets{display:grid;gap:8px;font-size:13px}
+.import-targets label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.import-progress{display:flex;align-items:center;gap:10px;font-size:13px}
+.import-spinner{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--brand);animation:import-spin .8s linear infinite}
+@keyframes import-spin{to{transform:rotate(360deg)}}
+.import-error{color:#ff6b6b;font-size:13px;margin:0}
+.import-result{display:grid;gap:6px}
+.import-result ul{margin:0;padding-left:18px;font-size:13px}
+.import-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
