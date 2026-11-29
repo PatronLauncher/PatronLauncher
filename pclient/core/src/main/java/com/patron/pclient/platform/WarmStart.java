@@ -21,6 +21,8 @@ public final class WarmStart {
 
 	private static volatile boolean warm, hidden;
 	private static boolean warmAnnounced, readyAnnounced;
+	/** Menü yüklenmeden gelen "SHOW server": menüye ulaşınca bağlanılır (yükleme sonu ana menüyü açar). */
+	private static String pendingServer;
 
 	private WarmStart() {}
 
@@ -30,6 +32,7 @@ public final class WarmStart {
 		hidden = warmStart;
 		warmAnnounced = false;
 		readyAnnounced = false;
+		pendingServer = null;
 	}
 
 	/** Pencere henüz gösterilmedi (gizli oluşturulur, ses ve kare hızı kısılır). */
@@ -68,13 +71,28 @@ public final class WarmStart {
 				hidden = false;
 				Platform.game().showWindow();
 			}
-			if (!server.isEmpty()) Platform.game().connect(server, null);
+			if (server.isEmpty()) return;
+			if (menuReached()) Platform.game().connect(server, null);
+			else pendingServer = server;
 		});
 	}
 
 	/** Launcher gitti: oyun hâlâ gizliyse kimse göremeyeceği için kapanır; oynanıyorsa sürer. */
 	public static void endOfInput() {
 		if (warm && hidden) Platform.game().execute(() -> Platform.game().quit());
+	}
+
+	private static synchronized boolean menuReached() { return warmAnnounced || readyAnnounced; }
+
+	/** Menüye ulaşıldıysa bekleyen sunucuya bağlanır (oyun iş parçacığında, her açılış tikinde çağrılır). */
+	public static void connectPending() {
+		String server;
+		synchronized (WarmStart.class) {
+			if (pendingServer == null || !(warmAnnounced || readyAnnounced)) return;
+			server = pendingServer;
+			pendingServer = null;
+		}
+		Platform.game().connect(server, null);
 	}
 
 	/**

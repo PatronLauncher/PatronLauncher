@@ -553,6 +553,12 @@ pub fn inputs_fingerprint(root: &Path) -> String {
     hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Önceden hazırlamaya uygun mu: seçili sürüm için PClient kurulu ve en az bir kez açılmış (oyun ayar dosyası var).
+/// PClient'ı hiç kullanmamış birine arka planda indirme ya da gizli oyun açılmaz.
+pub fn warm_ready(root: &Path) -> bool {
+    installed(root, selected(root).minecraft) && game_dir(root).join("options.txt").is_file()
+}
+
 /// Oyunun açılışta okumadığı yan dosyalar (sunucu listesi, destek bağlantıları); hazır oyun devralınırken yenilenir.
 pub fn write_side_files(root: &Path) {
     if let Err(error) = write_servers(root) {
@@ -666,6 +672,22 @@ mod tests {
         let root = std::env::temp_dir().join(format!("patronlauncher-pclient-{}", Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    #[test]
+    fn warm_needs_installed_and_played_pclient() {
+        let root = temp();
+        assert!(!warm_ready(&root));
+        let mc = selected(&root).minecraft;
+        let versions = root.join("minecraft").join("versions").join(mc);
+        fs::create_dir_all(&versions).unwrap();
+        fs::write(versions.join(format!("{mc}.jar")), b"x").unwrap();
+        fs::create_dir_all(game_dir(&root).join("mods")).unwrap();
+        fs::write(game_dir(&root).join("mods").join(JAR_NAME), b"x").unwrap();
+        assert!(!warm_ready(&root), "PClient hiç açılmadıysa önceden hazırlanmaz");
+        fs::write(game_dir(&root).join("options.txt"), b"x").unwrap();
+        assert!(warm_ready(&root));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

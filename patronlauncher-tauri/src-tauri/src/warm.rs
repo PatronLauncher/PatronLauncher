@@ -68,6 +68,10 @@ impl WarmGame {
 
 static SLOT: Mutex<Option<WarmGame>> = Mutex::new(None);
 static PREPARING: AtomicBool = AtomicBool::new(false);
+/// Süren hazırlığın iptal bayrağı (başka bir iş başlarken kesilir).
+static PREP_CANCEL: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+/// Kapanması beklenen hazır oyun sayısı: kapanana kadar mod dosyalarını tutar.
+static CLOSING: AtomicU32 = AtomicU32::new(0);
 static FAILURES: AtomicU32 = AtomicU32::new(0);
 
 /// Hazır oyunu saklar; önceki varsa kapatılır.
@@ -148,21 +152,46 @@ pub fn failures() -> u32 {
     FAILURES.load(Ordering::Relaxed)
 }
 
-/// Hazırlık başlarken çağrılır; zaten bir hazırlık sürüyorsa false.
-pub fn begin_preparing() -> bool {
+/// Hazırlık başlarken (iş parçacığı açılmadan, çekirdekte) çağrılır; hazırlığın iptal bayrağını döner.
+/// Zaten bir hazırlık sürüyorsa None.
+pub fn begin_preparing() -> Option<Arc<AtomicBool>> {
     PREPARING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_ok()
+        .ok()?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    if let Ok(mut slot) = PREP_CANCEL.lock() {
+        *slot = Some(cancel.clone());
+    }
+    Some(cancel)
 }
 
 pub fn end_preparing() {
+    if let Ok(mut slot) = PREP_CANCEL.lock() {
+        *slot = None;
+    }
     PREPARING.store(false, Ordering::Release);
 }
 
-/// Süren bir hazırlık bitene kadar (en fazla `timeout`) bekler: iki hazırlık aynı dosyalara yazmasın.
-pub fn wait_idle(timeout: Duration) {
+/// Başka bir iş başlıyor: süren hazırlık bir sonraki adımında durur.
+pub fn interrupt() {
+    if let Some(cancel) = PREP_CANCEL.lock().ok().and_then(|slot| slot.clone()) {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Kapanmakta olan hazır oyun var mı (mod dosyalarını hâlâ tutuyor olabilir).
+pub fn closing() -> bool {
+    CLOSING.load(Ordering::Acquire) > 0
+}
+
+/// Süren hazırlık ve kapanan hazır oyunlar bitene kadar (en fazla `timeout`, `cancel` gelene kadar) bekler:
+/// iki hazırlık aynı dosyalara yazmasın, kapanan oyunun tuttuğu mod dosyaları değiştirilmesin.
+pub fn wait_idle(timeout: Duration, cancel: &AtomicBool) {
     let deadline = Instant::now() + timeout;
-    while PREPARING.load(Ordering::Acquire) && Instant::now() < deadline {
+    while (PREPARING.load(Ordering::Acquire) || closing())
+        && !cancel.load(Ordering::Relaxed)
+        && Instant::now() < deadline
+    {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -184,16 +213,17 @@ fn close(mut game: WarmGame, wait: bool) {
         let _ = writeln!(stdin, "QUIT");
         let _ = stdin.flush();
     }
+    CLOSING.fetch_add(1, Ordering::AcqRel);
     let mut finish = move || {
         let deadline = Instant::now() + QUIT_GRACE;
-        while Instant::now() < deadline {
-            if !matches!(game.child.try_wait(), Ok(None)) {
-                return;
-            }
+        while Instant::now() < deadline && matches!(game.child.try_wait(), Ok(None)) {
             std::thread::sleep(Duration::from_millis(100));
         }
-        let _ = game.child.kill();
+        if matches!(game.child.try_wait(), Ok(None)) {
+            let _ = game.child.kill();
+        }
         let _ = game.child.wait();
+        CLOSING.fetch_sub(1, Ordering::AcqRel);
     };
     if wait {
         finish();
@@ -339,16 +369,48 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn interrupt_cancels_running_preparation() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let cancel = begin_preparing().expect("hazırlık başlar");
+        assert!(!cancel.load(Ordering::Relaxed));
+        interrupt();
+        assert!(cancel.load(Ordering::Relaxed));
+        end_preparing();
+    }
+
+    #[test]
+    fn wait_idle_stops_when_play_is_cancelled() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let _prep = begin_preparing().unwrap();
+        let cancelled = AtomicBool::new(true);
+        let started = Instant::now();
+        wait_idle(Duration::from_secs(10), &cancelled);
+        assert!(started.elapsed() < Duration::from_secs(2));
+        end_preparing();
+    }
+
+    #[test]
+    fn wait_idle_waits_for_a_closing_game() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let game = WarmGame::new(waiting_process(), key(3), profile());
+        let pid = game.child.id();
+        store(game);
+        discard();
+        wait_idle(Duration::from_secs(10), &AtomicBool::new(false));
+        assert!(process_gone(pid, Duration::from_millis(300)), "eski oyun kapanmadan beklemek bitti");
+    }
+
+    #[test]
     fn wait_idle_returns_after_preparing_ends() {
         let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        assert!(begin_preparing());
-        assert!(!begin_preparing());
+        assert!(begin_preparing().is_some());
+        assert!(begin_preparing().is_none());
         let ender = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(200));
             end_preparing();
         });
         let started = Instant::now();
-        wait_idle(Duration::from_secs(10));
+        wait_idle(Duration::from_secs(10), &AtomicBool::new(false));
         assert!(started.elapsed() >= Duration::from_millis(150));
         assert!(started.elapsed() < Duration::from_secs(5));
         ender.join().unwrap();

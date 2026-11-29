@@ -528,7 +528,10 @@ impl App {
                     Event::Finished(result) => {
                         self.busy = false;
                         self.running = false;
-                        self.warm_at = Some(Instant::now() + Duration::from_secs(5));
+                        // Çöken oyunun günlüğü yeni hazırlıkla silinmesin: yalnızca başarılı kapanıştan sonra.
+                        if result.is_ok() {
+                            self.warm_at = Some(Instant::now() + Duration::from_secs(5));
+                        }
                         self.game_ready = false;
                         crate::discord::game_stopped();
                         crate::patron_account::game_stopped();
@@ -979,11 +982,11 @@ impl App {
             return;
         }
         self.warm_checked = now;
-        if crate::warm::preparing() {
+        if crate::warm::preparing() || crate::warm::closing() {
             return;
         }
         crate::warm::reap();
-        if self.load_failed || !self.state.warm_enabled() {
+        if self.load_failed || !self.state.warm_enabled() || !crate::pclient::warm_ready(&self.root) {
             crate::warm::discard();
             return;
         }
@@ -998,7 +1001,7 @@ impl App {
             }
             return;
         }
-        let (Some(at), Some(_)) = (self.warm_at, key) else {
+        let (Some(at), Some(key)) = (self.warm_at, key) else {
             return;
         };
         if now < at || crate::warm::failures() >= 2 {
@@ -1008,24 +1011,27 @@ impl App {
         let Some(version) = self.versions.iter().find(|v| v.id == minecraft).cloned() else {
             return;
         };
+        // Hazırlık bayrağı iş parçacığından önce kalkar: arada basılan "Oyna" onu bekler.
+        let Some(cancel) = crate::warm::begin_preparing() else {
+            return;
+        };
         self.warm_at = None;
         let root = self.root.clone();
         let mut state = self.state.clone();
         let lease = self._instance_lock.clone();
         std::thread::spawn(move || {
             let _lease = lease;
-            if !crate::warm::begin_preparing() {
-                return;
-            }
             let result = (|| -> anyhow::Result<()> {
+                anyhow::ensure!(key.minecraft == version.id, "PClient sürümü değişti");
                 let profile = crate::pclient::prepare(&root)?;
                 state.selected_profile = Some(profile.id);
                 state.profiles = vec![profile];
+                // Hazırlık sırasında sürüm, hesap ya da modlar değiştiyse eski koşullarla oyun açılmaz.
+                anyhow::ensure!(warm_key(&root, &state).as_ref() == Some(&key), "Koşullar hazırlık sırasında değişti");
                 if matches!(game::java_status(&root, &state.java_path, &version)?, JavaStatus::Missing { .. }) {
                     anyhow::bail!("Java kurulu değil");
                 }
-                let key = warm_key(&root, &state).ok_or_else(|| anyhow::anyhow!("Hesap seçili değil"))?;
-                game::warm(&root, &state, &version, Arc::new(AtomicBool::new(false)), key)
+                game::warm(&root, &state, &version, cancel, key)
             })();
             crate::warm::end_preparing();
             if let Err(error) = result {
@@ -1056,9 +1062,10 @@ impl App {
             let _lease = lease;
             let progress = tx.clone();
             // Arka planda süren hazırlık bitmeden dosyalara ikinci kez yazılmaz.
-            crate::warm::wait_idle(Duration::from_secs(120));
+            crate::warm::wait_idle(Duration::from_secs(120), &cancel);
             if pclient
                 && !install_only
+                && !cancel.load(Ordering::Relaxed)
                 && let Some(key) = warm_key(&root, &state)
                 && let Some(warm) = crate::warm::take(&key)
             {
@@ -1425,6 +1432,7 @@ impl App {
         }
         let mut commit_expected = false;
         let mut job_expected = false;
+        let keeps_warm = matches!(action, Action::LaunchPClient | Action::JoinServer { pclient: true, .. });
         let message = match action {
             Action::ModJob { id, job } => {
                 let profile = self.profile(id)?;
@@ -1933,6 +1941,11 @@ impl App {
                 return Ok(self.reply(false));
             }
         };
+        // Başka bir iş (indirme, kurulum, başka oyun) arka plandaki hazırlığı keser; PClient'ı oynamak
+        // ise hazırlığın bitmesini bekleyip hazır oyunu devralır.
+        if job_expected && !keeps_warm {
+            crate::warm::interrupt();
+        }
         let before = self.revision;
         self.update(message);
         if commit_expected && self.revision == before {
@@ -2171,10 +2184,43 @@ mod tests {
         assert!(app.warm_at.is_some());
     }
     #[test]
+    fn failed_game_does_not_schedule_warm_start() {
+        let mut app = fixture();
+        app.warm_at = None;
+        app.tx.send(Event::Finished(Err("çöktü".into()))).unwrap();
+        app.update(Message::Tick);
+        assert!(app.warm_at.is_none(), "yeni hazırlık çöken oyunun günlüğünü silmesin");
+    }
+    #[test]
+    fn save_settings_stores_warm_choice_only_when_changed() {
+        let mut app = command_fixture();
+        let effective = app.state.warm_enabled();
+        app.warm_start = effective;
+        assert!(app.save_settings());
+        assert_eq!(app.state.warm_start, None, "varsayılanla aynı seçim kaydedilmez");
+        app.warm_start = !effective;
+        assert!(app.save_settings());
+        assert_eq!(app.state.warm_start, Some(!effective));
+    }
+    #[test]
     fn stale_warm_game_is_discarded_and_rescheduled() {
         let _serial = crate::warm::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let mut app = fixture();
         app.state.warm_start = Some(true);
+        let account = model::local_account("Player").unwrap();
+        app.state.selected_account = Some(account.id);
+        app.state.accounts.push(account);
+        // PClient kurulu ve daha önce açılmış (önceden hazırlamaya uygun).
+        let mc = crate::pclient::selected(&app.root).minecraft;
+        let versions = app.root.join("minecraft").join("versions").join(mc);
+        std::fs::create_dir_all(&versions).unwrap();
+        std::fs::write(versions.join(format!("{mc}.jar")), b"x").unwrap();
+        let game_dir = crate::pclient::game_dir(&app.root);
+        std::fs::create_dir_all(game_dir.join("mods")).unwrap();
+        std::fs::write(game_dir.join("mods").join("PClient.jar"), b"x").unwrap();
+        std::fs::write(game_dir.join("options.txt"), b"x").unwrap();
+        // Önceki testlerin kapanan oyunları bitsin (kapanırken denetim yapılmaz).
+        crate::warm::wait_idle(std::time::Duration::from_secs(10), &AtomicBool::new(false));
         crate::warm::store(crate::warm::WarmGame::new(
             crate::warm::tests::waiting_process(),
             crate::warm::tests::key(99),

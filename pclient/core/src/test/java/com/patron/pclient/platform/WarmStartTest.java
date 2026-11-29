@@ -32,8 +32,20 @@ class WarmStartTest {
 
 	@Test
 	void showServerConnects() {
+		WarmStart.readyMarker();
 		WarmStart.handle("SHOW server play.example.net:25565");
 		assertEquals(Arrays.asList("show", "connect play.example.net:25565"), game.calls);
+	}
+
+	@Test
+	void showServerBeforeMenuConnectsOnceMenuIsReached() {
+		WarmStart.handle("SHOW server play.example.net");
+		assertEquals(Collections.singletonList("show"), game.calls);
+		assertEquals(Hooks.READY_MARKER, WarmStart.readyMarker());
+		WarmStart.connectPending();
+		assertEquals(Arrays.asList("show", "connect play.example.net"), game.calls);
+		WarmStart.connectPending();
+		assertEquals(2, game.calls.size());
 	}
 
 	@Test

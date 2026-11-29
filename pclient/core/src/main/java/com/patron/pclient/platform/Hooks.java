@@ -40,6 +40,7 @@ public final class Hooks {
 		if (Platform.game().loading() || !Platform.game().screenOpen() && !Platform.game().inWorld()) return;
 		String marker = WarmStart.readyMarker();
 		if (marker != null) Platform.log().info("{} PClient {} açıldı", marker, Platform.game().modVersion());
+		WarmStart.connectPending();
 	}
 
 	/** Bağlı olunan sunucu değiştiğinde launcher'a bildirir (tik başına yalnızca karşılaştırma). */
