@@ -314,36 +314,83 @@ fn pclient_minecraft(bridge: &Bridge) -> &'static str {
     crate::pclient::selected(&bridge.root).minecraft
 }
 
-/// Oyunun kapanmasını bekler (en çok 60 sn) ve PClient'ı yeniden başlatır; açılamazsa launcher
-/// penceresi öne getirilir ki oyuncu hatayı görsün.
+/// Dönüş hedefine yazıldığı an ve Minecraft sürümü eklenir: PClient eski ya da başka sürüme ait
+/// bir hedefe dönmez (yeniden başlatma yarıda kaldıysa sonraki elle açılışta ışınlanma olmaz).
+fn stamp(mut body: Value, minecraft: &str, at: u64) -> Value {
+    body["minecraft"] = json!(minecraft);
+    body["at"] = json!(at);
+    body
+}
+
+/// Oyun süreci kapanana kadar bekler; süreç zaten yoksa hemen true. Süre dolarsa false.
+#[cfg(windows)]
+fn wait_for_exit(pid: u32, timeout: Duration) -> bool {
+    use windows::Win32::{
+        Foundation::{CloseHandle, WAIT_TIMEOUT},
+        System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+    };
+    unsafe {
+        let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
+            return true;
+        };
+        let result = WaitForSingleObject(handle, timeout.as_millis().min(u32::MAX as u128) as u32);
+        let _ = CloseHandle(handle);
+        result != WAIT_TIMEOUT
+    }
+}
+
+#[cfg(not(windows))]
+fn wait_for_exit(_pid: u32, _timeout: Duration) -> bool {
+    true
+}
+
+/// Launcher penceresini öne getirir: yeniden başlatma olmadıysa oyuncu nedenini görsün.
+fn show_launcher(bridge: &Bridge) {
+    if let Some(window) = bridge.app.webview_windows().values().next() {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Oyunun kapanmasını bekler ve PClient'ı yeniden başlatır. Oyun süreci (PClient'ın bildirdiği
+/// kimlik) en çok 60 sn beklenir, ardından launcher'ın oyunu bitti saymasına en çok 15 sn verilir.
+/// Yeniden başlatma olmazsa dönüş kaydı silinir ve launcher penceresi öne gelir.
 fn restart(bridge: &Arc<Bridge>, body: &Value) -> Result<Value> {
     let target = resume_body(body["world"].as_str(), body["server"].as_str());
     let file = crate::pclient::game_dir(&bridge.root).join("pclient").join("resume.json");
-    match &target {
-        Some(target) => write_resume(&bridge.root, target)?,
+    match target {
+        Some(target) => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            write_resume(&bridge.root, &stamp(target, pclient_minecraft(bridge), now))?
+        }
         None => {
-            let _ = fs::remove_file(file);
+            let _ = fs::remove_file(&file);
         }
     }
+    let pid = body["pid"].as_u64().and_then(|p| u32::try_from(p).ok());
     let bridge = bridge.clone();
     thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let give_up = |reason: String| {
+            eprintln!("PClient yeniden başlatılamadı: {reason}");
+            let _ = fs::remove_file(&file);
+            show_launcher(&bridge);
+        };
+        if let Some(pid) = pid {
+            if !wait_for_exit(pid, Duration::from_secs(60)) {
+                return give_up("oyun 60 saniyede kapanmadı".into());
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(if pid.is_some() { 15 } else { 60 });
         loop {
             match call(&bridge, Action::Read) {
                 Ok(state) if !state.running && !state.busy => break,
                 Ok(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(250)),
-                other => {
-                    eprintln!("PClient yeniden başlatılamadı: oyun kapanmadı ({:?})", other.err());
-                    return;
-                }
+                Ok(_) => return give_up("launcher oyunu hâlâ açık görüyor".into()),
+                Err(error) => return give_up(format!("{error:#}")),
             }
         }
         if let Err(error) = call(&bridge, Action::LaunchPClient) {
-            eprintln!("PClient yeniden başlatılamadı: {error:#}");
-            if let Some(window) = bridge.app.webview_windows().values().next() {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            give_up(format!("{error:#}"));
         }
     });
     Ok(json!({ "ok": true }))
@@ -538,6 +585,24 @@ mod tests {
         let saved: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
         assert_eq!(saved, json!({ "world": "New World" }));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn resume_is_stamped_with_time_and_version() {
+        assert_eq!(
+            stamp(json!({ "world": "New World" }), "1.21.11", 1_800_000_000),
+            json!({ "world": "New World", "minecraft": "1.21.11", "at": 1_800_000_000u64 })
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn waiting_for_the_game_ends_when_its_process_exits() {
+        let mut child = std::process::Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(wait_for_exit(pid, Duration::from_secs(5)));
+        assert!(!wait_for_exit(std::process::id(), Duration::from_millis(50)));
     }
 
     #[test]

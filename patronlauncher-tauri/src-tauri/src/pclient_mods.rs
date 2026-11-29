@@ -3,13 +3,22 @@
 //! ve oyun açılırken yalnızca o sürümünkiler `PatronMod-` önekiyle oyun klasörüne kopyalanır.
 use anyhow::Result;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     fs,
     path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
 };
 
 /// Oyun klasörüne kopyalanan depo modlarının öneki; bu önek dışındaki dosyalara dokunulmaz.
 pub const PREFIX: &str = "PatronMod-";
+
+/// Depoyu değiştiren işler (kurma, kaldırma, açıp kapatma, eşitleme) sırayla çalışır: oyundan aynı
+/// anda gelen iki istek birbirinin manifestini ezmesin.
+static STORE: Mutex<()> = Mutex::new(());
+
+fn lock() -> MutexGuard<'static, ()> {
+    STORE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 /// Bir Minecraft sürümünün mod deposu.
 pub fn store(root: &Path, mc: &str) -> PathBuf {
@@ -45,21 +54,39 @@ fn synced(root: &Path) -> Result<BTreeSet<String>> {
 }
 
 /// Oyun klasörünü bu sürümün deposuyla eşitler: etkin depo modları kopyalanır, depoda olmayan
-/// `PatronMod-` dosyaları silinir.
+/// `PatronMod-` dosyaları silinir. Depo bozuksa ya da bir dosyası eksikse oyun yine açılır: sorun
+/// günlüğe yazılır, bozuk depoda oyun klasörüne dokunulmaz, eksik dosya atlanır.
 pub fn sync(root: &Path, mc: &str) -> Result<()> {
+    let _guard = lock();
     let mods = crate::pclient::game_dir(root).join("mods");
     fs::create_dir_all(&mods)?;
-    let wanted = wanted(root, mc)?;
+    let wanted = match wanted(root, mc) {
+        Ok(wanted) => wanted,
+        Err(error) => {
+            eprintln!("PClient mod deposu okunamadı ({mc}): {error:#}");
+            return Ok(());
+        }
+    };
     for name in synced(root)? {
         if !wanted.iter().any(|(n, _)| *n == name) {
-            fs::remove_file(mods.join(&name))?;
+            if let Err(error) = fs::remove_file(mods.join(&name)) {
+                eprintln!("PClient modu kaldırılamadı ({name}): {error:#}");
+            }
         }
     }
     for (name, from) in wanted {
-        let bytes = fs::read(&from)?;
+        let bytes = match fs::read(&from) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("PClient mod dosyası okunamadı ({}): {error:#}", from.display());
+                continue;
+            }
+        };
         let target = mods.join(&name);
         if fs::read(&target).ok().as_deref() != Some(bytes.as_slice()) {
-            crate::profiles::atomic_write(&target, &bytes)?;
+            if let Err(error) = crate::profiles::atomic_write(&target, &bytes) {
+                eprintln!("PClient modu kopyalanamadı ({name}): {error:#}");
+            }
         }
     }
     Ok(())
@@ -77,6 +104,8 @@ pub enum Refusal {
     Breaks(String),
     /// Kurulu bir modun (kimliği) başka bir sürümünü istiyor.
     Requires(String),
+    /// Aynı Fabric kimliğiyle bir mod zaten kurulu (ör. performans paketindeki Sodium).
+    Duplicate(String),
 }
 
 impl std::fmt::Display for Refusal {
@@ -88,6 +117,7 @@ impl std::fmt::Display for Refusal {
             Refusal::Java => f.write_str("Bu mod daha yeni bir Java sürümü istiyor."),
             Refusal::Breaks(id) => write!(f, "Bu mod kurulu \"{id}\" moduyla çakışıyor."),
             Refusal::Requires(id) => write!(f, "Bu mod \"{id}\" modunun başka bir sürümünü istiyor."),
+            Refusal::Duplicate(id) => write!(f, "Bu mod (\"{id}\") zaten kurulu."),
         }
     }
 }
@@ -125,9 +155,15 @@ pub fn check(jar: &Path, mc: &str, loader: &str, java: u32, present: &[(String, 
     Ok(())
 }
 
-/// Depodaki ve oyun klasöründeki (PClient, performans paketi, elle eklenen) modların Fabric kimlik
-/// ve sürümleri; `skip` içindeki dosyalar hariç.
-fn present(root: &Path, mc: &str, skip: &[PathBuf]) -> Vec<(String, String)> {
+/// Kurulu bir mod: Fabric kimliği, sürümü ve çakıştığını bildirdiği modlar.
+struct Installed {
+    id: String,
+    version: String,
+    breaks: HashMap<String, serde_json::Value>,
+}
+
+/// Depodaki ve oyun klasöründeki (PClient, performans paketi, elle eklenen) modlar; `skip` hariç.
+fn present(root: &Path, mc: &str, skip: &[PathBuf]) -> Vec<Installed> {
     let mut jars: Vec<PathBuf> = wanted(root, mc).unwrap_or_default().into_iter().map(|(_, p)| p).collect();
     if let Ok(entries) = fs::read_dir(crate::pclient::game_dir(root).join("mods")) {
         for entry in entries.flatten() {
@@ -140,12 +176,36 @@ fn present(root: &Path, mc: &str, skip: &[PathBuf]) -> Vec<(String, String)> {
     jars.iter()
         .filter(|p| !skip.contains(p))
         .filter_map(|p| crate::pclient::fabric_meta(p).ok())
-        .map(|m| (m.id, m.version))
+        .map(|m| Installed { id: m.id, version: m.version, breaks: m.breaks })
         .collect()
 }
 
-/// Modu (ve gerekli bağımlılıklarını) depoya kurar; eklenen her dosya `check`'ten geçmezse bu
-/// kurulumun hiçbir dosyası kalmaz ve depo önceki haline döner. Eklenen dosya adlarını döndürür.
+/// Kurulu bir modun `breaks` listesi yeni modu kapsıyorsa o modun kimliği (Fabric her iki yönü de denetler).
+fn broken_by(installed: &[Installed], id: &str, version: &str) -> Option<String> {
+    installed
+        .iter()
+        .find(|p| crate::pclient::any_constraint(p.breaks.get(id), version) == Some(true))
+        .map(|p| p.id.clone())
+}
+
+/// Bu kurulumun eklediği dosyaları siler ve manifesti kurulum öncesine döndürür.
+fn roll_back(dir: &Path, added: &[PathBuf], before: &[u8]) -> Result<()> {
+    for path in added {
+        let _ = fs::remove_file(path);
+    }
+    let lock = dir.join("mods.lock.json");
+    if before.is_empty() {
+        let _ = fs::remove_file(&lock);
+        Ok(())
+    } else {
+        crate::profiles::atomic_write(&lock, before)
+    }
+}
+
+/// Modu (ve gerekli bağımlılıklarını) depoya kurar. Oyunda zaten bulunan bir bağımlılık (ör. bir
+/// Sodium eklentisi için performans paketindeki Sodium) ikinci kez kurulmaz; seçilen modun kendisi
+/// zaten kuruluysa ya da eklenen bir dosya `check`'ten geçmezse bu kurulumun hiçbir dosyası kalmaz.
+/// Depoda kalan yeni dosyaların adlarını döndürür.
 pub(crate) fn install_from(
     root: &Path,
     profile: &crate::model::Profile,
@@ -155,6 +215,7 @@ pub(crate) fn install_from(
     java: u32,
     fetch: impl FnMut(&crate::performance::File, &Path) -> Result<()>,
 ) -> Result<Vec<String>> {
+    let _guard = lock();
     let mc = profile.version.as_str();
     let dir = store(root, mc);
     fs::create_dir_all(dir.join("mods"))?;
@@ -162,28 +223,55 @@ pub(crate) fn install_from(
     let plan = crate::mods::resolve_selected(source, profile, &dir, &[project.to_string()], version)?;
     crate::mods::install_with(&dir, profile, &plan, &std::sync::atomic::AtomicBool::new(false), fetch)?;
     let added: Vec<PathBuf> = plan.entries.iter().map(|e| dir.join("mods").join(&e.filename)).collect();
-    // Yeni dosyalar birbirini de görür: bağımlılığın sürümü ana modun koşuluna uymalı.
-    let mut others = present(root, mc, &added);
-    others.extend(added.iter().filter_map(|p| crate::pclient::fabric_meta(p).ok()).map(|m| (m.id, m.version)));
-    let loader = profile.loader_version.as_deref().unwrap_or("");
-    for file in &added {
-        let own = crate::pclient::fabric_meta(file).map(|m| m.id).unwrap_or_default();
-        let visible: Vec<_> = others.iter().filter(|(id, _)| *id != own).cloned().collect();
-        if let Err(refusal) = check(file, mc, loader, java, &visible) {
-            for path in &added {
-                let _ = fs::remove_file(path);
+    let installed = present(root, mc, &added);
+    let refuse = |file: &Path, refusal: Refusal| -> anyhow::Error {
+        if let Err(error) = roll_back(&dir, &added, &before) {
+            return error.context("Mod kurulumu geri alınamadı");
+        }
+        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        anyhow::anyhow!("{name}: {refusal}")
+    };
+
+    // Oyunda zaten olan bağımlılıklar depodan çıkarılır; seçilen mod zaten varsa kurulum reddedilir.
+    let mut kept = Vec::new();
+    let mut dropped = Vec::new();
+    for (entry, file) in plan.entries.iter().zip(&added) {
+        let meta = match crate::pclient::fabric_meta(file) {
+            Ok(meta) => meta,
+            Err(_) => return Err(refuse(file, Refusal::NotFabric)),
+        };
+        if installed.iter().any(|p| p.id == meta.id) {
+            if entry.project_id == project {
+                return Err(refuse(file, Refusal::Duplicate(meta.id)));
             }
-            let lock = dir.join("mods.lock.json");
-            if before.is_empty() {
-                let _ = fs::remove_file(&lock);
-            } else {
-                crate::profiles::atomic_write(&lock, &before)?;
-            }
-            let name = file.file_name().unwrap_or_default().to_string_lossy();
-            return Err(anyhow::anyhow!("{name}: {refusal}"));
+            dropped.push(entry.filename.clone());
+        } else {
+            kept.push((file.clone(), meta));
         }
     }
-    Ok(plan.entries.iter().map(|e| e.filename.clone()).collect())
+    if !dropped.is_empty() {
+        let mut manifest = crate::mods::read(&dir)?;
+        manifest.entries.retain(|e| !dropped.contains(&e.filename));
+        for name in &dropped {
+            let _ = fs::remove_file(dir.join("mods").join(name));
+        }
+        crate::profiles::atomic_write(&dir.join("mods.lock.json"), &serde_json::to_vec_pretty(&manifest)?)?;
+    }
+
+    // Yeni dosyalar birbirini de görür: bağımlılığın sürümü ana modun koşuluna uymalı.
+    let mut versions: Vec<(String, String)> = installed.iter().map(|p| (p.id.clone(), p.version.clone())).collect();
+    versions.extend(kept.iter().map(|(_, m)| (m.id.clone(), m.version.clone())));
+    let loader = profile.loader_version.as_deref().unwrap_or("");
+    for (file, meta) in &kept {
+        let visible: Vec<_> = versions.iter().filter(|(id, _)| *id != meta.id).cloned().collect();
+        if let Err(refusal) = check(file, mc, loader, java, &visible) {
+            return Err(refuse(file, refusal));
+        }
+        if let Some(by) = broken_by(&installed, &meta.id, &meta.version) {
+            return Err(refuse(file, Refusal::Breaks(by)));
+        }
+    }
+    Ok(kept.iter().map(|(file, _)| file.file_name().unwrap_or_default().to_string_lossy().to_string()).collect())
 }
 
 /// Modrinth'ten kurar (dosyalar CDN'den iner, boyut ve SHA-512 doğrulanır).
@@ -198,11 +286,13 @@ pub fn install(root: &Path, mc: &str, project: &str, version: Option<&str>, java
 
 /// Depodan kaldırır (yalnızca başka modun gerekmediği bağımlılıklarla birlikte).
 pub fn remove(root: &Path, mc: &str, id: &str) -> Result<()> {
+    let _guard = lock();
     crate::mods::remove(&store(root, mc), id, true)
 }
 
 /// Depodaki modu açar ya da kapatır.
 pub fn toggle(root: &Path, mc: &str, id: &str, enabled: bool) -> Result<()> {
+    let _guard = lock();
     crate::mods::toggle(&store(root, mc), id, enabled)
 }
 
@@ -413,6 +503,102 @@ mod tests {
         let mut left: Vec<_> = fs::read_dir(dir.join("mods")).unwrap().map(|e| e.unwrap().file_name()).collect();
         left.sort();
         assert_eq!(left, vec![std::ffi::OsString::from("kept.jar")]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn put_game_jar(root: &Path, name: &str, meta: serde_json::Value) {
+        fs::create_dir_all(game_mods(root)).unwrap();
+        fs::write(game_mods(root).join(name), jar_bytes(meta)).unwrap();
+    }
+
+    fn serve(files: Vec<(&'static str, Vec<u8>)>) -> impl FnMut(&crate::performance::File, &Path) -> Result<()> {
+        move |f, target| {
+            fs::write(target, &files.iter().find(|(n, _)| *n == f.filename).unwrap().1)?;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn dependency_already_provided_is_skipped() {
+        let root = temp();
+        let p = profile();
+        put_game_jar(&root, "PatronPerf-sodium.jar", meta("sodium", serde_json::json!({}), serde_json::json!({})));
+        let main = jar_bytes(meta("addon", serde_json::json!({ "sodium": "*" }), serde_json::json!({})));
+        let dep = jar_bytes(meta("sodium", serde_json::json!({}), serde_json::json!({})));
+        let mut source = Fake(vec![version("addon", &main, Some("sodiumproj")), version("sodiumproj", &dep, None)]);
+        let added = install_from(&root, &p, &mut source, "addon", None, 21, serve(vec![("addon.jar", main), ("sodiumproj.jar", dep)])).unwrap();
+        assert_eq!(added, vec!["addon.jar".to_string()]);
+        let dir = store(&root, "1.21.11");
+        assert!(!dir.join("mods").join("sodiumproj.jar").exists());
+        let names: Vec<_> = crate::mods::read(&dir).unwrap().entries.into_iter().map(|e| e.filename).collect();
+        assert_eq!(names, vec!["addon.jar".to_string()]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn duplicate_of_an_installed_mod_is_refused() {
+        let root = temp();
+        let p = profile();
+        put_game_jar(&root, "PatronPerf-sodium.jar", meta("sodium", serde_json::json!({}), serde_json::json!({})));
+        let dup = jar_bytes(meta("sodium", serde_json::json!({}), serde_json::json!({})));
+        let mut source = Fake(vec![version("sodiumproj", &dup, None)]);
+        let error = install_from(&root, &p, &mut source, "sodiumproj", None, 21, serve(vec![("sodiumproj.jar", dup)])).unwrap_err();
+        assert!(error.to_string().contains("zaten kurulu"), "{error:#}");
+        assert!(!store(&root, "1.21.11").join("mods").join("sodiumproj.jar").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn present_mod_that_breaks_the_new_one_is_refused() {
+        let root = temp();
+        let p = profile();
+        put_game_jar(&root, "PatronPerf-sodium.jar", meta("sodium", serde_json::json!({}), serde_json::json!({ "optifabric": "*" })));
+        let bad = jar_bytes(meta("optifabric", serde_json::json!({}), serde_json::json!({})));
+        let mut source = Fake(vec![version("optiproj", &bad, None)]);
+        let error = install_from(&root, &p, &mut source, "optiproj", None, 21, serve(vec![("optiproj.jar", bad)])).unwrap_err();
+        assert!(error.to_string().contains("sodium"), "{error:#}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn concurrent_installs_keep_both_mods() {
+        let root = temp();
+        let a = jar_bytes(meta("moda", serde_json::json!({}), serde_json::json!({})));
+        let b = jar_bytes(meta("modb", serde_json::json!({}), serde_json::json!({})));
+        let run = |project: &'static str, bytes: Vec<u8>, root: PathBuf| {
+            std::thread::spawn(move || {
+                let mut source = Fake(vec![version(project, &bytes, None)]);
+                let file = format!("{project}.jar");
+                install_from(&root, &profile(), &mut source, project, None, 21, move |f, target| {
+                    assert_eq!(f.filename, file);
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                    fs::write(target, &bytes)?;
+                    Ok(())
+                })
+            })
+        };
+        let first = run("moda", a, root.clone());
+        let second = run("modb", b, root.clone());
+        first.join().unwrap().unwrap();
+        second.join().unwrap().unwrap();
+        let mut names: Vec<_> = crate::mods::read(&store(&root, "1.21.11")).unwrap().entries.into_iter().map(|e| e.filename).collect();
+        names.sort();
+        assert_eq!(names, vec!["moda.jar".to_string(), "modb.jar".to_string()]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sync_survives_a_broken_store() {
+        let root = temp();
+        put(&root, "26.3", vec![entry("a.jar", true), entry("gone.jar", true)]);
+        fs::remove_file(store(&root, "26.3").join("mods").join("gone.jar")).unwrap();
+        sync(&root, "26.3").unwrap();
+        assert!(game_mods(&root).join("PatronMod-a.jar").is_file());
+        fs::write(store(&root, "1.21.11").join("mods.lock.json"), b"not json").unwrap_or_else(|_| {
+            fs::create_dir_all(store(&root, "1.21.11")).unwrap();
+            fs::write(store(&root, "1.21.11").join("mods.lock.json"), b"not json").unwrap();
+        });
+        sync(&root, "1.21.11").unwrap();
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -36,9 +36,13 @@ public final class QuickRestart {
 	public static boolean restart() {
 		Game game = Platform.game();
 		String key = game.worldKey();
+		JsonObject body = target(key);
+		// Launcher bu sürecin kapanmasını bekler; yeni oyun eskisi kaydını bitirmeden açılmaz.
+		long pid = pid();
+		if (pid > 0) body.addProperty("pid", pid);
 		boolean sent;
 		try {
-			Bridge.post("/v1/restart", target(key), 3000).get(4, TimeUnit.SECONDS);
+			Bridge.post("/v1/restart", body, 3000).get(4, TimeUnit.SECONDS);
 			sent = true;
 		} catch (Exception e) {
 			sent = false;
@@ -48,7 +52,27 @@ public final class QuickRestart {
 		return sent;
 	}
 
-	/** Ana menü açılınca çağrılır: kayıtlı bir hedef varsa bir kez oraya döner ve kaydı siler. */
+	/** Dönüş kaydının geçerli sayıldığı süre: yarıda kalmış bir yeniden başlatma sonraki açılışı etkilemesin. */
+	private static final long MAX_AGE_SECONDS = 300;
+
+	/** Bu JVM'in süreç kimliği (Java 8: "pid@makine"); okunamazsa -1. */
+	static long pid() {
+		try {
+			String name = java.lang.management.ManagementFactory.getRuntimeMXBean().getName();
+			return Long.parseLong(name.substring(0, name.indexOf('@')));
+		} catch (RuntimeException e) {
+			return -1;
+		}
+	}
+
+	/** Kayıt bu oyuna mı ait ve taze mi (launcher yazdığı anı ve Minecraft sürümünü ekler). */
+	private static boolean fresh(JsonObject target) {
+		if (!target.has("at") || !target.has("minecraft")) return false;
+		long age = System.currentTimeMillis() / 1000 - target.get("at").getAsLong();
+		return age >= -60 && age <= MAX_AGE_SECONDS && Platform.game().minecraftVersion().equals(target.get("minecraft").getAsString());
+	}
+
+	/** Ana menü açılınca çağrılır: kayıtlı taze bir hedef varsa bir kez oraya döner; kayıt her durumda silinir. */
 	public static void resume(ScreenRef title) {
 		Path file = file();
 		if (!Files.isRegularFile(file)) return;
@@ -64,6 +88,7 @@ public final class QuickRestart {
 			}
 			return;
 		}
+		if (!fresh(target)) return;
 		Game game = Platform.game();
 		if (target.has("world")) game.execute(() -> game.openWorld(target.get("world").getAsString(), title));
 		else if (target.has("server")) game.execute(() -> game.connect(target.get("server").getAsString(), title));

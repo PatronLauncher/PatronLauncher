@@ -24,6 +24,14 @@ class QuickRestartTest {
 
 	private Path resume() { return game.gameDir().resolve("pclient").resolve("resume.json"); }
 
+	private void writeResume(String target, String minecraft, long at) throws Exception {
+		Files.createDirectories(resume().getParent());
+		String json = "{" + target + ",\"minecraft\":\"" + minecraft + "\",\"at\":" + at + "}";
+		Files.write(resume(), json.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static long now() { return System.currentTimeMillis() / 1000; }
+
 	@Test
 	void worldRestartTargetsTheWorld() throws Exception {
 		assertEquals("{\"world\":\"New World\"}", QuickRestart.target("sp:New World").toString());
@@ -31,7 +39,9 @@ class QuickRestartTest {
 		game.worldKey = "sp:New World";
 		try (FakeBridge bridge = new FakeBridge().on("/v1/restart", 200, "{\"ok\":true}")) {
 			assertTrue(QuickRestart.restart());
-			assertEquals("{\"world\":\"New World\"}", bridge.bodies.get("/v1/restart"));
+			String body = bridge.bodies.get("/v1/restart");
+			assertTrue(body.startsWith("{\"world\":\"New World\""), body);
+			assertTrue(body.matches(".*\"pid\":[0-9]+.*"), body);
 		}
 		assertEquals(java.util.Arrays.asList("disconnect", "quit"), game.calls);
 	}
@@ -41,7 +51,8 @@ class QuickRestartTest {
 		assertEquals("{}", QuickRestart.target(null).toString());
 		try (FakeBridge bridge = new FakeBridge().on("/v1/restart", 200, "{\"ok\":true}")) {
 			assertTrue(QuickRestart.restart());
-			assertEquals("{}", bridge.bodies.get("/v1/restart"));
+			String body = bridge.bodies.get("/v1/restart");
+			assertFalse(body.contains("world") || body.contains("server"), body);
 		}
 		assertEquals(java.util.Arrays.asList("quit"), game.calls);
 	}
@@ -55,8 +66,7 @@ class QuickRestartTest {
 
 	@Test
 	void resumeOpensTheWorldOnce() throws Exception {
-		Files.createDirectories(resume().getParent());
-		Files.write(resume(), "{\"world\":\"New World\"}".getBytes(StandardCharsets.UTF_8));
+		writeResume("\"world\":\"New World\"", "26.3", now());
 		QuickRestart.resume(null);
 		QuickRestart.resume(null);
 		assertEquals(java.util.Arrays.asList("open New World"), game.calls);
@@ -65,9 +75,24 @@ class QuickRestartTest {
 
 	@Test
 	void resumeJoinsTheServer() throws Exception {
-		Files.createDirectories(resume().getParent());
-		Files.write(resume(), "{\"server\":\"play.example.net\"}".getBytes(StandardCharsets.UTF_8));
+		writeResume("\"server\":\"play.example.net\"", "26.3", now());
 		QuickRestart.resume(null);
 		assertEquals(java.util.Arrays.asList("connect play.example.net"), game.calls);
+	}
+
+	@Test
+	void staleResumeIsIgnored() throws Exception {
+		writeResume("\"world\":\"New World\"", "26.3", now() - 3600);
+		QuickRestart.resume(null);
+		assertTrue(game.calls.isEmpty());
+		assertFalse(Files.exists(resume()));
+	}
+
+	@Test
+	void otherVersionResumeIsIgnored() throws Exception {
+		writeResume("\"world\":\"New World\"", "1.21.11", now());
+		QuickRestart.resume(null);
+		assertTrue(game.calls.isEmpty());
+		assertFalse(Files.exists(resume()));
 	}
 }

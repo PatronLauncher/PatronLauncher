@@ -663,7 +663,9 @@ public final class PClientModrinthScreen extends PcScreen {
 			boolean on = ModStore.enabled(h.id());
 			return new Act(L.t(on ? "modrinth.disable" : "modrinth.enable"), !on, () -> modChange(h, ModStore.toggle(h.id(), !on)));
 		}
-		if (ModDuplicates.performancePack(h.slug())) return new Act(L.t("mods.performancePack"), false, null);
+		// Performans paketini reddeden oyuncu bu modları buradan kurabilir; yalnızca yüklüyse "zaten kurulu".
+		if (ModDuplicates.performancePack(h.slug()) && Platform.game().isModLoaded(ModDuplicates.fabricId(h.slug())))
+			return new Act(L.t("mods.performancePack"), false, null);
 		if (ModDuplicates.moduleFor(h.slug()) != null) {
 			Module module = duplicate(h);
 			return new Act(L.t("mods.openModule"), false, module == null ? null : () -> open(new ModuleSettingsScreen(module, this)));
@@ -995,7 +997,7 @@ public final class PClientModrinthScreen extends PcScreen {
 					Modrinth.Hit shown = detail;
 					busy = INSTALLING.contains(shown.id());
 					current = false;
-					get = ModDuplicates.performancePack(shown.slug()) ? null
+					get = ModDuplicates.performancePack(shown.slug()) && Platform.game().isModLoaded(ModDuplicates.fabricId(shown.slug())) ? null
 						: ModDuplicates.moduleFor(shown.slug()) != null ? () -> forceInstall(shown, release.id()) : () -> installMod(shown, release.id());
 				}
 				brandButton(g, buttonX, y + 4, x2 - 5, y + 21, L.t(current ? "modrinth.installed" : "modrinth.download"), !current && get != null, current || busy ? null : get, true);

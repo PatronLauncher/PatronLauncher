@@ -27,9 +27,17 @@ class PClientModrinthScreenTest {
 
 	@Test
 	void modsTabMarksZoomifyAsPClientZoom() {
+		((FakeGame) Platform.game()).loadedMods.add("sodium");
 		PClientModrinthScreen screen = new PClientModrinthScreen(null);
 		assertEquals(L.t("mods.openModule"), screen.actionLabel(mod("zoomify")));
 		assertEquals(L.t("mods.performancePack"), screen.actionLabel(mod("sodium")));
 		assertEquals(L.t("modrinth.download"), screen.actionLabel(mod("appleskin")));
+	}
+
+	@Test
+	void declinedPerformancePackModsCanBeDownloaded() {
+		PClientModrinthScreen screen = new PClientModrinthScreen(null);
+		assertEquals(L.t("modrinth.download"), screen.actionLabel(mod("sodium")));
+		assertEquals(L.t("modrinth.download"), screen.actionLabel(mod("iris")));
 	}
 }

@@ -31,6 +31,12 @@ public final class ModDuplicates {
 	/** Bu modla aynı işi yapan PClient modülünün kimliği; yoksa null. */
 	public static String moduleFor(String slug) { return slug == null ? null : MODULES.get(slug); }
 
-	/** Bu mod launcher'ın performans paketiyle (Sodium, Iris, …) zaten kuruluyor mu. */
+	/** Bu mod launcher'ın performans paketinde (Sodium, Iris, …) mi. */
 	public static boolean performancePack(String slug) { return slug != null && PERFORMANCE.contains(slug); }
+
+	/** Performans paketindeki modun Fabric kimliği (yüklü mü diye bakmak için); paket dışındaysa null. */
+	public static String fabricId(String slug) {
+		if (!performancePack(slug)) return null;
+		return slug.equals("ferrite-core") ? "ferritecore" : slug;
+	}
 }

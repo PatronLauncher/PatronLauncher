@@ -43,7 +43,10 @@ public class FakeGame implements Game {
 	@Override public void execute(Runnable task) { task.run(); }
 	@Override public void openUri(String uri) {}
 	@Override public void openPath(Path path) {}
-	@Override public boolean isModLoaded(String modId) { return false; }
+	/** isModLoaded() için yüklü sayılan mod kimlikleri. */
+	public final Set<String> loadedMods = new HashSet<>();
+
+	@Override public boolean isModLoaded(String modId) { return loadedMods.contains(modId); }
 	@Override public String modVersion() { return "test"; }
 	@Override public boolean resourcePackActive(String id) { return false; }
 	@Override public boolean toggleResourcePack(String id) { return true; }
