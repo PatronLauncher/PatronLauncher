@@ -458,8 +458,9 @@ public final class PClientModrinthScreen extends PcScreen {
 	private void drawBrowse(Gfx g) {
 		int x1 = fx + 12, x2 = fx + fw - 12, y = fy + HEADER + 7, bottom = fy + fh - 20;
 		boolean filterable = tab != Tab.INSTALLED, narrow = fw < NARROW;
-		if (ModStore.pending() > 0 && ModStore.pending() != pendingDismissed) y = pendingBanner(g, x1, y, x2);
 		int listRight = filterable && !narrow ? x2 - SIDE_W - 8 : x2;
+		// Filtre paneli sağ sütunda en üstten başlar; şerit yalnızca liste sütununa çizilir.
+		if (ModStore.pending() > 0 && ModStore.pending() != pendingDismissed) y = pendingBanner(g, x1, y, listRight);
 		if (!filterable) {
 			int sortW = 120, fieldRight = x2 - sortW - 4;
 			textField(g, x1, y, fieldRight, y + 17, localSearch, 11, "search");
