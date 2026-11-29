@@ -17,6 +17,7 @@ mod media;
 mod discord;
 mod fabric;
 mod forge;
+mod import;
 mod loaders;
 mod optifine;
 mod game;
