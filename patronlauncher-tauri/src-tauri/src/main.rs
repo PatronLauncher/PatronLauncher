@@ -25,6 +25,7 @@ mod mod_images;
 mod model;
 mod modrinth;
 mod mods;
+mod nbt;
 mod net;
 mod news;
 mod pclient;
