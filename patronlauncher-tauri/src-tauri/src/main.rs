@@ -43,6 +43,7 @@ mod servers;
 mod storage;
 mod store;
 mod verified;
+mod warm;
 use tauri::{Emitter, Manager};
 fn main() {
     match cli::run(&std::env::args().skip(1).collect::<Vec<_>>()) {

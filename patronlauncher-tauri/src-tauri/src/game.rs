@@ -41,6 +41,8 @@ const READY_MARKER: &str = "PCLIENT_READY";
 /// PClient modu sunucuya girince/çıkınca oyun çıktısına bunları yazar.
 const SERVER_JOIN_MARKER: &str = "PCLIENT_SERVER_JOIN ";
 const SERVER_LEFT_MARKER: &str = "PCLIENT_SERVER_LEFT";
+/// Hazır bekleyen oyun: PClient pencereyi gizli açar ve standart girdiden "SHOW" bekler.
+const WARM_FLAG: &str = "-Dpclient.warm=true";
 /// Çekirdeğe giden, kullanıcıya gösterilmeyen sunucu durum iletileri.
 pub const SERVER_JOIN_STATUS: &str = "game-server-join:";
 pub const SERVER_CONNECT_STATUS: &str = "game-server-connect:";
@@ -230,7 +232,7 @@ pub fn launch(
     cancel: Arc<AtomicBool>,
     notify: Notify,
 ) -> Result<()> {
-    run(root, state, version, cancel, notify, false, None)
+    run(root, state, version, cancel, notify, false, None, None)
 }
 pub fn launch_to(
     root: &Path,
@@ -240,7 +242,12 @@ pub fn launch_to(
     notify: Notify,
     server: Option<&ServerTarget>,
 ) -> Result<()> {
-    run(root, state, version, cancel, notify, false, server)
+    run(root, state, version, cancel, notify, false, server, None)
+}
+/// PClient'ı gizli pencereyle başlatır ve hazır oyun olarak saklar (bkz. `warm`). Kullanıcıya durum gösterilmez.
+pub fn warm(root: &Path, state: &State, version: &Version, cancel: Arc<AtomicBool>, key: crate::warm::Key) -> Result<()> {
+    let silent: Notify = Arc::new(|_| {});
+    run(root, state, version, cancel, silent, false, None, Some(key))
 }
 /// 1.20+ sürümleri Quick Play argümanını tanır; eskiler --server/--port kullanır.
 /// Bellek ve çöp toplayıcı ayarları. G1 ayarları resmî Minecraft launcher'ının varsayılanlarıdır:
@@ -285,7 +292,7 @@ pub fn install(
     cancel: Arc<AtomicBool>,
     notify: Notify,
 ) -> Result<()> {
-    run(root, state, version, cancel, notify, true, None)
+    run(root, state, version, cancel, notify, true, None, None)
 }
 fn run(
     root: &Path,
@@ -295,6 +302,7 @@ fn run(
     notify: Notify,
     download_only: bool,
     server: Option<&ServerTarget>,
+    warm_key: Option<crate::warm::Key>,
 ) -> Result<()> {
     if !cfg!(all(windows, target_arch = "x86_64")) {
         bail!("Bu ilk sürüm Windows x64 içindir.");
@@ -539,6 +547,9 @@ fn run(
     args.extend(memory_args(state.memory_mb));
     args.push(s(&metadata, "mainClass")?.into());
     args.extend(arguments(&metadata["arguments"]["game"], &vars)?);
+    if let Some(key) = warm_key {
+        return spawn_warm(&java, args, &game_dir, session.access_token, key, profile.clone());
+    }
     if let Some(server) = server {
         args.extend(join_arguments(&metadata["arguments"]["game"], server));
     }
@@ -554,15 +565,34 @@ fn run(
         .spawn()
         .context("Minecraft başlatılamadı")?;
     notify(format!("Minecraft çalışıyor · işlem {}", child.id()));
+    let readers = attach_readers(&mut child, log, session.access_token, notify.clone());
+    watch(root, &profile, child, readers, &notify)
+}
+/// Oyun çıktısını günlüğe yazan ve açılış/sunucu işaretlerini `notify`'a ileten okuyucular.
+fn attach_readers(
+    child: &mut std::process::Child,
+    log: Arc<Mutex<fs::File>>,
+    token: String,
+    notify: Notify,
+) -> Vec<thread::JoinHandle<()>> {
     let mut readers = vec![];
-    let token = session.access_token;
     let ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(out) = child.stdout.take() {
-        readers.push(log_reader(out, log.clone(), token.clone(), Some((notify.clone(), ready.clone()))));
+        readers.push(log_reader(out, log.clone(), token.clone(), Some((notify, ready))));
     }
     if let Some(err) = child.stderr.take() {
         readers.push(log_reader(err, log, token, None));
     }
+    readers
+}
+/// Oyun kapanana kadar bekler, çıktıyı boşaltır, profil ayarlarını yedekler ve sonucu bildirir.
+fn watch(
+    root: &Path,
+    profile: &Profile,
+    mut child: std::process::Child,
+    readers: Vec<thread::JoinHandle<()>>,
+    notify: &Notify,
+) -> Result<()> {
     let status = child.wait()?;
     // Some Windows helper processes can retain an inherited pipe after Java exits.
     // Drain normal output, but never keep the launcher busy waiting on that helper.
@@ -577,7 +607,7 @@ fn run(
             let _ = reader.join();
         }
     }
-    if let Err(error) = profiles::snapshot(root, &profile) {
+    if let Err(error) = profiles::snapshot(root, profile) {
         notify(format!(
             "Oyun ayarları profil klasöründe duruyor; ek yedek oluşturulamadı: {error:#}"
         ));
@@ -589,6 +619,74 @@ fn run(
     }
     notify("Oyun kapandı. Yeniden oynamaya hazır.".into());
     Ok(())
+}
+/// Gizli pencereyle başlatıp hazır oyun olarak saklar; çıktı devralınana kadar yalnızca günlüğe yazılır.
+fn spawn_warm(
+    java: &Path,
+    mut args: Vec<String>,
+    game_dir: &Path,
+    token: String,
+    key: crate::warm::Key,
+    profile: Profile,
+) -> Result<()> {
+    args.insert(0, WARM_FLAG.into());
+    let log = Arc::new(Mutex::new(fs::File::create(game_dir.join("patronlauncher-game.log"))?));
+    let mut child = runtime::quiet_command(java)
+        .args(args)
+        .current_dir(game_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("Hazır oyun başlatılamadı")?;
+    let sink = Arc::new(Mutex::new(None));
+    let readers = attach_readers(&mut child, log, token, crate::warm::WarmGame::forward(&sink));
+    let mut game = crate::warm::WarmGame::new(child, key, profile);
+    game.sink = sink;
+    game.readers = readers;
+    crate::warm::store(game);
+    Ok(())
+}
+/// Hazır oyunu devralır: pencereyi gösterir (sunucu varsa bağlanır) ve oyun kapanana kadar izler.
+/// Oyun gösterme komutunu alamadıysa (bu arada kapandıysa) `Ok(false)` döner; çağıran soğuk açar.
+pub fn adopt(
+    root: &Path,
+    game: crate::warm::WarmGame,
+    notify: Notify,
+    server: Option<&ServerTarget>,
+) -> Result<bool> {
+    let crate::warm::WarmGame { child, stdin, sink, readers, profile, .. } = game;
+    let Some(mut stdin) = stdin else {
+        return Ok(false);
+    };
+    if let Ok(mut target) = sink.lock() {
+        *target = Some(notify.clone());
+    }
+    allow_foreground(child.id());
+    if writeln!(stdin, "{}", crate::warm::show_line(server)).and_then(|()| stdin.flush()).is_err() {
+        return Ok(false);
+    }
+    notify(format!("Minecraft çalışıyor · işlem {}", child.id()));
+    // Girdi oyun boyunca açık kalır; gösterildikten sonra kapanması oyunu etkilemez.
+    let result = watch(root, &profile, child, readers, &notify);
+    drop(stdin);
+    result.map(|()| true)
+}
+/// Gösterilen pencerenin öne gelebilmesi için Windows'tan izin (kullanıcı launcher'da "Oyna"ya bastı).
+fn allow_foreground(pid: u32) {
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn AllowSetForegroundWindow(process: u32) -> i32;
+        }
+        // SAFETY: yalnızca süreç kimliği alan, işaretçi kullanmayan Win32 çağrısı.
+        unsafe {
+            AllowSetForegroundWindow(pid);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = pid;
 }
 fn log_reader(
     stream: impl std::io::Read + Send + 'static,
