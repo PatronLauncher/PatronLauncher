@@ -782,6 +782,40 @@ pub(crate) mod tests {
         fs::remove_dir_all(src).unwrap();
     }
 
+    /// Elle: gerçek `.minecraft`'ı geçici bir köke aktarır; kaynakta hiçbir dosyanın değişmediğini doğrular.
+    #[test]
+    #[ignore]
+    fn real_minecraft_dry_run() {
+        let Some(src) = default_source() else { return };
+        fn stamp(dir: &Path, out: &mut Vec<(PathBuf, u64, std::time::SystemTime)>) {
+            for e in entries(dir) {
+                let p = e.path();
+                if real_dir(&p) {
+                    stamp(&p, out);
+                } else if let Ok(m) = fs::symlink_metadata(&p) {
+                    out.push((p, m.len(), m.modified().unwrap()));
+                }
+            }
+        }
+        let mut before = vec![];
+        stamp(&src, &mut before);
+        let scan = scan(&src).unwrap();
+        println!("tarama: {} dünya, {} sunucu, ayarlar {}, {} ekran görüntüsü, son sürüm {:?}", scan.worlds.len(), scan.servers, scan.options, scan.screenshots, scan.last_version);
+        let root = temp("real");
+        let p = profile();
+        let never = std::sync::atomic::AtomicBool::new(false);
+        let started = std::time::Instant::now();
+        let summary = run(&root, &plan(&src, true, Some(&p), false), Some(&p), &never, |_| {}).unwrap();
+        println!("özet: {summary:?} · {:.1} sn", started.elapsed().as_secs_f32());
+        let staged = fs::read_to_string(crate::pclient::game_dir(&root).join(PCLIENT_IMPORT_OPTIONS)).unwrap();
+        println!("PClient'a geçen ayar satırı: {}", staged.lines().count());
+        assert_eq!(summary.worlds, scan.worlds.len());
+        let mut after = vec![];
+        stamp(&src, &mut after);
+        assert_eq!(before, after, "kaynak değişmemeli");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn resolve_version_cases() {
         let releases: Vec<String> = ["1.21.11", "1.21.4", "1.21", "1.20.1"].map(String::from).to_vec();
