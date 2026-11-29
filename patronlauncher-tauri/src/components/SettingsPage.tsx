@@ -292,6 +292,25 @@ export default function SettingsPage({
       ),
     },
     {
+      id: "warm",
+      category: "game",
+      icon: "sparkle",
+      title: t("Oyunu önceden hazırla"),
+      description: t(
+        "PClient arka planda hazır bekler; Oyna'ya basınca anında açılır. Launcher açıkken yaklaşık 1,5-2,5 GB bellek kullanır.",
+      ),
+      body: (
+        <Switch
+          label={t("PClient'ı önceden hazırla")}
+          checked={!!s.settings.warm_start}
+          disabled={disabled}
+          onChange={(warm_start) =>
+            void run("save_settings", { settings: { ...s.settings, warm_start } })
+          }
+        />
+      ),
+    },
+    {
       id: "home",
       category: "game",
       icon: "home",

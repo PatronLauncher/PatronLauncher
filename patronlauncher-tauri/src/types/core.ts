@@ -35,6 +35,8 @@ export interface Settings {
   discord_client_id: string;
   java_path: string;
   memory_mb: number;
+  /** "Oyunu önceden hazırla": PClient arka planda gizli pencereyle hazır bekler. */
+  warm_start?: boolean | null;
 }
 export type JavaStatus =
   | { kind: "ready"; major: number; path: string }
