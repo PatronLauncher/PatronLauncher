@@ -14,6 +14,9 @@ pub struct Settings {
     pub discord_client_id: String,
     pub java_path: String,
     pub memory_mb: u32,
+    /// "Oyunu önceden hazırla" (görüntüde her zaman dolu; kayıtta gönderilmezse değişmez).
+    #[serde(default)]
+    pub warm_start: Option<bool>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Snapshot {

@@ -526,6 +526,43 @@ fn write(root: &Path, stored: &Stored) -> Result<()> {
     crate::profiles::atomic_write(&record(root), &serde_json::to_vec(stored)?)
 }
 
+/// Hazır bekleyen oyunun geçerliliği için PClient girdilerinin parmak izi: kayıt (sürüm, yükleyici, performans
+/// seçimi), seçili sürümün mod deposu ve performans paketi. Değişirse hazır oyun yeniden hazırlanır.
+pub fn inputs_fingerprint(root: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    let minecraft = selected(root).minecraft;
+    let mut hash = Sha256::new();
+    hash.update(minecraft.as_bytes());
+    hash.update(fs::read(record(root)).unwrap_or_default());
+    hash.update(jar_for(minecraft).map_or(0, <[u8]>::len).to_le_bytes());
+    let store = crate::pclient_mods::store(root, minecraft);
+    hash.update(fs::read(store.join("mods.lock.json")).unwrap_or_default());
+    for dir in [store.join("mods"), performance_dir(root, minecraft)] {
+        let mut files: Vec<(String, u64)> = fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), e.metadata().map_or(0, |m| m.len())))
+            .collect();
+        files.sort();
+        for (name, len) in files {
+            hash.update(name.as_bytes());
+            hash.update(len.to_le_bytes());
+        }
+    }
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Oyunun açılışta okumadığı yan dosyalar (sunucu listesi, destek bağlantıları); hazır oyun devralınırken yenilenir.
+pub fn write_side_files(root: &Path) {
+    if let Err(error) = write_servers(root) {
+        eprintln!("PClient sunucu listesi yazılamadı: {error:#}");
+    }
+    if let Err(error) = write_support(root) {
+        eprintln!("PClient destek bağlantıları yazılamadı: {error:#}");
+    }
+}
+
 /// PClient oyun klasörü (dünyalar, ayarlar, modlar).
 pub fn game_dir(root: &Path) -> PathBuf {
     root.join("pclient").join("game")
@@ -629,6 +666,27 @@ mod tests {
         let root = std::env::temp_dir().join(format!("patronlauncher-pclient-{}", Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    #[test]
+    fn fingerprint_changes_when_mod_store_or_performance_changes() {
+        let root = temp();
+        let first = inputs_fingerprint(&root);
+        assert_eq!(first, inputs_fingerprint(&root));
+        let mc = selected(&root).minecraft;
+        let store = crate::pclient_mods::store(&root, mc);
+        fs::create_dir_all(&store).unwrap();
+        fs::write(store.join("mods.lock.json"), b"{\"entries\":[]}").unwrap();
+        let with_lock = inputs_fingerprint(&root);
+        assert_ne!(first, with_lock);
+        let perf = performance_dir(&root, mc);
+        fs::create_dir_all(&perf).unwrap();
+        fs::write(perf.join("sodium.jar"), b"x").unwrap();
+        let with_perf = inputs_fingerprint(&root);
+        assert_ne!(with_lock, with_perf);
+        fs::write(record(&root), b"{\"minecraft\":\"1.21.11\"}").unwrap();
+        assert_ne!(with_perf, inputs_fingerprint(&root));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

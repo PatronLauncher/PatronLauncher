@@ -122,6 +122,12 @@ pub struct State {
     pub discord_client_id: String,
     pub java_path: String,
     pub memory_mb: u32,
+    /// "Oyunu önceden hazırla"; kaydedilmediyse bilgisayarın belleğine göre (`warm_default`).
+    pub warm_start: Option<bool>,
+}
+/// Hazır bekleyen oyun varsayılanı: 12 GB ve üstü bellekte açık (12 GB'lık makineler ~11,9 GB bildirir).
+pub fn warm_default(total_mb: Option<u64>) -> bool {
+    total_mb.is_some_and(|mb| mb >= 11 * 1024)
 }
 impl Default for State {
     fn default() -> Self {
@@ -134,10 +140,16 @@ impl Default for State {
             discord_client_id: crate::discord::DEFAULT_CLIENT_ID.into(),
             java_path: String::new(),
             memory_mb: 4096,
+            warm_start: None,
         }
     }
 }
 impl State {
+    /// Hazır bekleyen oyun açık mı (kullanıcı seçimi, yoksa bellek varsayılanı).
+    pub fn warm_enabled(&self) -> bool {
+        self.warm_start
+            .unwrap_or_else(|| warm_default(crate::storage::memory().map(|m| m.total_mb)))
+    }
     #[cfg(test)]
     pub fn load(root: &Path) -> Result<Self> {
         Self::load_with_notice(root).map(|(state, _)| state)
@@ -199,6 +211,25 @@ pub fn data_root() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn warm_default_follows_memory() {
+        assert!(warm_default(Some(16_000)));
+        assert!(warm_default(Some(11_900)));
+        assert!(!warm_default(Some(8_000)));
+        assert!(!warm_default(None));
+    }
+    #[test]
+    fn settings_round_trip_warm_start() {
+        let root = std::env::temp_dir().join(format!("patronlauncher-test-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("settings.json"), br#"{"memory_mb":4096}"#).unwrap();
+        assert_eq!(State::load(&root).unwrap().warm_start, None);
+        let mut state = State::default();
+        state.warm_start = Some(false);
+        state.save(&root).unwrap();
+        assert_eq!(State::load(&root).unwrap().warm_start, Some(false));
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn local_uuid_matches_java() {
         assert_eq!(

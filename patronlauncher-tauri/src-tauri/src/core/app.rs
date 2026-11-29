@@ -7,6 +7,7 @@ use crate::{
 };
 use std::{
     path::PathBuf,
+    time::{Duration, Instant},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -129,6 +130,23 @@ pub struct App {
     cancel: Arc<AtomicBool>,
     tx: Sender<Event>,
     rx: Receiver<Event>,
+    /// Hazır bekleyen oyunun hazırlanacağı an (açılışta ve oyun kapandıktan sonra birkaç saniye sonra).
+    warm_at: Option<Instant>,
+    /// Hazır oyun durumunun son denetlendiği an (iki saniyede bir).
+    warm_checked: Instant,
+    /// Ayarlar ekranındaki "Oyunu önceden hazırla" (kaydedilene kadar).
+    warm_start: bool,
+}
+/// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
+fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
+    let account = state.account()?;
+    Some(crate::warm::Key {
+        account: Some(account.id),
+        minecraft: crate::pclient::selected(root).minecraft.into(),
+        memory_mb: state.memory_mb,
+        java_path: state.java_path.clone(),
+        inputs: crate::pclient::inputs_fingerprint(root),
+    })
 }
 /// Adres doğrulanmış sunucu listesindeyse Discord'da gösterilecek bilgisini döner.
 fn listed_server(root: &std::path::Path, address: &str) -> Option<crate::discord::ServerPresence> {
@@ -159,6 +177,7 @@ impl App {
             .or_else(|| loaded.as_ref().err().map(|e| format!("{e:#}")))
             .unwrap_or_else(|| "Sürüm listesi alınıyor…".into());
         let state = loaded.map(|(state, _)| state).unwrap_or_default();
+        let warm_start = state.warm_enabled();
         let (tx, rx) = mpsc::channel();
         let mut app = Self {
             root,
@@ -197,6 +216,9 @@ impl App {
             cancel: Arc::new(AtomicBool::new(false)),
             tx,
             rx,
+            warm_at: Some(Instant::now() + Duration::from_secs(5)),
+            warm_checked: Instant::now(),
+            warm_start,
         };
         if recovered {
             app.status("Profil ve hesap kayıtları kurtarma kopyasından okundu. Bozuk asıl dosya korunuyor.".into());
@@ -322,6 +344,7 @@ impl App {
         }
 
         if matches!(message, Message::Tick) {
+            self.maybe_warm();
             while let Ok(event) = self.rx.try_recv() {
                 if !matches!(
                     &event,
@@ -505,6 +528,7 @@ impl App {
                     Event::Finished(result) => {
                         self.busy = false;
                         self.running = false;
+                        self.warm_at = Some(Instant::now() + Duration::from_secs(5));
                         self.game_ready = false;
                         crate::discord::game_stopped();
                         crate::patron_account::game_stopped();
@@ -947,6 +971,69 @@ impl App {
         true
     }
     /// Oyunu arka planda başlatır. PClient: gizli PClient profiliyle (seçili profil değişmez).
+    /// İki saniyede bir: hazır oyun ayarı kapalıysa ya da koşulları değiştiyse kapatır; zamanı geldiyse
+    /// PClient'ı arka planda gizli pencereyle hazırlar. Hazırlık hatası kullanıcıya gösterilmez.
+    fn maybe_warm(&mut self) {
+        let now = Instant::now();
+        if now.duration_since(self.warm_checked) < Duration::from_secs(2) {
+            return;
+        }
+        self.warm_checked = now;
+        if crate::warm::preparing() {
+            return;
+        }
+        crate::warm::reap();
+        if self.load_failed || !self.state.warm_enabled() {
+            crate::warm::discard();
+            return;
+        }
+        if self.busy || self.running {
+            return;
+        }
+        let key = warm_key(&self.root, &self.state);
+        if let Some(stored) = crate::warm::current_key() {
+            if key.as_ref() != Some(&stored) {
+                crate::warm::discard();
+                self.warm_at = Some(now + Duration::from_secs(3));
+            }
+            return;
+        }
+        let (Some(at), Some(_)) = (self.warm_at, key) else {
+            return;
+        };
+        if now < at || crate::warm::failures() >= 2 {
+            return;
+        }
+        let minecraft = crate::pclient::selected(&self.root).minecraft;
+        let Some(version) = self.versions.iter().find(|v| v.id == minecraft).cloned() else {
+            return;
+        };
+        self.warm_at = None;
+        let root = self.root.clone();
+        let mut state = self.state.clone();
+        let lease = self._instance_lock.clone();
+        std::thread::spawn(move || {
+            let _lease = lease;
+            if !crate::warm::begin_preparing() {
+                return;
+            }
+            let result = (|| -> anyhow::Result<()> {
+                let profile = crate::pclient::prepare(&root)?;
+                state.selected_profile = Some(profile.id);
+                state.profiles = vec![profile];
+                if matches!(game::java_status(&root, &state.java_path, &version)?, JavaStatus::Missing { .. }) {
+                    anyhow::bail!("Java kurulu değil");
+                }
+                let key = warm_key(&root, &state).ok_or_else(|| anyhow::anyhow!("Hesap seçili değil"))?;
+                game::warm(&root, &state, &version, Arc::new(AtomicBool::new(false)), key)
+            })();
+            crate::warm::end_preparing();
+            if let Err(error) = result {
+                crate::warm::note_failure();
+                eprintln!("Hazır oyun hazırlanamadı: {error:#}");
+            }
+        });
+    }
     fn start_game(&mut self, mut state: State, version: Version, server: Option<game::ServerTarget>, launch: Launch) {
         let pclient = matches!(launch, Launch::PClient { .. });
         self.launch_pclient = pclient;
@@ -968,6 +1055,33 @@ impl App {
         std::thread::spawn(move || {
             let _lease = lease;
             let progress = tx.clone();
+            // Arka planda süren hazırlık bitmeden dosyalara ikinci kez yazılmaz.
+            crate::warm::wait_idle(Duration::from_secs(120));
+            if pclient
+                && !install_only
+                && let Some(key) = warm_key(&root, &state)
+                && let Some(warm) = crate::warm::take(&key)
+            {
+                crate::pclient::write_side_files(&root);
+                let status = tx.clone();
+                let notify: game::Notify = Arc::new(move |s| {
+                    let _ = status.send(Event::Status(s));
+                });
+                match game::adopt(&root, warm, notify, server.as_ref()) {
+                    Ok(true) => {
+                        let _ = tx.send(Event::Finished(Ok(())));
+                        return;
+                    }
+                    // Hazır oyun bu arada kapanmış: aşağıda her zamanki gibi açılır.
+                    Ok(false) => {}
+                    Err(error) => {
+                        let _ = tx.send(Event::Finished(Err(format!("{error:#}"))));
+                        return;
+                    }
+                }
+            }
+            // Hazır oyun (eskimiş ya da başka bir oyun açılıyor) dosyaları bırakarak kapanır.
+            crate::warm::discard_and_wait();
             if pclient {
                 match crate::pclient::prepare(&root) {
                     Ok(profile) => {
@@ -1150,6 +1264,10 @@ impl App {
         next.java_path = self.java_path.trim().into();
         next.microsoft_client_id = self.client_id.trim().into();
         next.discord_client_id = discord_id.into();
+        // Kullanıcı varsayılandan farklı seçtiyse kaydedilir; aynıysa bellek varsayılanı geçerli kalır.
+        if self.warm_start != self.state.warm_enabled() {
+            next.warm_start = Some(self.warm_start);
+        }
         let changed = next.discord_client_id != self.state.discord_client_id;
         if self.commit(next) {
             if changed && let Some(presence) = &self.discord_presence {
@@ -1185,6 +1303,7 @@ impl App {
                 discord_client_id: self.state.discord_client_id.clone(),
                 java_path: self.state.java_path.clone(),
                 memory_mb: self.state.memory_mb,
+                warm_start: Some(self.state.warm_enabled()),
             },
             versions: self.versions.clone(),
             selected_version: self.selected_version.as_ref().map(|v| v.id.clone()),
@@ -1727,6 +1846,9 @@ impl App {
                 self.update(Message::DiscordClientId(settings.discord_client_id));
                 self.update(Message::JavaPath(settings.java_path));
                 self.update(Message::Memory(settings.memory_mb.to_string()));
+                if let Some(warm_start) = settings.warm_start {
+                    self.warm_start = warm_start;
+                }
                 commit_expected = true;
                 Message::SaveSettings
             }
@@ -1823,6 +1945,7 @@ impl App {
     }
     pub(super) fn cancel_on_shutdown(&self) {
         self.cancel.store(true, Ordering::Relaxed);
+        crate::warm::discard();
     }
 }
 
@@ -2031,6 +2154,52 @@ mod tests {
         let _ = std::fs::remove_dir_all(&app.root);
     }
 
+    #[test]
+    fn opening_the_launcher_schedules_warm_start() {
+        let root = std::env::temp_dir().join(format!("patronlauncher-warm-{}", Uuid::new_v4()));
+        let app = App::open(root.clone());
+        assert!(app.warm_at.is_some());
+        drop(app);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn warm_is_scheduled_after_game_ends() {
+        let mut app = fixture();
+        app.warm_at = None;
+        app.tx.send(Event::Finished(Ok(()))).unwrap();
+        app.update(Message::Tick);
+        assert!(app.warm_at.is_some());
+    }
+    #[test]
+    fn stale_warm_game_is_discarded_and_rescheduled() {
+        let _serial = crate::warm::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = fixture();
+        app.state.warm_start = Some(true);
+        crate::warm::store(crate::warm::WarmGame::new(
+            crate::warm::tests::waiting_process(),
+            crate::warm::tests::key(99),
+            crate::warm::tests::profile(),
+        ));
+        app.warm_at = None;
+        app.warm_checked = std::time::Instant::now() - std::time::Duration::from_secs(10);
+        app.update(Message::Tick);
+        assert!(!crate::warm::exists());
+        assert!(app.warm_at.is_some());
+    }
+    #[test]
+    fn disabled_warm_start_discards_waiting_game() {
+        let _serial = crate::warm::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = fixture();
+        app.state.warm_start = Some(false);
+        crate::warm::store(crate::warm::WarmGame::new(
+            crate::warm::tests::waiting_process(),
+            crate::warm::tests::key(98),
+            crate::warm::tests::profile(),
+        ));
+        app.warm_checked = std::time::Instant::now() - std::time::Duration::from_secs(10);
+        app.update(Message::Tick);
+        assert!(!crate::warm::exists());
+    }
     fn command_fixture() -> App {
         let mut app = fixture();
         app._instance_lock = Some(Arc::new(super::super::lock::acquire(&app.root).unwrap()));
@@ -2234,7 +2403,8 @@ mod tests {
                 microsoft_client_id: "not-an-id".into(),
                 discord_client_id: String::new(),
                 java_path: String::new(),
-                memory_mb: 4096
+                memory_mb: 4096,
+                warm_start: None,
             }))
             .is_err()
         );
@@ -2431,6 +2601,7 @@ mod tests {
                 discord_client_id: String::new(),
                 java_path: String::new(),
                 memory_mb: 4096,
+                warm_start: None,
             },
         ))
         .unwrap();
@@ -2525,6 +2696,9 @@ mod tests {
             cancel: Arc::new(AtomicBool::new(false)),
             tx,
             rx,
+            warm_at: None,
+            warm_checked: Instant::now(),
+            warm_start: false,
         }
     }
 

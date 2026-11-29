@@ -74,7 +74,7 @@ static FAILURES: AtomicU32 = AtomicU32::new(0);
 pub fn store(game: WarmGame) {
     let previous = SLOT.lock().map(|mut slot| slot.replace(game)).unwrap_or(None);
     if let Some(previous) = previous {
-        close(previous);
+        close(previous, false);
     }
 }
 
@@ -88,16 +88,40 @@ pub fn take(key: &Key) -> Option<WarmGame> {
     if !alive {
         FAILURES.fetch_add(1, Ordering::Relaxed);
     }
-    close(game);
+    // "Oyna" iş parçacığı: eski oyun dosyaları bırakmadan soğuk hazırlık başlamasın.
+    close(game, true);
     None
+}
+
+/// Hazır oyunu (varsa) kapatır ve kapanmasını bekler (dosyaları bırakmadan hazırlık başlamasın).
+pub fn discard_and_wait() {
+    let game = SLOT.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(game) = game {
+        close(game, true);
+    }
 }
 
 /// Hazır oyunu (varsa) kapatır.
 pub fn discard() {
     let game = SLOT.lock().ok().and_then(|mut slot| slot.take());
     if let Some(game) = game {
-        close(game);
+        close(game, false);
     }
+}
+
+/// Saklanan hazır oyunun anahtarı (yoksa None).
+pub fn current_key() -> Option<Key> {
+    SLOT.lock().ok().and_then(|slot| slot.as_ref().map(|game| game.key.clone()))
+}
+
+/// Hazırlık başarısız oldu: kendiliğinden kapanma gibi sayılır (ardışık hatalarda yeniden denenmez).
+pub fn note_failure() {
+    FAILURES.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Bir hazırlık sürüyor mu.
+pub fn preparing() -> bool {
+    PREPARING.load(Ordering::Acquire)
 }
 
 pub fn exists() -> bool {
@@ -154,13 +178,13 @@ pub fn show_line(server: Option<&ServerTarget>) -> String {
     }
 }
 
-/// Oyuna kapanmasını söyler; süre dolarsa süreci sonlandırır (çağıranı bekletmez).
-fn close(mut game: WarmGame) {
+/// Oyuna kapanmasını söyler; süre dolarsa süreci sonlandırır. `wait` değilse çağıranı bekletmez.
+fn close(mut game: WarmGame, wait: bool) {
     if let Some(mut stdin) = game.stdin.take() {
         let _ = writeln!(stdin, "QUIT");
         let _ = stdin.flush();
     }
-    std::thread::spawn(move || {
+    let mut finish = move || {
         let deadline = Instant::now() + QUIT_GRACE;
         while Instant::now() < deadline {
             if !matches!(game.child.try_wait(), Ok(None)) {
@@ -170,7 +194,12 @@ fn close(mut game: WarmGame) {
         }
         let _ = game.child.kill();
         let _ = game.child.wait();
-    });
+    };
+    if wait {
+        finish();
+    } else {
+        std::thread::spawn(finish);
+    }
 }
 
 #[cfg(test)]
@@ -191,12 +220,12 @@ pub(crate) mod tests {
         }
     }
 
-    fn profile() -> Profile {
+    pub(crate) fn profile() -> Profile {
         crate::pclient::profile_for(&std::env::temp_dir(), "1.21.11").unwrap()
     }
 
     /// Standart girdisi kapanınca kendiliğinden çıkan süreç (gizli oyun gibi).
-    fn waiting_process() -> Child {
+    pub(crate) fn waiting_process() -> Child {
         Command::new("cmd")
             .args(["/c", "more"])
             .stdin(Stdio::piped())
@@ -231,6 +260,29 @@ pub(crate) mod tests {
             std::thread::sleep(Duration::from_millis(200));
         }
         false
+    }
+
+    #[test]
+    fn forward_is_silent_until_adopted() {
+        let sink = Arc::new(Mutex::new(None));
+        let forward = WarmGame::forward(&sink);
+        forward("Minecraft çalışıyor · işlem 1".into());
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let record = seen.clone();
+        *sink.lock().unwrap() = Some(Arc::new(move |s: String| record.lock().unwrap().push(s)) as Notify);
+        forward("Minecraft açıldı".into());
+        assert_eq!(*seen.lock().unwrap(), vec!["Minecraft açıldı".to_string()]);
+    }
+
+    #[test]
+    fn current_key_reports_the_stored_game() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        discard();
+        assert_eq!(current_key(), None);
+        store(WarmGame::new(waiting_process(), key(7), profile()));
+        assert_eq!(current_key(), Some(key(7)));
+        discard();
+        assert_eq!(current_key(), None);
     }
 
     #[test]
