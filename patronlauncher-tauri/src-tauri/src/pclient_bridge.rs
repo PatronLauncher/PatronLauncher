@@ -285,6 +285,70 @@ fn install_iris(bridge: &Bridge) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// Yeniden açılışta dönülecek yer: tek oyunculu dünya klasörü ya da sunucu adresi (dünya önceliklidir).
+pub(crate) fn resume_body(world: Option<&str>, server: Option<&str>) -> Option<Value> {
+    let clean = |v: Option<&str>| v.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+    match (clean(world), clean(server)) {
+        (Some(world), _) => Some(json!({ "world": world })),
+        (None, Some(server)) => Some(json!({ "server": server })),
+        (None, None) => None,
+    }
+}
+
+/// Hedefi PClient'ın açılışta okuyacağı `pclient/resume.json` dosyasına yazar.
+fn write_resume(root: &Path, body: &Value) -> Result<()> {
+    let dir = crate::pclient::game_dir(root).join("pclient");
+    fs::create_dir_all(&dir)?;
+    crate::profiles::atomic_write(&dir.join("resume.json"), &serde_json::to_vec(body)?)
+}
+
+/// Mod kurulum isteği: (proje, sürüm, oyunun Java ana sürümü).
+fn install_request(body: &Value) -> Result<(String, Option<String>, u32)> {
+    let project = text_field(body, "project")?;
+    let version = body["version"].as_str().filter(|v| !v.is_empty()).map(str::to_string);
+    let java = body["java"].as_u64().unwrap_or(21).min(u32::MAX as u64) as u32;
+    Ok((project, version, java))
+}
+
+fn pclient_minecraft(bridge: &Bridge) -> &'static str {
+    crate::pclient::selected(&bridge.root).minecraft
+}
+
+/// Oyunun kapanmasını bekler (en çok 60 sn) ve PClient'ı yeniden başlatır; açılamazsa launcher
+/// penceresi öne getirilir ki oyuncu hatayı görsün.
+fn restart(bridge: &Arc<Bridge>, body: &Value) -> Result<Value> {
+    let target = resume_body(body["world"].as_str(), body["server"].as_str());
+    let file = crate::pclient::game_dir(&bridge.root).join("pclient").join("resume.json");
+    match &target {
+        Some(target) => write_resume(&bridge.root, target)?,
+        None => {
+            let _ = fs::remove_file(file);
+        }
+    }
+    let bridge = bridge.clone();
+    thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            match call(&bridge, Action::Read) {
+                Ok(state) if !state.running && !state.busy => break,
+                Ok(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(250)),
+                other => {
+                    eprintln!("PClient yeniden başlatılamadı: oyun kapanmadı ({:?})", other.err());
+                    return;
+                }
+            }
+        }
+        if let Err(error) = call(&bridge, Action::LaunchPClient) {
+            eprintln!("PClient yeniden başlatılamadı: {error:#}");
+            if let Some(window) = bridge.app.webview_windows().values().next() {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+    });
+    Ok(json!({ "ok": true }))
+}
+
 fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
     let parsed: Value = if body.is_empty() { Value::Null } else { serde_json::from_slice(body)? };
     match (head.method.as_str(), head.path.as_str()) {
@@ -350,6 +414,27 @@ fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
             Ok(json!({ "ok": true }))
         }
         ("POST", "/v1/iris/install") => install_iris(bridge),
+        ("GET", "/v1/mods") => crate::pclient_mods::listing(&bridge.root, pclient_minecraft(bridge)),
+        ("POST", "/v1/mods/install") => {
+            let (project, version, java) = install_request(&parsed)?;
+            let mc = pclient_minecraft(bridge);
+            let added = crate::pclient_mods::install(&bridge.root, mc, &project, version.as_deref(), java)?;
+            let mut listing = crate::pclient_mods::listing(&bridge.root, mc)?;
+            listing["added"] = json!(added);
+            Ok(listing)
+        }
+        ("POST", "/v1/mods/remove") => {
+            let mc = pclient_minecraft(bridge);
+            crate::pclient_mods::remove(&bridge.root, mc, &text_field(&parsed, "id")?)?;
+            crate::pclient_mods::listing(&bridge.root, mc)
+        }
+        ("POST", "/v1/mods/toggle") => {
+            let enabled = parsed["enabled"].as_bool().context("enabled alanı eksik.")?;
+            let mc = pclient_minecraft(bridge);
+            crate::pclient_mods::toggle(&bridge.root, mc, &text_field(&parsed, "id")?, enabled)?;
+            crate::pclient_mods::listing(&bridge.root, mc)
+        }
+        ("POST", "/v1/restart") => restart(bridge, &parsed),
         ("GET", "/v1/media/now") => now_playing(bridge),
         ("POST", "/v1/media/cover") => Ok(json!({ "png": media::cover(&text_field(&parsed, "key")?)? })),
         ("POST", "/v1/media/control") => {
@@ -431,6 +516,41 @@ mod tests {
             authorization: authorization.into(),
             length: 0,
         }
+    }
+
+    #[test]
+    fn resume_body_prefers_world() {
+        assert_eq!(resume_body(Some("New World"), Some("play.example.net")), Some(json!({ "world": "New World" })));
+        assert_eq!(resume_body(None, Some("play.example.net")), Some(json!({ "server": "play.example.net" })));
+    }
+
+    #[test]
+    fn resume_body_is_none_without_target() {
+        assert_eq!(resume_body(None, None), None);
+        assert_eq!(resume_body(Some(""), Some("  ")), None);
+    }
+
+    #[test]
+    fn restart_writes_resume_file() {
+        let root = std::env::temp_dir().join(format!("patron-bridge-{}", Uuid::new_v4()));
+        write_resume(&root, &json!({ "world": "New World" })).unwrap();
+        let file = crate::pclient::game_dir(&root).join("pclient").join("resume.json");
+        let saved: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        assert_eq!(saved, json!({ "world": "New World" }));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn install_body_needs_a_project() {
+        assert!(install_request(&json!({ "java": 21 })).is_err());
+        assert_eq!(
+            install_request(&json!({ "project": "AANobbMI", "java": 21 })).unwrap(),
+            ("AANobbMI".to_string(), None, 21)
+        );
+        assert_eq!(
+            install_request(&json!({ "project": "AANobbMI", "version": "abc", "java": 25 })).unwrap(),
+            ("AANobbMI".to_string(), Some("abc".to_string()), 25)
+        );
     }
 
     #[test]
