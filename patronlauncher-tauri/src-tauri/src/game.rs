@@ -246,10 +246,9 @@ pub fn launch_to(
 /// Bellek ve çöp toplayıcı ayarları. G1 ayarları resmî Minecraft launcher'ının varsayılanlarıdır:
 /// çöp toplama duraklamaları kısa kalır, oyunda takılma azalır.
 fn memory_args(memory_mb: u32) -> Vec<String> {
-    let mut args = vec![
-        "-Xms512M".to_string(),
-        format!("-Xmx{}M", memory_mb.clamp(1024, 32768)),
-    ];
+    // Başlangıç yığını en büyük yığına eşit: açılışta yığını büyütmek için yapılan çöp toplamalar kalkar.
+    let heap = memory_mb.clamp(1024, 32768);
+    let mut args = vec![format!("-Xms{heap}M"), format!("-Xmx{heap}M")];
     args.extend(
         [
             "-XX:+UnlockExperimentalVMOptions",
@@ -644,7 +643,8 @@ mod tests {
     #[test]
     fn memory_args_use_the_official_launcher_gc_settings() {
         let args = memory_args(4096);
-        assert_eq!(&args[..2], ["-Xms512M", "-Xmx4096M"]);
+        // Bellek baştan ayrılır: açılışta yığın büyütmek için çöp toplama yapılmaz (ölçüm: ~0,5-1 sn).
+        assert_eq!(&args[..2], ["-Xms4096M", "-Xmx4096M"]);
         for flag in [
             "-XX:+UnlockExperimentalVMOptions",
             "-XX:+UseG1GC",
@@ -655,7 +655,7 @@ mod tests {
         ] {
             assert!(args.iter().any(|a| a == flag), "{flag} eksik: {args:?}");
         }
-        assert_eq!(memory_args(100)[1], "-Xmx1024M");
+        assert_eq!(&memory_args(100)[..2], ["-Xms1024M", "-Xmx1024M"]);
     }
     #[test]
     fn server_lines_become_presence_events() {
