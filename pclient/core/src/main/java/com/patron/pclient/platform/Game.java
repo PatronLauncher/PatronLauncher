@@ -229,4 +229,7 @@ public interface Game {
 
 	/** Video ayarlarını oyunun ayarlarına yazar ve kaydeder (önerilen ayarlar). */
 	void applyVideoSettings(VideoSettings settings);
+
+	/** Hazır bekleyen oyunun gizli penceresini gösterir, öne getirir ve ses düzeylerini yeniler (oyun iş parçacığında). */
+	void showWindow();
 }

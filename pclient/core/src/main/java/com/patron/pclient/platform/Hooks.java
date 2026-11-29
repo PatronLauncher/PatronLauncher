@@ -23,7 +23,6 @@ public final class Hooks {
 	public static final String READY_MARKER = "PCLIENT_READY";
 	/** Launcher Discord etkinliği için oyun çıktısındaki bu işaretleri okur. */
 	private static final String SERVER_JOIN_MARKER = "PCLIENT_SERVER_JOIN", SERVER_LEFT_MARKER = "PCLIENT_SERVER_LEFT";
-	private static boolean announced;
 	private static String currentServer;
 
 	/** Her oyun tikinde: açılış işareti (bir kez) ve sunucu değişimi bildirimi. */
@@ -33,12 +32,14 @@ public final class Hooks {
 		com.patron.pclient.config.RecommendedSettings.onTick();
 	}
 
-	/** Yükleme ekranı bitip ilk menü ya da dünya göründüğünde bir kez işaret yazar. */
+	/**
+	 * Yükleme ekranı bitip ilk menü ya da dünya göründüğünde bir kez işaret yazar. Hazır bekleyen oyun önce
+	 * gizliyken "hazır bekliyor", gösterilince asıl açılış işaretini yazar.
+	 */
 	private static void announceReady() {
-		if (announced) return;
 		if (Platform.game().loading() || !Platform.game().screenOpen() && !Platform.game().inWorld()) return;
-		announced = true;
-		Platform.log().info("{} PClient {} açıldı", READY_MARKER, Platform.game().modVersion());
+		String marker = WarmStart.readyMarker();
+		if (marker != null) Platform.log().info("{} PClient {} açıldı", marker, Platform.game().modVersion());
 	}
 
 	/** Bağlı olunan sunucu değiştiğinde launcher'a bildirir (tik başına yalnızca karşılaştırma). */

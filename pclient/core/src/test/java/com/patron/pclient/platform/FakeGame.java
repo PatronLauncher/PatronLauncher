@@ -138,6 +138,7 @@ public class FakeGame implements Game {
 		};
 	}
 	@Override public void quit() { calls.add("quit"); }
+	@Override public void showWindow() { calls.add("show"); }
 	@Override public PlayerView player() { return player; }
 	@Override public long dayTime() { return inWorld ? 6000 : -1; }
 	@Override public Object levelToken() { return inWorld ? this : null; }
