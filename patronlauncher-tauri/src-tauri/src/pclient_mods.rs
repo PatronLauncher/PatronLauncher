@@ -435,6 +435,29 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Gerçek Modrinth: Mod Menu bağımlılıklarıyla iner ve uyumluluk denetiminden geçer; 26.3 için
+    /// yazılmış bir sürümün 1.21.11'e kurulması reddedilir. `cargo test -- --ignored live_` ile çalışır.
+    #[test]
+    #[ignore]
+    fn live_install_mod_menu_and_refuse_wrong_version() {
+        let root = temp();
+        let added = install(&root, "1.21.11", "mOgUt4GM", None, 21).unwrap();
+        assert!(added.iter().any(|f| f.to_lowercase().contains("modmenu")), "{added:?}");
+        sync(&root, "1.21.11").unwrap();
+        assert!(fs::read_dir(game_mods(&root)).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(PREFIX)));
+        let listing = listing(&root, "1.21.11").unwrap();
+        assert_eq!(listing["pending"], 0);
+        // Mod Menu'nün 26.3 sürümü 1.21.11 oyununa uymaz: hiçbir dosya kalmamalı.
+        let versions = crate::modrinth::get("project/mOgUt4GM/version", &[("game_versions", "[\"26.3\"]".into()), ("loaders", "[\"fabric\"]".into())]).unwrap();
+        if let Some(id) = versions.as_array().and_then(|v| v.first()).and_then(|v| v["id"].as_str()) {
+            remove(&root, "1.21.11", "mOgUt4GM").unwrap();
+            let before = fs::read(store(&root, "1.21.11").join("mods.lock.json")).ok();
+            assert!(install(&root, "1.21.11", "mOgUt4GM", Some(id), 21).is_err());
+            assert_eq!(fs::read(store(&root, "1.21.11").join("mods.lock.json")).ok(), before);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn pending_counts_differences() {
         let root = temp();
