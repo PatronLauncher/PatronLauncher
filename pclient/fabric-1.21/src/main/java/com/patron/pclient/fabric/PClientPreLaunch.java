@@ -11,5 +11,7 @@ public final class PClientPreLaunch implements PreLaunchEntrypoint {
 		// Pencere oluşturulmadan önce: launcher bu oyunu gizli hazırlıyorsa pencere görünmez açılır.
 		com.patron.pclient.platform.WarmStart.begin(Boolean.getBoolean(com.patron.pclient.platform.WarmStart.PROPERTY));
 		RecommendedSettings.markFreshOptions(!Files.exists(FabricLoader.getInstance().getGameDir().resolve("options.txt")));
+		// Önerilen ayarların "ilk açılış" kararından sonra: launcher'ın içe aktardığı tuş/ses/FOV ayarları birleşir.
+		com.patron.pclient.config.ImportedOptions.merge(FabricLoader.getInstance().getGameDir());
 	}
 }
