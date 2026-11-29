@@ -558,6 +558,7 @@ pub fn prepare(root: &Path) -> Result<crate::model::Profile> {
     install(root, &profile)?;
     adopt_stray_iris(root, &profile)?;
     sync_performance(root, &profile)?;
+    crate::pclient_mods::sync(root, &profile.version)?;
     // Oyun içi sunucu listesi launcher'daki listeyle aynıdır; yazılamazsa oyun yine açılır.
     if let Err(error) = write_servers(root) {
         eprintln!("PClient sunucu listesi yazılamadı: {error:#}");

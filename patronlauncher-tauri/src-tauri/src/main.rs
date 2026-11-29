@@ -29,6 +29,7 @@ mod net;
 mod news;
 mod pclient;
 mod pclient_bridge;
+mod pclient_mods;
 mod patron_account;
 mod social;
 mod skins;
