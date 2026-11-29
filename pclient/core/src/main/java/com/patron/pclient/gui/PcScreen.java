@@ -385,6 +385,14 @@ public abstract class PcScreen implements ScreenRef {
 			if (active) Theme.notchedOutline(g, bx, y, bx + size, y + size, 3, Theme.accent());
 			if (d.id.equals("modrinth")) Theme.modrinthLogo(g, bx + size / 2 - 7, y + size / 2 - 7, 14);
 			else PixelIcons.drawCentered(g, d.icon, bx + size / 2, y + size / 2, 1, active || hov ? Theme.TEXT : Theme.MUTED);
+			// Yeniden başlatınca uygulanacak mod değişikliği varsa Modrinth düğmesinde rozet kalır.
+			int pending = d.id.equals("modrinth") ? com.patron.pclient.bridge.ModStore.pending() : 0;
+			if (pending > 0) {
+				String count = pending > 9 ? "9+" : Integer.toString(pending);
+				int bw = Math.max(9, font().width(count) + 4);
+				Theme.rounded(g, bx + size - bw + 3, y - 3, bx + size + 3, y + 6, 4, Theme.MODRINTH_GREEN);
+				Theme.scaledText(g, count, bx + size - bw + 5, y - 1, 0.75f, 0xFF08110C, false);
+			}
 			if (hov) dockLabel(g, d.label, bx + size / 2, y - 9);
 		}
 	}

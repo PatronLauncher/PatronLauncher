@@ -76,6 +76,7 @@ public final class DevShots {
 		}),
 		new Shot("53-accounts", DevShots::accountsDemo),
 		new Shot("54-sodium-video", DevShots::sodiumVideo),
+		new Shot("55-modrinth-mods", () -> modrinthPage("mods")),
 		new Shot("41-title-panels", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("42-title-panels-loaded", () -> Minecraft.getInstance().screen),
 		new Shot("29-modrinth", () -> HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
@@ -180,6 +181,12 @@ public final class DevShots {
 	}
 
 	/** Filtreli liste ya da gerçek bir projenin istenen sekmesi. */
+	/** Özel bir enum sabitini adıyla bulur (sekme sırası değişse de çekim doğru sekmeyi açar). */
+	private static Object enumNamed(Class<?> type, String name) {
+		for (Object constant : type.getEnumConstants()) if (constant.toString().equals(name)) return constant;
+		throw new IllegalArgumentException(name);
+	}
+
 	private static Screen modrinthPage(String page) {
 		try {
 			var type = com.patron.pclient.gui.PClientModrinthScreen.class;
@@ -188,7 +195,7 @@ public final class DevShots {
 				var show = type.getDeclaredField("show");
 				tab.setAccessible(true);
 				show.setAccessible(true);
-				tab.set(null, tab.getType().getEnumConstants()[2]);
+				tab.set(null, enumNamed(tab.getType(), "INSTALLED"));
 				String[] parts = page.split(":");
 				for (Object constant : show.getType().getEnumConstants()) if (constant.toString().equals(parts[1])) show.set(null, constant);
 				var screen = new com.patron.pclient.gui.PClientModrinthScreen(null);
@@ -202,6 +209,13 @@ public final class DevShots {
 					((com.patron.pclient.gui.PcTextField) local.get(screen)).set(parts[2]);
 				}
 				return HostScreen.of(screen);
+			}
+			if (page.equals("mods")) {
+				// Modlar sekmesi: köprü yokken de arama sonuçları Modrinth'ten gelir.
+				var tab = type.getDeclaredField("tab");
+				tab.setAccessible(true);
+				tab.set(null, enumNamed(tab.getType(), "MOD"));
+				return HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null));
 			}
 			if (page.equals("filtered")) {
 				var filters = type.getDeclaredField("FILTERS");

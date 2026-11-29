@@ -322,6 +322,9 @@ public final class Modrinth {
 
 	public static void clearError() { error = null; }
 
+	/** Durum satırında gösterilecek hata (ör. launcher'ın reddettiği mod kurulumu). */
+	public static void fail(String message) { error = message; }
+
 	/** İndirme yüzdesi; indirilmiyorsa -1. */
 	public static int progress(String id) { return PROGRESS.getOrDefault(id, -1); }
 
@@ -410,6 +413,26 @@ public final class Modrinth {
 
 	private static String shortDate(String date) { return date.length() >= 10 ? date.substring(0, 10) : date; }
 
+	/** Kimlikleri verilen modların liste bilgisi (İndirilenler sekmesi için; yazar bilgisi gelmez). */
+	public static CompletableFuture<List<Hit>> projects(List<String> ids) {
+		return CompletableFuture.supplyAsync(() -> {
+			List<Hit> out = new ArrayList<>();
+			if (ids.isEmpty()) return out;
+			try {
+				JsonArray query = new JsonArray();
+				for (String id : ids) query.add(new com.google.gson.JsonPrimitive(id));
+				for (JsonElement e : getJson(API + "projects?ids=" + enc(query.toString())).getAsJsonArray()) {
+					JsonObject o = e.getAsJsonObject();
+					out.add(new Hit(text(o, "id"), text(o, "title"), "", text(o, "description"), text(o, "icon_url"),
+						number(o, "downloads"), number(o, "followers"), strings(o, "categories"), Kind.MOD, text(o, "slug")));
+				}
+				return out;
+			} catch (IOException e) {
+				throw new IllegalStateException(e);
+			}
+		}, Async.io());
+	}
+
 	/** Proje sayfası: açıklama, galeri, bağlantılar ve bu Minecraft sürümüne uyan dosyalar. */
 	public static CompletableFuture<Project> project(Hit hit) {
 		return CompletableFuture.supplyAsync(() -> {
@@ -424,7 +447,7 @@ public final class Modrinth {
 				JsonObject l = licenseJson instanceof JsonObject ? (JsonObject) licenseJson : null;
 				String license = l != null ? (text(l, "name").isEmpty() ? text(l, "id") : text(l, "name")) : "";
 				return new Project(text(o, "body"), gallery, license, shortDate(text(o, "published")), shortDate(text(o, "updated")), number(o, "followers"),
-					text(o, "source_url"), text(o, "issues_url"), text(o, "wiki_url"), text(o, "discord_url"), releases(hit.id, hit.kind.loaders, ".zip"));
+					text(o, "source_url"), text(o, "issues_url"), text(o, "wiki_url"), text(o, "discord_url"), releases(hit.id, hit.kind.loaders, hit.kind == Kind.MOD ? ".jar" : ".zip"));
 			} catch (IOException e) {
 				throw new IllegalStateException(e);
 			}
