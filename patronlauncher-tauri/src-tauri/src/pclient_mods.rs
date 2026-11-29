@@ -65,6 +65,158 @@ pub fn sync(root: &Path, mc: &str) -> Result<()> {
     Ok(())
 }
 
+/// Bir mod dosyasının bu oyuna neden kurulamayacağı.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// Fabric modu değil ya da `fabric.mod.json` okunamıyor.
+    NotFabric,
+    Minecraft,
+    Loader,
+    Java,
+    /// Kurulu bir modla (kimliği) çakışıyor.
+    Breaks(String),
+    /// Kurulu bir modun (kimliği) başka bir sürümünü istiyor.
+    Requires(String),
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refusal::NotFabric => f.write_str("Bu dosya bir Fabric modu değil."),
+            Refusal::Minecraft => f.write_str("Bu mod bu Minecraft sürümüyle çalışmıyor."),
+            Refusal::Loader => f.write_str("Bu mod daha yeni bir Fabric Loader istiyor."),
+            Refusal::Java => f.write_str("Bu mod daha yeni bir Java sürümü istiyor."),
+            Refusal::Breaks(id) => write!(f, "Bu mod kurulu \"{id}\" moduyla çakışıyor."),
+            Refusal::Requires(id) => write!(f, "Bu mod \"{id}\" modunun başka bir sürümünü istiyor."),
+        }
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+/// Fabric Loader'ın oyunu açarken reddedeceği bir durum var mı: Minecraft, Loader ve Java sürümü,
+/// `present` içindeki (kimlik, sürüm) modlarıyla bağımlılık sürümleri ve `breaks` çakışmaları.
+/// Bilinmeyen bağımlılık kimlikleri (ör. Fabric API'nin iç modülleri) reddedilmez.
+pub fn check(jar: &Path, mc: &str, loader: &str, java: u32, present: &[(String, String)]) -> Result<(), Refusal> {
+    use crate::pclient::any_constraint;
+    let meta = crate::pclient::fabric_meta(jar).map_err(|_| Refusal::NotFabric)?;
+    let java = java.to_string();
+    for (id, rule) in &meta.depends {
+        let (have, refusal) = match id.as_str() {
+            "minecraft" => (mc, Refusal::Minecraft),
+            "fabricloader" => (loader, Refusal::Loader),
+            "java" => (java.as_str(), Refusal::Java),
+            other => match present.iter().find(|(p, _)| p == other) {
+                Some((_, version)) => (version.as_str(), Refusal::Requires(other.to_string())),
+                None => continue,
+            },
+        };
+        if any_constraint(Some(rule), have) == Some(false) {
+            return Err(refusal);
+        }
+    }
+    for (id, rule) in &meta.breaks {
+        if let Some((_, version)) = present.iter().find(|(p, _)| p == id) {
+            if any_constraint(Some(rule), version) == Some(true) {
+                return Err(Refusal::Breaks(id.clone()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Depodaki ve oyun klasöründeki (PClient, performans paketi, elle eklenen) modların Fabric kimlik
+/// ve sürümleri; `skip` içindeki dosyalar hariç.
+fn present(root: &Path, mc: &str, skip: &[PathBuf]) -> Vec<(String, String)> {
+    let mut jars: Vec<PathBuf> = wanted(root, mc).unwrap_or_default().into_iter().map(|(_, p)| p).collect();
+    if let Ok(entries) = fs::read_dir(crate::pclient::game_dir(root).join("mods")) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".jar") && !name.starts_with(PREFIX) {
+                jars.push(entry.path());
+            }
+        }
+    }
+    jars.iter()
+        .filter(|p| !skip.contains(p))
+        .filter_map(|p| crate::pclient::fabric_meta(p).ok())
+        .map(|m| (m.id, m.version))
+        .collect()
+}
+
+/// Modu (ve gerekli bağımlılıklarını) depoya kurar; eklenen her dosya `check`'ten geçmezse bu
+/// kurulumun hiçbir dosyası kalmaz ve depo önceki haline döner. Eklenen dosya adlarını döndürür.
+pub(crate) fn install_from(
+    root: &Path,
+    profile: &crate::model::Profile,
+    source: &mut impl crate::modrinth::Source,
+    project: &str,
+    version: Option<&str>,
+    java: u32,
+    fetch: impl FnMut(&crate::performance::File, &Path) -> Result<()>,
+) -> Result<Vec<String>> {
+    let mc = profile.version.as_str();
+    let dir = store(root, mc);
+    fs::create_dir_all(dir.join("mods"))?;
+    let before = crate::mods::raw(&dir)?;
+    let plan = crate::mods::resolve_selected(source, profile, &dir, &[project.to_string()], version)?;
+    crate::mods::install_with(&dir, profile, &plan, &std::sync::atomic::AtomicBool::new(false), fetch)?;
+    let added: Vec<PathBuf> = plan.entries.iter().map(|e| dir.join("mods").join(&e.filename)).collect();
+    // Yeni dosyalar birbirini de görür: bağımlılığın sürümü ana modun koşuluna uymalı.
+    let mut others = present(root, mc, &added);
+    others.extend(added.iter().filter_map(|p| crate::pclient::fabric_meta(p).ok()).map(|m| (m.id, m.version)));
+    let loader = profile.loader_version.as_deref().unwrap_or("");
+    for file in &added {
+        let own = crate::pclient::fabric_meta(file).map(|m| m.id).unwrap_or_default();
+        let visible: Vec<_> = others.iter().filter(|(id, _)| *id != own).cloned().collect();
+        if let Err(refusal) = check(file, mc, loader, java, &visible) {
+            for path in &added {
+                let _ = fs::remove_file(path);
+            }
+            let lock = dir.join("mods.lock.json");
+            if before.is_empty() {
+                let _ = fs::remove_file(&lock);
+            } else {
+                crate::profiles::atomic_write(&lock, &before)?;
+            }
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            return Err(anyhow::anyhow!("{name}: {refusal}"));
+        }
+    }
+    Ok(plan.entries.iter().map(|e| e.filename.clone()).collect())
+}
+
+/// Modrinth'ten kurar (dosyalar CDN'den iner, boyut ve SHA-512 doğrulanır).
+pub fn install(root: &Path, mc: &str, project: &str, version: Option<&str>, java: u32) -> Result<Vec<String>> {
+    let profile = crate::pclient::profile_for(root, mc)?;
+    let client = crate::performance::client(true)?;
+    install_from(root, &profile, &mut crate::modrinth::Api, project, version, java, |f, target| {
+        let response = client.get(&f.url).send()?.error_for_status()?;
+        crate::performance::receive(response, f, target, &std::sync::atomic::AtomicBool::new(false), |_| {})
+    })
+}
+
+/// Depodan kaldırır (yalnızca başka modun gerekmediği bağımlılıklarla birlikte).
+pub fn remove(root: &Path, mc: &str, id: &str) -> Result<()> {
+    crate::mods::remove(&store(root, mc), id, true)
+}
+
+/// Depodaki modu açar ya da kapatır.
+pub fn toggle(root: &Path, mc: &str, id: &str, enabled: bool) -> Result<()> {
+    crate::mods::toggle(&store(root, mc), id, enabled)
+}
+
+/// Oyun içi liste: depodaki modlar ve bekleyen değişiklik sayısı.
+pub fn listing(root: &Path, mc: &str) -> Result<serde_json::Value> {
+    let dir = store(root, mc);
+    let entries = if dir.join("mods.lock.json").is_file() { crate::mods::read(&dir)?.entries } else { vec![] };
+    let mods: Vec<_> = entries
+        .iter()
+        .map(|e| serde_json::json!({ "id": e.project_id, "filename": e.filename, "enabled": e.enabled, "user_selected": e.user_selected }))
+        .collect();
+    Ok(serde_json::json!({ "mods": mods, "pending": pending(root, mc)? }))
+}
+
 /// Yeniden başlatınca uygulanacak değişiklik sayısı (depo ile oyun klasörü arasındaki fark).
 pub fn pending(root: &Path, mc: &str) -> Result<usize> {
     let wanted: BTreeSet<String> = wanted(root, mc)?.into_iter().map(|(n, _)| n).collect();
@@ -142,6 +294,144 @@ mod tests {
         sync(&root, "26.3").unwrap();
         assert!(game_mods(&root).join("handmade.jar").is_file());
         assert!(game_mods(&root).join("PClient.jar").is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn jar(dir: &Path, meta: serde_json::Value) -> PathBuf {
+        let path = dir.join(format!("{}.jar", meta["id"].as_str().unwrap()));
+        fs::write(&path, jar_bytes(meta)).unwrap();
+        path
+    }
+
+    fn jar_bytes(meta: serde_json::Value) -> Vec<u8> {
+        use std::io::Write;
+        let mut out = std::io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut out);
+        zip.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(meta.to_string().as_bytes()).unwrap();
+        zip.finish().unwrap();
+        out.into_inner()
+    }
+
+    fn meta(id: &str, depends: serde_json::Value, breaks: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({ "schemaVersion": 1, "id": id, "version": "1.0.0", "depends": depends, "breaks": breaks })
+    }
+
+    #[test]
+    fn check_rejects_wrong_minecraft() {
+        let root = temp();
+        let file = jar(&root, meta("zoomy", serde_json::json!({ "minecraft": "~1.21.11" }), serde_json::json!({})));
+        assert_eq!(check(&file, "26.3", "0.18.4", 25, &[]), Err(Refusal::Minecraft));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn check_rejects_new_java() {
+        let root = temp();
+        let file = jar(&root, meta("newjava", serde_json::json!({ "java": ">=25" }), serde_json::json!({})));
+        assert_eq!(check(&file, "1.21.11", "0.18.4", 21, &[]), Err(Refusal::Java));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn check_rejects_breaks() {
+        let root = temp();
+        let file = jar(&root, meta("rival", serde_json::json!({}), serde_json::json!({ "sodium": "*" })));
+        let present = [("sodium".to_string(), "0.8.14".to_string())];
+        assert_eq!(check(&file, "1.21.11", "0.18.4", 21, &present), Err(Refusal::Breaks("sodium".into())));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn check_accepts_matching_jar() {
+        let root = temp();
+        let depends = serde_json::json!({
+            "minecraft": ">=1.21.9 <1.22", "fabricloader": ">=0.16", "java": ">=21", "fabric-api": "*", "fabric-key-binding-api-v1": "*"
+        });
+        let file = jar(&root, meta("good", depends, serde_json::json!({})));
+        let present = [("fabric-api".to_string(), "0.140.0".to_string())];
+        assert_eq!(check(&file, "1.21.11", "0.18.4", 21, &present), Ok(()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    struct Fake(Vec<crate::modrinth::Version>);
+    impl crate::modrinth::Source for Fake {
+        fn versions(&mut self, id: &str) -> Result<Vec<crate::modrinth::Version>> {
+            Ok(self.0.iter().filter(|v| v.project_id == id).cloned().collect())
+        }
+        fn version(&mut self, id: &str) -> Result<crate::modrinth::Version> {
+            self.0.iter().find(|v| v.id == id).cloned().ok_or_else(|| anyhow::anyhow!("yok"))
+        }
+    }
+
+    fn version(id: &str, bytes: &[u8], dep: Option<&str>) -> crate::modrinth::Version {
+        let sha = format!("{:x}", <sha2::Sha512 as sha2::Digest>::digest(bytes));
+        let deps = dep
+            .map(|d| vec![serde_json::json!({ "project_id": d, "version_id": null, "file_name": null, "dependency_type": "required" })])
+            .unwrap_or_default();
+        serde_json::from_value(serde_json::json!({
+            "id": format!("{id}v"), "project_id": id, "version_number": "1", "version_type": "release",
+            "date_published": "2026-11-03", "game_versions": ["1.21.11"], "loaders": ["fabric"],
+            "files": [{ "filename": format!("{id}.jar"), "url": format!("https://cdn.modrinth.com/{id}.jar"),
+                "size": bytes.len(), "primary": true, "hashes": { "sha512": sha } }],
+            "dependencies": deps
+        }))
+        .unwrap()
+    }
+
+    fn profile() -> crate::model::Profile {
+        crate::model::Profile {
+            appearance: Default::default(),
+            kind: crate::model::ProfileKind::Custom,
+            id: crate::pclient::PROFILE_ID,
+            name: "PClient".into(),
+            version: "1.21.11".into(),
+            loader: crate::model::Loader::Fabric,
+            loader_version: Some("0.18.4".into()),
+        }
+    }
+
+    #[test]
+    fn failed_check_rolls_back_the_whole_install() {
+        let root = temp();
+        let p = profile();
+        put(&root, "1.21.11", vec![entry("kept.jar", true)]);
+        let before_manifest = fs::read(store(&root, "1.21.11").join("mods.lock.json")).unwrap();
+        let main = jar_bytes(meta("mainmod", serde_json::json!({ "minecraft": "1.21.11" }), serde_json::json!({})));
+        let lib = jar_bytes(meta("badlib", serde_json::json!({ "minecraft": "26.3" }), serde_json::json!({})));
+        let mut source = Fake(vec![version("mainmod", &main, Some("badlib")), version("badlib", &lib, None)]);
+        let files = [("mainmod.jar", main.clone()), ("badlib.jar", lib.clone())];
+        let error = install_from(&root, &p, &mut source, "mainmod", None, 21, |f, target| {
+            let bytes = &files.iter().find(|(n, _)| *n == f.filename).unwrap().1;
+            fs::write(target, bytes)?;
+            Ok(())
+        })
+        .unwrap_err();
+        assert!(error.to_string().contains("Minecraft"), "{error:#}");
+        let dir = store(&root, "1.21.11");
+        assert_eq!(fs::read(dir.join("mods.lock.json")).unwrap(), before_manifest);
+        let mut left: Vec<_> = fs::read_dir(dir.join("mods")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, vec![std::ffi::OsString::from("kept.jar")]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn install_adds_the_mod_and_its_dependency() {
+        let root = temp();
+        let p = profile();
+        let main = jar_bytes(meta("mainmod", serde_json::json!({ "minecraft": "1.21.11", "libmod": "*" }), serde_json::json!({})));
+        let lib = jar_bytes(meta("libmod", serde_json::json!({}), serde_json::json!({})));
+        let mut source = Fake(vec![version("mainmod", &main, Some("libmod")), version("libmod", &lib, None)]);
+        let files = [("mainmod.jar", main.clone()), ("libmod.jar", lib.clone())];
+        let mut added = install_from(&root, &p, &mut source, "mainmod", None, 21, |f, target| {
+            fs::write(target, &files.iter().find(|(n, _)| *n == f.filename).unwrap().1)?;
+            Ok(())
+        })
+        .unwrap();
+        added.sort();
+        assert_eq!(added, vec!["libmod.jar".to_string(), "mainmod.jar".to_string()]);
+        assert_eq!(pending(&root, "1.21.11").unwrap(), 2);
         fs::remove_dir_all(root).unwrap();
     }
 

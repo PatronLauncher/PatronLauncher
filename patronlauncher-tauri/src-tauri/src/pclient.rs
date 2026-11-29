@@ -218,13 +218,13 @@ fn download_version(version: &Version, project: &str, target: &Path) -> Result<(
 
 /// Bir modun `fabric.mod.json` dosyasındaki uyumluluk alanları.
 #[derive(serde::Deserialize, Debug)]
-struct FabricMeta {
-    id: String,
-    version: String,
+pub(crate) struct FabricMeta {
+    pub(crate) id: String,
+    pub(crate) version: String,
     #[serde(default)]
-    depends: HashMap<String, serde_json::Value>,
+    pub(crate) depends: HashMap<String, serde_json::Value>,
     #[serde(default)]
-    breaks: HashMap<String, serde_json::Value>,
+    pub(crate) breaks: HashMap<String, serde_json::Value>,
 }
 
 fn parse_fabric_meta(raw: &[u8]) -> Result<FabricMeta> {
@@ -233,7 +233,7 @@ fn parse_fabric_meta(raw: &[u8]) -> Result<FabricMeta> {
     Ok(serde_json::from_slice(&clean)?)
 }
 
-fn fabric_meta(jar: &Path) -> Result<FabricMeta> {
+pub(crate) fn fabric_meta(jar: &Path) -> Result<FabricMeta> {
     let mut zip = zip::ZipArchive::new(fs::File::open(jar)?)?;
     let mut raw = Vec::new();
     zip.by_name("fabric.mod.json")?.take(1024 * 1024).read_to_end(&mut raw)?;
@@ -258,10 +258,16 @@ fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
         .unwrap_or(std::cmp::Ordering::Equal)
 }
 
-/// Fabric sürüm koşulu: `*`, `0.9.x`, `<=1.2.3`, `<`, `>=`, `>`, `=` ve tam sürüm.
-fn constraint_matches(constraint: &str, version: &str) -> bool {
+/// Fabric sürüm koşulu: boşlukla ayrılmış parçaların hepsi geçerli olmalı (`>=1.21.9 <1.22`).
+pub(crate) fn constraint_matches(constraint: &str, version: &str) -> bool {
+    let parts: Vec<&str> = constraint.split_whitespace().collect();
+    parts.is_empty() || parts.iter().all(|part| single_constraint(part, version))
+}
+
+/// Tek koşul: `*`, `0.9.x`, `<=1.2.3`, `<`, `>=`, `>`, `=`, `~1.2.3` (aynı küçük sürüm), `^1.2.3`
+/// (aynı ana sürüm) ve tam sürüm.
+fn single_constraint(constraint: &str, version: &str) -> bool {
     use std::cmp::Ordering::{Equal, Greater, Less};
-    let constraint = constraint.trim();
     if constraint == "*" {
         return true;
     }
@@ -270,6 +276,10 @@ fn constraint_matches(constraint: &str, version: &str) -> bool {
         return version_numbers(version).get(..want.len()) == Some(want.as_slice());
     }
     let order = |rest: &str| compare_versions(version, rest);
+    let same_prefix = |rest: &str, n: usize| {
+        let (want, have) = (version_numbers(rest), version_numbers(version));
+        (0..n).all(|i| want.get(i).unwrap_or(&0) == have.get(i).unwrap_or(&0))
+    };
     if let Some(rest) = constraint.strip_prefix(">=") {
         order(rest) != Less
     } else if let Some(rest) = constraint.strip_prefix("<=") {
@@ -278,13 +288,17 @@ fn constraint_matches(constraint: &str, version: &str) -> bool {
         order(rest) == Greater
     } else if let Some(rest) = constraint.strip_prefix('<') {
         order(rest) == Less
+    } else if let Some(rest) = constraint.strip_prefix('~') {
+        order(rest) != Less && same_prefix(rest, 2)
+    } else if let Some(rest) = constraint.strip_prefix('^') {
+        order(rest) != Less && same_prefix(rest, 1)
     } else {
-        order(constraint.trim_start_matches(['=', '^', '~'])) == Equal
+        order(constraint.trim_start_matches('=')) == Equal
     }
 }
 
 /// Fabric'te dizi "bunlardan biri" demektir; alan yoksa koşul da yoktur.
-fn any_constraint(value: Option<&serde_json::Value>, version: &str) -> Option<bool> {
+pub(crate) fn any_constraint(value: Option<&serde_json::Value>, version: &str) -> Option<bool> {
     match value? {
         serde_json::Value::String(c) => Some(constraint_matches(c, version)),
         serde_json::Value::Array(list) => {
@@ -537,15 +551,16 @@ pub fn migrate_legacy(root: &Path) -> Result<()> {
     write(root, &stored)
 }
 
-/// Gizli PClient profilini hazırlar: yükleyici sürümü (gerekirse bir kez çözülür), klasörler ve
-/// gömülü PClient jar'ı. Dönen profil yalnızca bu başlatmada kullanılır, kayda yazılmaz.
-pub fn prepare(root: &Path) -> Result<crate::model::Profile> {
-    migrate_legacy(root)?;
-    let release = selected(root);
-    // Kayıtta özel bir sürüm yoksa PClient'ın derlendiği sürüm kullanılır.
+/// Bir Minecraft sürümü için gizli PClient profili (yükleyici: kayıttaki özel sürüm ya da PClient'ın
+/// derlendiği sürüm). Diske dokunmaz.
+pub(crate) fn profile_for(root: &Path, minecraft: &str) -> Result<crate::model::Profile> {
+    let release = RELEASES
+        .iter()
+        .find(|r| r.minecraft == minecraft)
+        .context("PClient bu Minecraft sürümü için hazır değil.")?;
     let loader = read(root).loader.unwrap_or_else(|| release.loader.to_string());
     crate::fabric::identifier(&loader)?;
-    let profile = crate::model::Profile {
+    Ok(crate::model::Profile {
         appearance: Default::default(),
         kind: crate::model::ProfileKind::Custom,
         id: PROFILE_ID,
@@ -553,7 +568,14 @@ pub fn prepare(root: &Path) -> Result<crate::model::Profile> {
         version: release.minecraft.into(),
         loader: crate::model::Loader::Fabric,
         loader_version: Some(loader),
-    };
+    })
+}
+
+/// Gizli PClient profilini hazırlar: yükleyici sürümü (gerekirse bir kez çözülür), klasörler ve
+/// gömülü PClient jar'ı. Dönen profil yalnızca bu başlatmada kullanılır, kayda yazılmaz.
+pub fn prepare(root: &Path) -> Result<crate::model::Profile> {
+    migrate_legacy(root)?;
+    let profile = profile_for(root, selected(root).minecraft)?;
     crate::profiles::ensure_layout(root, &profile)?;
     install(root, &profile)?;
     adopt_stray_iris(root, &profile)?;
