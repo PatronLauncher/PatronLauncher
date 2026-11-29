@@ -39,7 +39,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Modrinth {
 	public enum Kind {
-		RESOURCE("resourcepack", "resourcepacks", "[\"minecraft\"]"), SHADER("shader", "shaderpacks", "[\"iris\",\"optifine\"]");
+		RESOURCE("resourcepack", "resourcepacks", "[\"minecraft\"]"), SHADER("shader", "shaderpacks", "[\"iris\",\"optifine\"]"),
+		/** Fabric modları: dosyaları launcher kurar (sürüm başına ayrı depo), burada yalnızca aranır. */
+		MOD("mod", "mods", "[\"fabric\"]");
 
 		final String type, folder, loaders;
 
@@ -60,8 +62,14 @@ public final class Modrinth {
 		private final long follows;
 		private final List<String> categories;
 		private final Kind kind;
+		private final String slug;
 
 		public Hit(String id, String title, String author, String description, String icon, long downloads, long follows, List<String> categories, Kind kind) {
+			this(id, title, author, description, icon, downloads, follows, categories, kind, "");
+		}
+
+		public Hit(String id, String title, String author, String description, String icon, long downloads, long follows, List<String> categories, Kind kind, String slug) {
+			this.slug = slug == null ? "" : slug;
 			this.id = id;
 			this.title = title;
 			this.author = author;
@@ -74,6 +82,9 @@ public final class Modrinth {
 		}
 
 		public String id() { return id; }
+
+		/** Modrinth kısa adı (ör. "zoomify"); bilinmiyorsa boş. */
+		public String slug() { return slug; }
 
 		public String title() { return title; }
 
@@ -349,6 +360,7 @@ public final class Modrinth {
 				JsonArray facets = new JsonArray();
 				facets.add(facet("project_type:" + kind.type));
 				facets.add(facet("versions:" + gameVersion()));
+				if (kind == Kind.MOD) facets.add(facet("categories:fabric"));
 				for (List<String> group : filters) facets.add(facet(group.stream().map(c -> "categories:" + c).toArray(String[]::new)));
 				JsonObject o = getJson(API + "search?limit=20&offset=" + offset + "&index=" + enc(index)
 					+ "&query=" + enc(query) + "&facets=" + enc(facets.toString())).getAsJsonObject();
@@ -356,7 +368,7 @@ public final class Modrinth {
 				for (JsonElement e : o.getAsJsonArray("hits")) {
 					JsonObject h = e.getAsJsonObject();
 					hits.add(new Hit(h.get("project_id").getAsString(), text(h, "title"), text(h, "author"), text(h, "description"), text(h, "icon_url"),
-						number(h, "downloads"), number(h, "follows"), strings(h, h.has("display_categories") ? "display_categories" : "categories"), kind));
+						number(h, "downloads"), number(h, "follows"), strings(h, h.has("display_categories") ? "display_categories" : "categories"), kind, text(h, "slug")));
 				}
 				return new Page(hits, o.get("total_hits").getAsInt());
 			} catch (IOException e) {

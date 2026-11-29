@@ -93,6 +93,8 @@ public final class PClientTitleScreen extends PcScreen {
 		// Giriş durumu hemen sorulur: cevap gelene kadar "bağlanıyor" görünür (girişli oyuncuya "giriş yap" gösterilmez).
 		if (!refreshed) {
 			refreshed = true;
+			// Hızlı yeniden başlatmadan gelindiyse oyuncu kaldığı dünyaya ya da sunucuya döner.
+			com.patron.pclient.bridge.QuickRestart.resume(this);
 			Patron.refresh();
 			Social.refreshFriends();
 		}

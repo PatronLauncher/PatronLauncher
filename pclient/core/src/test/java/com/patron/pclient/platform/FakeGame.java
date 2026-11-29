@@ -10,6 +10,8 @@ public class FakeGame implements Game {
 	public String language = "en_us";
 	public String clipboard = "";
 	public boolean inWorld;
+	/** worldKey() yanıtı; null ise dünyadayken "sp:test". */
+	public String worldKey;
 	/** Oyuncu (null: dünyada oyuncu yok). */
 	public PlayerView player;
 	public boolean sprintDown, toggleCrouch;
@@ -51,7 +53,7 @@ public class FakeGame implements Game {
 	@Override public java.util.UUID playerUuid() { return uuid; }
 	@Override public void textInput(boolean on) {}
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) { done.run(); }
-	@Override public String worldKey() { return inWorld ? "sp:test" : null; }
+	@Override public String worldKey() { return worldKey != null ? worldKey : inWorld ? "sp:test" : null; }
 	@Override public String dimension() { return inWorld ? "minecraft:overworld" : ""; }
 	@Override public double[] playerPos() { return inWorld ? new double[] { 0.5, 64, 0.5 } : null; }
 	@Override public int[] playerBlockPos() { return inWorld ? new int[] { 0, 64, 0 } : null; }
