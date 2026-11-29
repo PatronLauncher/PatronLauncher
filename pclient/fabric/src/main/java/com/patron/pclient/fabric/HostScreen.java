@@ -40,8 +40,7 @@ public final class HostScreen extends Screen {
 
 	private float fixedScale() {
 		if (!screen.fixedScale()) return 1f;
-		var window = minecraft.getWindow();
-		return (float) window.calculateScale(2, false) / window.getGuiScale();
+		return Gfx26.fixedScale();
 	}
 
 	@Override protected void init() {

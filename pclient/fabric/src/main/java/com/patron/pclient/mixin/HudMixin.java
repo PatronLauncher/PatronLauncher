@@ -23,9 +23,13 @@ public abstract class HudMixin {
 	private void pclient$hud(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		if (mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen))
-			ModuleManager.renderHud(com.patron.pclient.fabric.Gfx26.of(graphics));
-		com.patron.pclient.gui.MessageToasts.render(com.patron.pclient.fabric.Gfx26.of(graphics));
+		// HUD, PClient ekranları gibi sabit ölçekte çizilir: arayüz ölçeği büyüyünce öğeler birbirine binmez.
+		com.patron.pclient.fabric.Gfx26 gfx = com.patron.pclient.fabric.Gfx26.of(graphics);
+		boolean hud = mc.player != null && !(mc.gui.screen() instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen);
+		gfx.drawFixed(() -> {
+			if (hud) ModuleManager.renderHud(gfx);
+			com.patron.pclient.gui.MessageToasts.render(gfx);
+		});
 	}
 
 	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */

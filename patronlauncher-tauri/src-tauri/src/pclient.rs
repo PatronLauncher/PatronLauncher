@@ -93,7 +93,7 @@ const PERFORMANCE_MODS: [(&str, &str, bool); 6] = [
     ("badoptimizations", "PatronPerf-badoptimizations.jar", false),
 ];
 /// Mod listesi değişince artar; eski kurulumlardaki oyuncudan yeni modlar için onay alınır.
-const PERFORMANCE_REVISION: u32 = 2;
+const PERFORMANCE_REVISION: u32 = 3;
 /// Modrinth'teki Sodium proje kimliği (Iris bağımlılığını eşlemek için).
 const SODIUM_PROJECT: &str = "AANobbMI";
 const SODIUM_JAR: &str = "PatronPerf-sodium.jar";
@@ -442,12 +442,11 @@ pub fn install_performance(root: &Path, minecraft: &str) -> Result<()> {
     stored.performance.insert(minecraft.to_string(), PerformanceChoice::Installed);
     stored.performance_revision.insert(minecraft.to_string(), PERFORMANCE_REVISION);
     write(root, &stored)?;
-    // Sodium yenilendi: kurulu Iris'in eşi de yenilenir, olmuyorsa uyumsuz kalmasın diye kaldırılır.
-    if dir.join(IRIS_JAR).is_file() {
-        if let Err(error) = install_iris(root, minecraft) {
-            eprintln!("Iris yenilenemedi: {error:#}");
-            fs::remove_file(dir.join(IRIS_JAR))?;
-        }
+    // Iris (shader desteği) varsayılan olarak Sodium'un uyumlu eşiyle kurulur. Olmuyorsa Sodium tek başına kalır;
+    // eski bir Iris uyumsuz kalmasın diye kaldırılır.
+    if let Err(error) = install_iris(root, minecraft) {
+        eprintln!("Iris kurulamadı: {error:#}");
+        let _ = fs::remove_file(dir.join(IRIS_JAR));
     }
     Ok(())
 }
@@ -825,12 +824,18 @@ mod tests {
     #[test]
     #[ignore]
     fn live_performance_mods_download_and_verify() {
-        let root = temp();
-        install_performance(&root, MINECRAFT).unwrap();
-        let dir = performance_dir(&root, MINECRAFT);
-        assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| dir.join(name).metadata().unwrap().len() > 0));
-        assert_eq!(releases(&root)[0].performance, Some("installed"));
-        fs::remove_dir_all(root).unwrap();
+        for minecraft in [MINECRAFT, "1.21.11"] {
+            let root = temp();
+            install_performance(&root, minecraft).unwrap();
+            let dir = performance_dir(&root, minecraft);
+            assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| dir.join(name).metadata().unwrap().len() > 0), "{minecraft}");
+            // Iris varsayılan olarak, Sodium'un uyumlu eşiyle kurulur.
+            assert!(
+                pair_compatible(&fabric_meta(&dir.join(SODIUM_JAR)).unwrap(), &fabric_meta(&dir.join(IRIS_JAR)).unwrap()),
+                "{minecraft}"
+            );
+            fs::remove_dir_all(root).unwrap();
+        }
     }
 
     #[test]

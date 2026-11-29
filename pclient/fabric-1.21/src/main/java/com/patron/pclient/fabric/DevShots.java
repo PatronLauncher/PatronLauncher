@@ -75,6 +75,7 @@ public final class DevShots {
 			return HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
 		}),
 		new Shot("53-accounts", DevShots::accountsDemo),
+		new Shot("54-sodium-video", DevShots::sodiumVideo),
 		new Shot("41-title-panels", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("42-title-panels-loaded", () -> Minecraft.getInstance().screen),
 		new Shot("29-modrinth", () -> HostScreen.of(new com.patron.pclient.gui.PClientModrinthScreen(null))),
@@ -103,6 +104,15 @@ public final class DevShots {
 
 	/** Arkadaş ekranı için örnek veriler (yalnızca -Pdevshots); mode: null | menu | confirm | privacy. */
 	/** Hesap yönetimi: launcher yokken listeye örnek hesaplar konur. */
+	/** Sodium yüklüyse (gradle runClient -Psodium) görüntü ayarları: sol listede PClient bölümü görünmeli. */
+	private static Screen sodiumVideo() {
+		try {
+			return (Screen) Class.forName("net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen").getMethod("createScreen", Screen.class).invoke(null, (Object) null);
+		} catch (ReflectiveOperationException e) {
+			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS));
+		}
+	}
+
 	private static Screen accountsDemo() {
 		try {
 			set(com.patron.pclient.bridge.Accounts.class, "list", List.of(

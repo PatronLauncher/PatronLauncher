@@ -31,6 +31,26 @@ public final class Gfx26 implements Gfx {
 
 	public float uiScale() { return uiScale; }
 
+	/** Sabit ölçek 2 (pencere küçükse sığan en büyük ölçek) için çarpan: çekirdek koordinatı × k = arayüz koordinatı. */
+	public static float fixedScale() {
+		var window = Minecraft.getInstance().getWindow();
+		return (float) window.calculateScale(2, false) / window.getGuiScale();
+	}
+
+	/** Çizimi sabit ölçekte yapar (HUD): oyunun arayüz ölçeği ne olursa olsun ölçek 2'deki gibi görünür. */
+	public void drawFixed(Runnable draw) {
+		float k = fixedScale();
+		g.pose().pushMatrix();
+		g.pose().scale(k, k);
+		uiScale(k);
+		try {
+			draw.run();
+		} finally {
+			uiScale(1f);
+			g.pose().popMatrix();
+		}
+	}
+
 	/** Ekran içeriğinin çizimi boyunca katmanlara bölmeyi açar/kapatır. */
 	public void splitStrata(boolean on) {
 		split = on;

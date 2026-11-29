@@ -4,6 +4,10 @@ plugins {
 
 base { archivesName = 'PClient' }
 
+repositories {
+	maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+
 dependencies {
 	// Çekirdek sınıfları geliştirme sınıf yoluna girer ve jar'ın içine gömülür (aşağıdaki jar bloğu).
 	implementation project(':core')
@@ -15,6 +19,20 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.fabric_resource_loader_version}"
 	include "net.fabricmc.fabric-api:fabric-api-base:${project.fabric_api_base_version}"
 	include "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.fabric_resource_loader_version}"
+	// Sodium yalnızca derlemede: görüntü ayarlarına PClient bölümünü ekleyen sınıf Sodium yüklüyse çağrılır.
+	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	// Geliştirme: gradle runClient -Psodium ile Sodium da yüklenir. Sodium'un içine gömdüğü Fabric API parçaları
+	// geliştirme ortamında açılmadığı için ayrıca eklenir (oyuncunun kurduğu Sodium bunları kendisi getirir).
+	if (project.hasProperty('sodium')) {
+		localRuntime "maven.modrinth:sodium:${project.sodium_version}"
+		localRuntime "net.fabricmc.fabric-api:fabric-block-getter-api-v2:2.0.9+3434d6d902"
+		localRuntime "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.9+ffef5f6702"
+		localRuntime "net.fabricmc.fabric-api:fabric-renderer-api-v1:17.0.14+2ce735b802"
+		localRuntime "net.fabricmc.fabric-api:fabric-rendering-fluids-v1:6.0.6+3434d6d902"
+		localRuntime "net.fabricmc.fabric-api:fabric-rendering-v1:27.0.14+901a437c02"
+		localRuntime "net.fabricmc.fabric-api:fabric-resource-loader-v0:3.3.26+4fc5413f02"
+		localRuntime "net.fabricmc.fabric-api:fabric-transitive-access-wideners-v1:8.1.16+52268a0e02"
+	}
 }
 
 loom {

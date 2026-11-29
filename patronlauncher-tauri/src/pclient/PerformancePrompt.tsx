@@ -38,6 +38,7 @@ const SOURCES: [string, string][] = [
   ["ImmediatelyFast", "https://modrinth.com/mod/immediatelyfast"],
   ["Krypton", "https://modrinth.com/mod/krypton"],
   ["BadOptimizations", "https://modrinth.com/mod/badoptimizations"],
+  ["Iris", "https://modrinth.com/mod/iris"],
 ];
 
 /** PClient arayüzündeki performans modları onayı ile kurulmamış sürümlerin hatırlatması. */
