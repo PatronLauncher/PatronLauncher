@@ -1236,6 +1236,61 @@ pub async fn update_install(app: tauri::AppHandle, state: tauri::State<'_, CoreS
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("Güncelleme kurulamadı: {e}"))
 }
 
+/// Windows klasör seçme penceresi; iptalde None.
+#[tauri::command]
+pub async fn pick_folder(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    tauri::async_runtime::spawn_blocking(move || crate::location::pick_folder(owner))
+        .await
+        .map(|p| p.map(|p| p.to_string_lossy().into_owned()))
+        .map_err(|e| e.to_string())
+}
+#[derive(serde::Serialize)]
+pub struct DataFolder {
+    path: String,
+    default_path: String,
+    /// Hesap ve profil yok: veri klasörü güvenle değiştirilebilir.
+    fresh: bool,
+}
+#[tauri::command]
+pub async fn data_folder() -> Result<DataFolder, String> {
+    let root = crate::model::data_root();
+    Ok(DataFolder {
+        path: root.to_string_lossy().into_owned(),
+        default_path: crate::migration::default_root().to_string_lossy().into_owned(),
+        fresh: crate::location::fresh(&root),
+    })
+}
+/// İlk kurulumda veri klasörünü değiştirir ve launcher'ı yeni klasörle yeniden başlatır.
+/// Dönen yol kullanılacak klasördür (seçilen klasör doluysa içindeki `PatronLauncher`).
+#[tauri::command]
+pub async fn set_data_folder(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, CoreService>,
+    path: String,
+) -> Result<String, String> {
+    let snapshot = state.call(Action::Read).await?.state;
+    if snapshot.running || snapshot.busy {
+        return Err("Önce oyunu kapat ve devam eden işlemin bitmesini bekle.".into());
+    }
+    let current = crate::model::data_root();
+    if !crate::location::fresh(&current) {
+        return Err("Hesap ya da profil eklendikten sonra veri klasörü buradan değiştirilemez.".into());
+    }
+    let default = crate::migration::default_root();
+    let target = crate::location::target_for(std::path::Path::new(&path), &default).map_err(|e| format!("{e:#}"))?;
+    let same = target.to_string_lossy().to_lowercase() == current.to_string_lossy().to_lowercase();
+    let shown = target.to_string_lossy().into_owned();
+    tauri::async_runtime::spawn_blocking(move || crate::location::switch(&current, &default, &target))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{e:#}"))?;
+    if !same {
+        app.restart();
+    }
+    Ok(shown)
+}
+
 #[tauri::command]
 pub async fn media_now_playing() -> Result<Option<crate::media::NowPlaying>, String> {
     tauri::async_runtime::spawn_blocking(crate::media::now_playing)

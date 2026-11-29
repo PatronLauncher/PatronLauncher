@@ -19,6 +19,7 @@ mod fabric;
 mod forge;
 mod import;
 mod loaders;
+mod location;
 mod optifine;
 mod game;
 mod migration;
@@ -113,6 +114,9 @@ fn main() {
             commands::create_profile,
             commands::import_scan,
             commands::import_start,
+            commands::pick_folder,
+            commands::data_folder,
+            commands::set_data_folder,
             commands::create_wizard_profile,
             commands::rename_profile,
             commands::copy_profile,

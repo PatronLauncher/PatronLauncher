@@ -29,6 +29,8 @@ pub struct Preferences {
     /// Açılışta gösterilecek arayüz: "launcher", "pclient" veya "last".
     /// None: oyuncuya henüz sorulmadı; son kullanılan arayüz açılır.
     pub startup_ui: Option<String>,
+    /// İlk açılış kurulumu bitmedi (dil seçildi; klasör/içe aktarma adımları sürüyor).
+    pub setup_pending: bool,
 }
 pub const UI_MODES: [&str; 2] = ["launcher", "pclient"];
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -134,6 +136,7 @@ impl Default for Preferences {
             music: Music::default(),
             ui_mode: "launcher".into(),
             startup_ui: None,
+            setup_pending: false,
         }
     }
 }
@@ -206,6 +209,13 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::Preferences;
+    #[test]
+    fn appearance_accepts_setup_pending() {
+        let old: Preferences = serde_json::from_str(r#"{"language":"tr"}"#).unwrap();
+        assert!(!old.setup_pending, "mevcut kullanıcıya kurulum gösterilmez");
+        let pending: Preferences = serde_json::from_str(r#"{"language":"tr","setup_pending":true}"#).unwrap();
+        assert!(pending.setup_pending);
+    }
     #[test]
     fn old_files_get_new_defaults_and_invalid_languages_are_rejected() {
         let old: Preferences =

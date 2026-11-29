@@ -3,7 +3,6 @@ use anyhow::{Result, bail, ensure};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tag {
-    End,
     Byte(i8),
     Short(i16),
     Int(i32),
@@ -148,7 +147,6 @@ fn encode_mutf8(s: &str, out: &mut Vec<u8>) {
 
 fn kind(tag: &Tag) -> u8 {
     match tag {
-        Tag::End => 0,
         Tag::Byte(_) => 1,
         Tag::Short(_) => 2,
         Tag::Int(_) => 3,
@@ -166,7 +164,6 @@ fn kind(tag: &Tag) -> u8 {
 
 fn payload(tag: &Tag, out: &mut Vec<u8>) {
     match tag {
-        Tag::End => {}
         Tag::Byte(v) => out.push(*v as u8),
         Tag::Short(v) => out.extend_from_slice(&v.to_be_bytes()),
         Tag::Int(v) => out.extend_from_slice(&v.to_be_bytes()),

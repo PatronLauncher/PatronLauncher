@@ -21,19 +21,29 @@ pub const LEGACY_PROFILE_META: &str = ".plauncher-profile.json";
 pub const LEGACY_BACKUP_META: &str = ".plauncher-backup.json";
 const MARKER: &str = ".patronlauncher-data-migration-v2.json";
 
+/// Varsayılan veri klasörü (`%APPDATA%\#PatronLauncher`); başka bir klasör seçildiyse işaretçi burada durur.
+pub fn default_root() -> PathBuf {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("data"))
+        .join(DATA_DIR_NAME)
+}
 pub fn data_root() -> PathBuf {
     std::env::var_os("PATRONLAUNCHER_DATA_DIR")
         .or_else(|| std::env::var_os(LEGACY_DATA_ENV))
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            std::env::var_os("APPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("data"))
-                .join(DATA_DIR_NAME)
+            let default = default_root();
+            crate::location::pointed(&default).unwrap_or(default)
         })
 }
+/// Eski adlı klasörlerden taşıma yalnızca varsayılan klasörde yapılır; seçilmiş bir klasörün üst klasöründe
+/// eski veri aranmaz.
+fn migration_applies(root: &Path, default: &Path) -> bool {
+    root == default
+}
 pub fn ensure_for_root(root: &Path) -> Result<()> {
-    if root != data_root() {
+    if !migration_applies(root, &default_root()) {
         return Ok(());
     }
     // Explicit development/test roots never import real user data.
@@ -341,6 +351,12 @@ fn migrate(source: &Path, target: &Path, vault: &impl Vault) -> Result<()> {
 mod tests {
     use super::*;
     use std::{cell::RefCell, collections::HashMap};
+    #[test]
+    fn migration_skipped_for_pointed_root() {
+        let default = Path::new("C:\\Users\\x\\AppData\\Roaming\\#PatronLauncher");
+        assert!(migration_applies(default, default));
+        assert!(!migration_applies(Path::new("D:\\Games\\PatronLauncher"), default));
+    }
     #[derive(Default)]
     pub(super) struct FakeVault {
         values: RefCell<HashMap<(String, String), String>>,
