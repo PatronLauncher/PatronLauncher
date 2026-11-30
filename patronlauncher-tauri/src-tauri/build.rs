@@ -25,6 +25,8 @@ fn main() {
             "list_profiles",
             "create_profile",
             "repair",
+            "background_state",
+            "quit_app",
             "repair_hint_dismiss",
             "uninstall_info",
             "uninstall_finish",

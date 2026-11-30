@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import Modal from "./Modal";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../i18n";
 import Icon from "./Icon";
@@ -9,7 +11,8 @@ export default function TitleBar({
 }: {
   onError: (m: string) => void;
 }) {
-  const { prefs } = useAppearance();
+  const { prefs, update } = useAppearance();
+  const [trayNotice, setTrayNotice] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "F11") {
@@ -24,6 +27,11 @@ export default function TitleBar({
     return () => window.removeEventListener("keydown", key);
   }, [onError]);
   const act = async (a: "minimize" | "toggleMaximize" | "close") => {
+    // Arka planda çalışma açıksa ilk kapatışta launcher'ın tepside kalacağı bir kez anlatılır.
+    if (a === "close" && !prefs.tray_notice_seen && (await invoke<boolean>("background_state").catch(() => false))) {
+      setTrayNotice(true);
+      return;
+    }
     try {
       await getCurrentWindow()[a]();
     } catch {
@@ -31,6 +39,27 @@ export default function TitleBar({
     }
   };
   return (
+    <>
+    {trayNotice && (
+      <Modal title={t("PatronLauncher arka planda çalışacak")} close={() => setTrayNotice(false)}>
+        <p>{t("Pencereyi kapatınca launcher sistem tepsisinde (saatin yanında) çalışmaya devam eder; böylece oyun hazır bekler ve Oyna'ya basınca anında açılır. Tepsideki simgeye tıklayarak geri açabilirsin. Bunu Ayarlar › Oyun bölümünden kapatabilirsin.")}</p>
+        <div className="import-actions">
+          <button className="btn" onClick={() => void invoke("quit_app")}>
+            {t("Tamamen kapat")}
+          </button>
+          <button
+            className="btn primary"
+            onClick={() => {
+              setTrayNotice(false);
+              update({ tray_notice_seen: true });
+              void getCurrentWindow().close();
+            }}
+          >
+            {t("Tamam, arka planda kalsın")}
+          </button>
+        </div>
+      </Modal>
+    )}
     <div
       className="titlebar"
       data-tauri-drag-region
@@ -73,5 +102,6 @@ export default function TitleBar({
         </button>
       </div>
     </div>
+    </>
   );
 }

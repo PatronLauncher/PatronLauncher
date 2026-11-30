@@ -93,6 +93,10 @@ export interface Appearance {
   setup_pending: boolean;
   /** Oyun art arda açılamayınca çıkan onarım önerisi gösterilmesin. */
   repair_hint_off: boolean;
+  /** Windows açılışında arka planda başla ve tepside kal (null: belleğe göre varsayılan). */
+  background: boolean | null;
+  /** Tepside kalma bilgisi bir kez gösterildi. */
+  tray_notice_seen: boolean;
 }
 export const skins = [
   ["patron", msg("Patron Kırmızı")],
@@ -146,6 +150,8 @@ const defaults: Appearance = {
   startup_ui: null,
   setup_pending: false,
   repair_hint_off: false,
+  background: null,
+  tray_notice_seen: false,
 };
 const isUiMode = (v: unknown): v is UiMode => v === "launcher" || v === "pclient";
 /** Açılış tercihi sabit bir arayüz ise o arayüzle başlanır; aksi halde son kullanılan kalır. */
@@ -194,6 +200,7 @@ function normalize(raw: any): Appearance | null {
       "server_panel_collapsed",
       "setup_pending",
       "repair_hint_off",
+      "tray_notice_seen",
     ].every(
       (k) => typeof v[k] === "boolean",
     ) &&
@@ -201,7 +208,8 @@ function normalize(raw: any): Appearance | null {
     isLanguage(v.discord_language) &&
     (v.launch_behavior === "keep" || v.launch_behavior === "minimize") &&
     isUiMode(v.ui_mode) &&
-    (v.startup_ui === null || isUiMode(v.startup_ui) || v.startup_ui === "last");
+    (v.startup_ui === null || isUiMode(v.startup_ui) || v.startup_ui === "last") &&
+    (v.background === null || typeof v.background === "boolean");
   return ok ? v : null;
 }
 export const appearanceDefaults = defaults;

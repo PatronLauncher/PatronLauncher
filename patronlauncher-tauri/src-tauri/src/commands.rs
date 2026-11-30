@@ -265,6 +265,17 @@ pub async fn open_uninstaller(app: tauri::AppHandle, state: tauri::State<'_, Cor
     app.exit(0);
     Ok(())
 }
+/// Arka planda çalışmanın etkin değeri (kayıtlı seçim yoksa belleğe göre varsayılan).
+#[tauri::command]
+pub async fn background_state() -> Result<bool, String> {
+    Ok(crate::background::enabled(&crate::model::data_root()))
+}
+/// Launcher'ı tamamen kapatır (tepside kalmadan).
+#[tauri::command]
+pub async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
+    app.exit(0);
+    Ok(())
+}
 /// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
 #[tauri::command]
 pub async fn repair(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
@@ -929,6 +940,8 @@ pub async fn save_appearance(
         &serde_json::to_vec_pretty(&preferences).map_err(|e| e.to_string())?,
     )
     .map_err(|e| format!("Görünüm kaydedilemedi: {e}"))?;
+    // Arka planda çalışma seçimi Windows başlangıç kaydına yansır.
+    std::thread::spawn(|| crate::background::sync_autostart(&crate::model::data_root()));
     crate::discord::set_language(&preferences.discord_language);
     // Discord Rich Presence arayüze göre PatronLauncher ya da PClient uygulamasını gösterir.
     crate::discord::set_pclient_mode(preferences.ui_mode == "pclient");

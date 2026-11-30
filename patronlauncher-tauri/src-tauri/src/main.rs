@@ -7,6 +7,7 @@ compile_error!(
 mod acl_tests;
 mod appearance;
 mod auth;
+mod background;
 mod catalog;
 mod cli;
 mod commands;
@@ -51,6 +52,45 @@ mod uninstall;
 mod verified;
 mod warm;
 use tauri::{Emitter, Manager};
+/// Sistem tepsisi simgesi (bir kez oluşturulur): tıklayınca pencere açılır, menüden tamamen kapatılır.
+fn tray<R: tauri::Runtime, M: Manager<R>>(app: &M) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    if app.app_handle().tray_by_id("main").is_some() {
+        return Ok(());
+    }
+    let turkish = appearance::Preferences::load(&model::data_root()).language.as_deref() == Some("tr");
+    let (open_label, quit_label) = if turkish { ("PatronLauncher'ı aç", "Tamamen kapat") } else { ("Open PatronLauncher", "Quit") };
+    let open = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let show = |app: &tauri::AppHandle<R>| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    };
+    let mut builder = TrayIconBuilder::with_id("main")
+        .tooltip(if turkish { "PatronLauncher arka planda çalışıyor" } else { "PatronLauncher is running in the background" })
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id.as_ref() {
+            "open" => show(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(move |tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.app_handle().default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
+}
 fn main() {
     // Windows kaldırıcısı: yalnızca geri bildirim penceresi (oyun çekirdeği, köprü, hesap başlatılmaz).
     let uninstall_mode = std::env::args().nth(1).as_deref() == Some(uninstall::FEEDBACK_ARG);
@@ -82,6 +122,10 @@ fn main() {
                 return Ok(());
             }
             let handle = app.handle().clone();
+            let root = model::data_root();
+            // Windows başlangıç kaydı seçimle eşitlenir (yalnızca kurulu launcher).
+            let autostart_root = root.clone();
+            std::thread::spawn(move || background::sync_autostart(&autostart_root));
             let prefs = appearance::Preferences::load(&model::data_root());
             discord::set_language(&prefs.discord_language);
             // Rich Presence açılıştaki arayüze göre PatronLauncher ya da PClient uygulamasıyla başlar.
@@ -103,11 +147,29 @@ fn main() {
             pclient_bridge::start(app.handle().clone(), &model::data_root());
             patron_account::start(app.handle().clone(), &model::data_root());
             social::start(app.handle().clone());
+            // Windows açılışında arka planda başlatıldıysa pencere gizli açılır (hazır oyun hazırlanır).
+            let hidden = std::env::args().any(|a| a == background::ARG);
             tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .visible(!hidden)
                 .on_navigation(core::security::approved_navigation)
                 .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
                 .build()?;
+            if hidden || background::enabled(&root) {
+                tray(app)?;
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Arka planda çalışma açıksa kapatınca pencere gizlenir, launcher tepside kalır.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+                && !std::env::args().any(|a| a == uninstall::FEEDBACK_ARG)
+                && background::enabled(&model::data_root())
+            {
+                api.prevent_close();
+                let _ = window.hide();
+                let _ = tray(window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
@@ -134,6 +196,8 @@ fn main() {
             commands::list_profiles,
             commands::create_profile,
             commands::repair,
+            commands::background_state,
+            commands::quit_app,
             commands::repair_hint_dismiss,
             commands::uninstall_info,
             commands::uninstall_finish,

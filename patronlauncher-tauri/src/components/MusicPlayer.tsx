@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../i18n";
 import { useAppearance, type MusicPrefs } from "../appearance";
 import { formatTime, music, noTrack, tracks } from "../music";
@@ -514,10 +515,12 @@ export default function MusicPlayer({ running }: { running: boolean }) {
   }, [m.volume, m.muted, m.shuffle, m.repeat]);
   // Otomatik başlatma: tercih dosyası okunduktan sonra kısa bir gecikmeyle.
   useEffect(() => {
-    const id = setTimeout(() => {
+    const id = setTimeout(async () => {
       if (started.current) return;
       started.current = true;
-      if (m.autoplay && m.source === "launcher" && !running) void mediaGuard.startUnlessPlaying(() => void music.resume());
+      // Windows açılışında arka planda (gizli pencereyle) başlatıldıysa müzik çalmaz.
+      const hidden = isTauri() && !(await getCurrentWindow().isVisible().catch(() => true));
+      if (!hidden && m.autoplay && m.source === "launcher" && !running) void mediaGuard.startUnlessPlaying(() => void music.resume());
     }, 900);
     return () => clearTimeout(id);
   }, []);

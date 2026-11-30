@@ -227,6 +227,10 @@ export default function SettingsPage({
     [confirmReset, setConfirmReset] = useState(false),
     [importing, setImporting] = useState(false),
     [repairing, setRepairing] = useState(false);
+  const [background, setBackground] = useState(false);
+  useEffect(() => {
+    if (isTauri()) void invoke<boolean>("background_state").then(setBackground).catch(() => {});
+  }, [prefs.background]);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     content.current?.scrollTo({ top: 0 });
@@ -312,6 +316,26 @@ export default function SettingsPage({
           onChange={(warm_start) =>
             void run("save_settings", { settings: { ...s.settings, warm_start } })
           }
+        />
+      ),
+    },
+    {
+      id: "background",
+      category: "game",
+      icon: "rocket",
+      title: t("Arka planda çalış"),
+      description: t(
+        "Windows açılışında launcher sessizce başlar ve pencereyi kapatınca sistem tepsisinde kalır; oyun hazır bekler, Oyna'ya basınca yaklaşık 1 saniyede açılır. Arka planda yaklaşık 1,5-2,5 GB bellek kullanır.",
+      ),
+      body: (
+        <Switch
+          label={t("Windows ile başlat ve tepside kal")}
+          checked={background}
+          disabled={disabled}
+          onChange={(on) => {
+            setBackground(on);
+            update({ background: on });
+          }}
         />
       ),
     },
