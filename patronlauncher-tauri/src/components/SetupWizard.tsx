@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { t, type Language } from "../i18n";
+import { statusText } from "../statusText";
 import type { DataFolder } from "../types/core";
 import LanguageGrid from "./LanguageGrid";
 import ImportPanel from "./ImportPanel";
@@ -47,7 +48,7 @@ export default function SetupWizard({
   const pick = async () => {
     setError("");
     const path = await invoke<string | null>("pick_folder").catch((e) => {
-      setError(String(e));
+      setError(statusText(String(e)));
       return null;
     });
     if (path) setCustom(path);
@@ -63,7 +64,7 @@ export default function SetupWizard({
       setStep("import");
     } catch (e) {
       setRestarting(false);
-      setError(String(e));
+      setError(statusText(String(e)));
     }
   };
   const steps: [Step, string][] = [

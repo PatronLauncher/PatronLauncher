@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { call } from "../backend";
 import { formatBytes, t } from "../i18n";
+import { statusText } from "../statusText";
 import type { ImportScan, ImportSummary, Snapshot } from "../types/core";
 
 /**
@@ -44,14 +45,14 @@ export default function ImportPanel({
       })
       .catch((e) => {
         if (!alive.current) return;
-        setError(String(e));
+        setError(statusText(String(e)));
         setScan(null);
       });
   };
   useEffect(() => load(null), []);
   const pick = async () => {
     const path = await invoke<string | null>("pick_folder").catch((e) => {
-      setError(String(e));
+      setError(statusText(String(e)));
       return null;
     });
     if (path) load(path);
@@ -65,13 +66,13 @@ export default function ImportPanel({
         .catch(() => null);
       if (!alive.current) return;
       if (state?.busy) {
-        setStatus(state.status);
+        setStatus(statusText(state.status));
         setTimeout(tick, 400);
         return;
       }
       setRunning(false);
       if (state?.import_result) setResult(state.import_result);
-      else setError(state?.status || t("İçe aktarma tamamlanamadı."));
+      else setError(statusText(state?.status) || t("İçe aktarma tamamlanamadı."));
     };
     setTimeout(tick, 400);
   };
@@ -91,7 +92,7 @@ export default function ImportPanel({
       watch();
     } catch (e) {
       setRunning(false);
-      setError(String(e));
+      setError(statusText(String(e)));
     }
   };
   const needed =

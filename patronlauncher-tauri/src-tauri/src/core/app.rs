@@ -173,6 +173,11 @@ impl App {
         let lock =
             crate::migration::ensure_for_root(&root).and_then(|_| super::lock::acquire(&root));
         let lock_error = lock.as_ref().err().map(|e| format!("{e:#}"));
+        if lock.is_ok() {
+            // Kapanan/çöken launcher'ın yarım bıraktığı içe aktarma hazırlık klasörleri silinir.
+            let sweep_root = root.clone();
+            std::thread::spawn(move || crate::import::sweep_staging(&sweep_root));
+        }
         let loaded = State::load_with_notice(&root);
         let recovered = loaded.as_ref().is_ok_and(|(_, recovered)| *recovered);
         let load_failed = loaded.is_err() || lock_error.is_some();

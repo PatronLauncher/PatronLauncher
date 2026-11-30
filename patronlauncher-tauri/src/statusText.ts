@@ -4,6 +4,24 @@ import { msg, t } from "./i18n";
 
 // Sıra önemlidir: daha özel kalıp, onu kapsayan genel kalıptan önce gelir.
 const templates = [
+  // İçe aktarma (özel kalıp genelden önce)
+  msg("İçe aktarılıyor: ekran görüntüleri ({count}) · {done}/{total} MB"),
+  msg("İçe aktarılıyor: {what} · {done}/{total} MB"),
+  msg("İçe aktarma başladı…"),
+  msg("İçe aktarma tamamlandı: {worlds} dünya, {servers} sunucu, {shots} ekran görüntüsü."),
+  msg("İçe aktarma iptal edildi; tamamlanan öğeler korundu."),
+  msg("Diskte yeterli yer yok: {mb} MB daha gerekiyor."),
+  msg("İçe aktarılacak bir hedef seç."),
+  msg("İçe aktarılacak bir hedef seçilmedi."),
+  msg("Bu klasörde Minecraft dosyaları bulunamadı (saves, options.txt ya da servers.dat)."),
+  msg("Kaynak klasör bulunamadı."),
+  msg("Başka bir işlem veya oyun çalışıyor."),
+  msg("Önce oyunu kapat ve devam eden işlemin bitmesini bekle."),
+  msg("Klasör yolu geçersiz."),
+  msg("Bu klasör kullanılamaz (sistem ya da Minecraft klasörü). Başka bir klasör seç."),
+  msg("Seçilen klasör dolu. Boş bir klasör seç."),
+  msg("Bu klasöre yazılamıyor. Başka bir klasör seç."),
+  msg("Hesap ya da profil eklendikten sonra veri klasörü buradan değiştirilemez."),
   msg("Ayarlar kaydedildi."),
   msg("Bu yerel hesap zaten var."),
   msg("Yerel hesap eklendi."),

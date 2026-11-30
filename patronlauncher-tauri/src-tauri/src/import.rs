@@ -45,10 +45,22 @@ pub fn default_source() -> Option<PathBuf> {
     looks_like_game_dir(&path).then_some(path)
 }
 
+/// Kaynak kökü gerçek yoluna çözülür: başka sürücüye bağlanmış (junction) `.minecraft` da okunur.
+/// Kökün altındaki bağlantılar yine izlenmez.
+fn canonical(path: &Path) -> PathBuf {
+    let Ok(real) = fs::canonicalize(path) else { return path.to_path_buf() };
+    let text = real.to_string_lossy().into_owned();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    text.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or(real)
+}
+
 /// Seçilen klasörü Minecraft oyun klasörüne çözer: kendisi, `.minecraft`, `minecraft` (Prism/MultiMC örnekleri).
 pub fn locate(picked: &Path) -> Result<PathBuf> {
     [picked.to_path_buf(), picked.join(".minecraft"), picked.join("minecraft")]
         .into_iter()
+        .map(|p| canonical(&p))
         .find(|p| looks_like_game_dir(p))
         .ok_or_else(|| anyhow::anyhow!("Bu klasörde Minecraft dosyaları bulunamadı (saves, options.txt ya da servers.dat)."))
 }
@@ -89,6 +101,7 @@ fn last_version_id(source: &Path) -> Option<String> {
 
 /// Kaynağı salt okunur tarar.
 pub fn scan(source: &Path) -> Result<Scan> {
+    let source = &canonical(source);
     if !real_dir(source) {
         bail!("Kaynak klasör bulunamadı.");
     }
@@ -330,12 +343,32 @@ fn pclient_options(source: &str) -> String {
     const PREFIX: [&str; 2] = ["key_", "soundCategory_"];
     source
         .lines()
-        .filter(|line| {
-            line.split_once(':')
-                .is_some_and(|(key, _)| EXACT.contains(&key) || PREFIX.iter().any(|p| key.starts_with(p)))
+        .filter_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            if !(EXACT.contains(&key) || PREFIX.iter().any(|p| key.starts_with(p))) {
+                return None;
+            }
+            // 1.13 öncesi sayısal tuş kodları var olan options.txt'ye karışırsa Minecraft tüm ayarları atar.
+            if key.starts_with("key_") && !value.starts_with("key.") {
+                return None;
+            }
+            Some(if key == "lang" { format!("lang:{}\n", value.to_lowercase()) } else { format!("{line}\n") })
         })
-        .map(|line| format!("{line}\n"))
         .collect()
+}
+
+/// Launcher içe aktarma sırasında kapandıysa (ya da çöktüyse) kalan gizli hazırlık klasörlerini siler.
+pub fn sweep_staging(root: &Path) {
+    let mut bases = vec![crate::pclient::game_dir(root)];
+    bases.extend(entries(&root.join("instances")).into_iter().map(|e| e.path()));
+    for base in bases {
+        for entry in entries(&base) {
+            if entry.file_name().to_string_lossy().starts_with(STAGING) {
+                let path = entry.path();
+                let _ = if real_dir(&path) { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            }
+        }
+    }
 }
 
 /// İçe aktarma için gereken disk alanı (tek hedef).
@@ -365,6 +398,7 @@ pub fn run(
     progress: impl FnMut(String),
 ) -> Result<Summary> {
     let source = locate(Path::new(&plan.source))?;
+    sweep_staging(root);
     let mut targets = vec![];
     if plan.pclient {
         targets.push((Kind::Pclient, crate::pclient::game_dir(root)));
@@ -712,6 +746,50 @@ pub(crate) mod tests {
             out,
             "version:3955\nfov:0.5\nkey_key.jump:key.keyboard.space\nsoundCategory_master:0.3\nlang:tr_tr\nfovEffectScale:1.0\n"
         );
+    }
+
+    #[test]
+    fn legacy_numeric_keys_are_not_staged_for_pclient() {
+        let out = pclient_options("version:1343\nkey_key.attack:-100\nkey_key.jump:57\nkey_key.drop:key.keyboard.q\nlang:TR_tr\n");
+        assert_eq!(out, "version:1343\nkey_key.drop:key.keyboard.q\nlang:tr_tr\n");
+    }
+
+    #[test]
+    fn sweep_removes_staging_left_by_a_closed_launcher() {
+        let root = temp("sweep");
+        let p = profile();
+        let game = crate::pclient::game_dir(&root);
+        let instance = crate::profiles::dir(&root, &p);
+        put(&game.join(".patron-import-dead/level.dat"), b"half");
+        put(&game.join(".patron-import-dead2.tmp"), b"half");
+        put(&instance.join(".patron-import-dead/level.dat"), b"half");
+        put(&game.join("saves/World/level.dat"), b"keep");
+        sweep_staging(&root);
+        assert!(!staging_left(&game) && !staging_left(&instance));
+        assert!(game.join("saves/World/level.dat").is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn junctioned_minecraft_folder_is_imported() {
+        let (real, parent) = (source(), temp("junction"));
+        let link = parent.join(".minecraft");
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&real)
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        assert_eq!(scan(&locate(&parent).unwrap()).unwrap().worlds.len(), 1);
+        let root = temp("root");
+        let never = std::sync::atomic::AtomicBool::new(false);
+        let summary = run(&root, &plan(&link, true, None, false), None, &never, |_| {}).unwrap();
+        assert_eq!(summary.worlds, 1);
+        fs::remove_dir(&link).unwrap();
+        fs::remove_dir_all(parent).unwrap();
+        fs::remove_dir_all(real).unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
