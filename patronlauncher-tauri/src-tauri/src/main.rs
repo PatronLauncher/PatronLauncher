@@ -66,6 +66,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             if uninstall_mode {
+                app.manage(uninstall::Mode);
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html?uninstall=1".into()))
                     .title("PatronLauncher")
                     .inner_size(560.0, 700.0)

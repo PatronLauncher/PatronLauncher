@@ -5,6 +5,8 @@ use std::path::Path;
 
 /// Windows kaldırıcısının launcher'ı geri bildirim kipinde açtığı argüman.
 pub const FEEDBACK_ARG: &str = "--uninstall-feedback";
+/// Yalnızca kaldırıcının açtığı pencerede yönetilen durum: kaldırma komutları başka pencereden çağrılamaz.
+pub struct Mode;
 /// Veriler silindiyse çıkış kodu: kaldırıcı Tauri'nin uygulama verisini de siler.
 pub const WIPED_EXIT: i32 = 10;
 pub const REASONS: [&str; 5] = ["slow", "broken", "other_launcher", "not_needed", "other"];

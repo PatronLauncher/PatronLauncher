@@ -202,7 +202,7 @@ pub struct UninstallInfo {
 }
 /// Kaldırma penceresi için: arayüz dili, sürüm ve silinecek veri klasörü.
 #[tauri::command]
-pub async fn uninstall_info(app: tauri::AppHandle) -> Result<UninstallInfo, String> {
+pub async fn uninstall_info(app: tauri::AppHandle, _mode: tauri::State<'_, crate::uninstall::Mode>) -> Result<UninstallInfo, String> {
     let root = crate::model::data_root();
     let prefs = crate::appearance::Preferences::load(&root);
     Ok(UninstallInfo {
@@ -216,6 +216,8 @@ pub async fn uninstall_info(app: tauri::AppHandle) -> Result<UninstallInfo, Stri
 #[tauri::command]
 pub async fn uninstall_finish(
     app: tauri::AppHandle,
+    // Yalnızca kaldırıcının açtığı pencerede yönetilir; ana pencereden veri silme çağrılamaz.
+    _mode: tauri::State<'_, crate::uninstall::Mode>,
     reason: Option<String>,
     note: String,
     wipe: bool,
