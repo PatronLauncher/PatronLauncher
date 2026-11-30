@@ -11,6 +11,7 @@ mod catalog;
 mod cli;
 mod commands;
 mod content;
+mod crash;
 mod core;
 mod curseforge;
 mod media;
