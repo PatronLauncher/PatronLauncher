@@ -631,6 +631,19 @@ More details:
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    /// Elle: gerçek oyunun çöktüğü kopya klasörde (`E2E_ROOT/pclient/game`) tanı ve düzeltme.
+    #[test]
+    #[ignore]
+    fn real_crash_end_to_end() {
+        let root = std::path::PathBuf::from(std::env::var("E2E_ROOT").unwrap());
+        let target = Target::Pclient { mc: "1.21.11".into() };
+        let report = report(&root, &target).expect("tanı");
+        println!("tanı: {:?}", report.diagnosis.involved);
+        println!("adımlar: {:?}", report.steps);
+        assert!(report.fixable);
+        println!("sonuç: {:?}", apply(&root, &target, &report.steps, 21).unwrap());
+    }
+
     fn jar(id: &str, kind: Kind) -> Jar {
         Jar { file: format!("{id}.jar"), id: id.into(), kind }
     }
