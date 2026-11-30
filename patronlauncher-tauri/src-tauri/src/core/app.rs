@@ -148,6 +148,10 @@ pub struct App {
     crash_fixed: Option<Vec<String>>,
     /// Son onarımın sonuç satırları.
     repair_result: Option<Vec<String>>,
+    /// Bir oyun açılışı sürüyor (Finished bu açılışa ait).
+    launching: bool,
+    /// Art arda başarısız açılış sayısı (onarım önerisi için).
+    failed_launches: u32,
 }
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
@@ -240,6 +244,8 @@ impl App {
             crash: None,
             crash_fixed: None,
             repair_result: None,
+            launching: false,
+            failed_launches: 0,
         };
         if recovered {
             app.status("Profil ve hesap kayıtları kurtarma kopyasından okundu. Bozuk asıl dosya korunuyor.".into());
@@ -547,6 +553,15 @@ impl App {
                         }
                     }
                     Event::Finished(result) => {
+                        // Art arda başarısız oyun açılışları sayılır (iptal ve tanınan mod çökmesi hariç).
+                        if self.launching {
+                            self.launching = false;
+                            match &result {
+                                Ok(()) => self.failed_launches = 0,
+                                Err(_) if !self.cancel.load(Ordering::Relaxed) && self.crash.is_none() => self.failed_launches += 1,
+                                Err(_) => {}
+                            }
+                        }
                         self.busy = false;
                         self.running = false;
                         // Çöken oyunun günlüğü yeni hazırlıkla silinmesin: yalnızca başarılı kapanıştan sonra.
@@ -572,6 +587,7 @@ impl App {
                     }
                     Event::Repaired(lines) => {
                         self.busy = false;
+                        self.failed_launches = 0;
                         self.status("Onarım tamamlandı.".into());
                         self.repair_result = Some(lines);
                         self.warm_at = Some(Instant::now() + Duration::from_secs(5));
@@ -1117,6 +1133,7 @@ impl App {
         let install_only = matches!(launch, Launch::PClient { install_only: true });
         self.crash = None;
         self.crash_fixed = None;
+        self.launching = true;
         self.busy = true;
         self.game_ready = false;
         self.cancel = Arc::new(AtomicBool::new(false));
@@ -1409,6 +1426,7 @@ impl App {
             crash: self.crash.clone(),
             crash_fixed: self.crash_fixed.clone(),
             repair_result: self.repair_result.clone(),
+            suggest_repair: self.failed_launches >= 2,
         }
     }
     fn reply(&self, include_news: bool) -> super::types::Reply {
@@ -1472,6 +1490,10 @@ impl App {
         }
         if matches!(action, Action::Cancel) {
             self.update(Message::Cancel);
+            return Ok(self.reply(false));
+        }
+        if matches!(action, Action::DismissRepairHint) {
+            self.failed_launches = 0;
             return Ok(self.reply(false));
         }
         if matches!(action, Action::DismissCrash) {
@@ -1833,7 +1855,7 @@ impl App {
                 });
                 return Ok(self.reply(false));
             }
-            Action::DismissCrash => unreachable!(),
+            Action::DismissCrash | Action::DismissRepairHint => unreachable!(),
             Action::FixCrash => {
                 let report = self.crash.clone().ok_or_else(|| "Düzeltilecek bir oyun hatası yok.".to_string())?;
                 let target = if report.pclient {
@@ -2537,6 +2559,31 @@ mod tests {
         crate::crash::CrashReport { pclient: profile.is_none(), profile, diagnosis: Default::default(), fixable: !steps.is_empty(), steps }
     }
     #[test]
+    fn repeated_failed_launches_suggest_repair() {
+        let mut app = fixture();
+        let fail = |app: &mut App| {
+            app.launching = true;
+            app.tx.send(Event::Finished(Err("Minecraft hata koduyla kapandı".into()))).unwrap();
+            app.update(Message::Tick);
+        };
+        fail(&mut app);
+        assert!(!app.snapshot().suggest_repair);
+        fail(&mut app);
+        assert!(app.snapshot().suggest_repair, "iki başarısız açılıştan sonra onarım önerilir");
+        app.launching = true;
+        app.tx.send(Event::Finished(Ok(()))).unwrap();
+        app.update(Message::Tick);
+        assert!(!app.snapshot().suggest_repair, "başarılı açılış sayacı sıfırlar");
+        app.launching = true;
+        app.cancel.store(true, Ordering::Relaxed);
+        app.tx.send(Event::Finished(Err("İptal edildi".into()))).unwrap();
+        app.update(Message::Tick);
+        app.launching = true;
+        app.tx.send(Event::Finished(Err("İptal edildi".into()))).unwrap();
+        app.update(Message::Tick);
+        assert!(!app.snapshot().suggest_repair, "iptal edilen açılış sayılmaz");
+    }
+    #[test]
     fn repair_refused_while_running_and_reports_lines() {
         let mut app = command_fixture();
         app.running = true;
@@ -3153,6 +3200,8 @@ mod tests {
             crash: None,
             crash_fixed: None,
             repair_result: None,
+            launching: false,
+            failed_launches: 0,
         }
     }
 

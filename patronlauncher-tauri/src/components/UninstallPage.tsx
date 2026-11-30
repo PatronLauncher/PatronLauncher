@@ -81,7 +81,7 @@ export default function UninstallPage() {
           {error}
         </p>
       )}
-      <div className="import-actions">
+      <div className="import-actions uninstall-actions">
         <button className="btn" disabled={busy} onClick={() => void finish(false)}>
           {t("Göndermeden kaldır")}
         </button>

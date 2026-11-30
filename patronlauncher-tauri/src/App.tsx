@@ -1,6 +1,7 @@
 import { statusText } from "./statusText";
 import Modal from "./components/Modal";
 import CrashDialog from "./components/CrashDialog";
+import RepairHint from "./components/RepairHint";
 import { warmCatalog, saveCatalog } from "./catalogCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -506,6 +507,7 @@ export default function App() {
       <MusicPlayer running={state?.running ?? false} />
       <UpdateNotice blocked={!!state?.running} />
       {state && (state.crash || state.crash_fixed) && <CrashDialog s={state} run={run} />}
+      {state && <RepairHint s={state} run={run} />}
       {javaAsk && state && <JavaPrompt s={state} run={run} close={() => setJavaAsk(false)} />}
       <Toast message={message} visible={visible} close={() => setVisible(false)} />
       {wizard && state && (

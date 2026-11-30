@@ -73,7 +73,7 @@ fn main() {
                 app.manage(uninstall::Mode);
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html?uninstall=1".into()))
                     .title("PatronLauncher")
-                    .inner_size(560.0, 700.0)
+                    .inner_size(580.0, 780.0)
                     .resizable(false)
                     .center()
                     .on_navigation(core::security::approved_navigation)
@@ -134,6 +134,7 @@ fn main() {
             commands::list_profiles,
             commands::create_profile,
             commands::repair,
+            commands::repair_hint_dismiss,
             commands::uninstall_info,
             commands::uninstall_finish,
             commands::open_uninstaller,

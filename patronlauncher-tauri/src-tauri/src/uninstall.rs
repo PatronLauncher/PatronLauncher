@@ -13,14 +13,38 @@ pub const REASONS: [&str; 5] = ["slow", "broken", "other_launcher", "not_needed"
 const NOTE_LIMIT: usize = 500;
 
 /// Siteye gidecek geri bildirim: sebep sabit listeden, not en çok 500 karakter.
-pub fn feedback_body(reason: &str, note: &str, version: &str, language: &str) -> Result<serde_json::Value> {
+pub fn feedback_body(reason: &str, note: &str, version: &str, language: &str, os: &str) -> Result<serde_json::Value> {
     if !REASONS.contains(&reason) {
         bail!("Geçersiz sebep.");
     }
     let note: String = note.trim().chars().take(NOTE_LIMIT).collect();
     let version: String = version.chars().filter(|c| c.is_ascii_alphanumeric() || ".-+".contains(*c)).take(32).collect();
     let language = if crate::appearance::LANGUAGES.contains(&language) { language } else { "en" };
-    Ok(serde_json::json!({ "reason": reason, "note": note, "version": version, "language": language }))
+    let os: String = os.chars().filter(|c| c.is_ascii_alphanumeric() || " .()".contains(*c)).take(48).collect();
+    Ok(serde_json::json!({ "reason": reason, "note": note, "version": version, "language": language, "os": os.trim() }))
+}
+
+/// "Windows 11 23H2 (22631)" biçiminde Windows sürümü (kimlik bilgisi içermez).
+pub fn windows_version() -> String {
+    let read = |name: &str| -> Option<String> {
+        use std::os::windows::process::CommandExt;
+        // Konsol penceresi açılmasın.
+        let out = std::process::Command::new("reg")
+            .creation_flags(0x0800_0000)
+            .args(["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "/v", name])
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .find(|l| l.trim_start().starts_with(name))
+            .and_then(|l| l.split_whitespace().last().map(str::to_owned))
+    };
+    let build: u32 = read("CurrentBuild").and_then(|b| b.parse().ok()).unwrap_or(0);
+    let edition = if build >= 22000 { "Windows 11" } else { "Windows 10" };
+    match read("DisplayVersion") {
+        Some(release) => format!("{edition} {release} ({build})"),
+        None => format!("{edition} ({build})"),
+    }
 }
 
 /// Geri bildirimi siteye gönderir (5 sn zaman aşımı); gönderilemezse kaldırma yine sürer.
@@ -168,12 +192,15 @@ mod tests {
 
     #[test]
     fn feedback_carries_no_personal_data_and_is_bounded() {
-        let body = feedback_body("slow", &"x".repeat(900), "1.1.0", "tr").unwrap();
+        let body = feedback_body("slow", &"x".repeat(900), "1.1.0", "tr", "Windows 11 23H2 (22631)").unwrap();
         let keys: Vec<&String> = body.as_object().unwrap().keys().collect();
-        assert_eq!(keys, ["language", "note", "reason", "version"]);
+        assert_eq!(keys, ["language", "note", "os", "reason", "version"]);
+        assert_eq!(body["os"], "Windows 11 23H2 (22631)");
+        assert_eq!(feedback_body("slow", "", "1", "tr", "<b>evil</b>
+").unwrap()["os"], "bevilb");
         assert_eq!(body["note"].as_str().unwrap().chars().count(), 500);
-        assert!(feedback_body("hacker", "", "1.1.0", "tr").is_err());
-        assert_eq!(feedback_body("other", "  hi  ", "1.1.0", "xx").unwrap()["language"], "en");
+        assert!(feedback_body("hacker", "", "1.1.0", "tr", "").is_err());
+        assert_eq!(feedback_body("other", "  hi  ", "1.1.0", "xx", "").unwrap()["language"], "en");
     }
 
     #[test]

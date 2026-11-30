@@ -15,3 +15,14 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; Denetim Masası / Windows Ayarlar'da görünen bağlantılar ve açıklamalar (oyuncu yardıma kolayca ulaşsın).
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "PatronLauncher"
+  WriteRegStr SHCTX "${UNINSTKEY}" "URLInfoAbout" "https://patronlauncher.net/support"
+  WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "https://patronlauncher.net/support"
+  WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "https://patronlauncher.net/changelog"
+  WriteRegStr SHCTX "${UNINSTKEY}" "Readme" "https://patronlauncher.net/terms"
+  WriteRegStr SHCTX "${UNINSTKEY}" "Contact" "https://patronlauncher.net/support - Discord: discord.gg/Rcam5CA4UD"
+  WriteRegStr SHCTX "${UNINSTKEY}" "Comments" "Minecraft launcher and PClient. Privacy: https://patronlauncher.net/privacy - Having trouble? Settings > General > Repair"
+!macroend

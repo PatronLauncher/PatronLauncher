@@ -31,6 +31,8 @@ pub struct Preferences {
     pub startup_ui: Option<String>,
     /// İlk açılış kurulumu bitmedi (dil seçildi; klasör/içe aktarma adımları sürüyor).
     pub setup_pending: bool,
+    /// Oyun art arda açılamayınca çıkan onarım önerisi gösterilmesin.
+    pub repair_hint_off: bool,
 }
 pub const UI_MODES: [&str; 2] = ["launcher", "pclient"];
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -137,6 +139,7 @@ impl Default for Preferences {
             ui_mode: "launcher".into(),
             startup_ui: None,
             setup_pending: false,
+            repair_hint_off: false,
         }
     }
 }

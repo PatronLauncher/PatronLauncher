@@ -25,6 +25,7 @@ fn main() {
             "list_profiles",
             "create_profile",
             "repair",
+            "repair_hint_dismiss",
             "uninstall_info",
             "uninstall_finish",
             "open_uninstaller",

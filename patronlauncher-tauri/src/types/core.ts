@@ -74,6 +74,8 @@ export interface Snapshot {
   crash_fixed?: string[] | null;
   /** Son onarımın sonuç satırları. */
   repair_result?: string[] | null;
+  /** Oyun art arda açılamadı: onarım önerilir. */
+  suggest_repair?: boolean;
 }
 export type CrashStep =
   | { action: "update"; id: string; name: string; project: string }
@@ -216,6 +218,7 @@ export interface CommandArgs {
   cancel_operation: Record<string, never>;
   crash_fix: Record<string, never>;
   repair: Record<string, never>;
+  repair_hint_dismiss: Record<string, never>;
   crash_dismiss: Record<string, never>;
   import_start: { source: string; pclient: boolean; profileVersion: string | null; packs: boolean };
   backup_profile: Record<string, never>;

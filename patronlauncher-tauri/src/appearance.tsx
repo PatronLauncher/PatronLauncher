@@ -91,6 +91,8 @@ export interface Appearance {
   startup_ui: StartupUi | null;
   /** İlk açılış kurulumu sürüyor (dil seçildi; klasör/içe aktarma adımları kaldı). */
   setup_pending: boolean;
+  /** Oyun art arda açılamayınca çıkan onarım önerisi gösterilmesin. */
+  repair_hint_off: boolean;
 }
 export const skins = [
   ["patron", msg("Patron Kırmızı")],
@@ -143,6 +145,7 @@ const defaults: Appearance = {
   ui_mode: "launcher",
   startup_ui: null,
   setup_pending: false,
+  repair_hint_off: false,
 };
 const isUiMode = (v: unknown): v is UiMode => v === "launcher" || v === "pclient";
 /** Açılış tercihi sabit bir arayüz ise o arayüzle başlanır; aksi halde son kullanılan kalır. */
@@ -190,6 +193,7 @@ function normalize(raw: any): Appearance | null {
       "home_on_launch",
       "server_panel_collapsed",
       "setup_pending",
+      "repair_hint_off",
     ].every(
       (k) => typeof v[k] === "boolean",
     ) &&

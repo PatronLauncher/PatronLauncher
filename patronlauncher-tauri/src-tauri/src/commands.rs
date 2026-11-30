@@ -228,7 +228,7 @@ pub async fn uninstall_finish(
         if let Some(reason) = reason {
             let language = crate::appearance::Preferences::load(&root).language.unwrap_or_else(|| "en".into());
             // Gönderilemezse (internet yok) kaldırma yine sürer.
-            if let Ok(body) = crate::uninstall::feedback_body(&reason, &note, &version, &language) {
+            if let Ok(body) = crate::uninstall::feedback_body(&reason, &note, &version, &language, &crate::uninstall::windows_version()) {
                 let _ = crate::uninstall::send(&body);
             }
         }
@@ -274,6 +274,11 @@ pub async fn repair(state: tauri::State<'_, CoreService>) -> Result<Reply, Strin
 #[tauri::command]
 pub async fn crash_fix(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
     state.call(Action::FixCrash).await
+}
+/// Onarım önerisini kapatır.
+#[tauri::command]
+pub async fn repair_hint_dismiss(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
+    state.call(Action::DismissRepairHint).await
 }
 /// Çökme penceresini kapatır.
 #[tauri::command]

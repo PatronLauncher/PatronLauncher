@@ -45,6 +45,8 @@ pub struct Snapshot {
     pub crash_fixed: Option<Vec<String>>,
     /// Son onarımın sonuç satırları.
     pub repair_result: Option<Vec<String>>,
+    /// Oyun art arda açılamadı: onarım önerilir.
+    pub suggest_repair: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Reply {
@@ -116,6 +118,8 @@ pub enum Action {
     FixCrash,
     /// Çökme penceresini kapatır.
     DismissCrash,
+    /// Onarım önerisini kapatır (sayaç sıfırlanır).
+    DismissRepairHint,
     /// Başka launcher'ın klasöründen içe aktarma (PClient ve/veya yeni vanilla profil).
     Import {
         source: String,
