@@ -958,6 +958,8 @@
  "Impossibile scaricare di nuovo {name}: {error}",
  "{name} è stata scaricata di nuovo.",
  "La mod mancante {name} è stata installata.",
+ "Impossibile correggere {name}: {error}",
+ "{name} è già messa da parte.",
  "{name} è stata disattivata.",
  "Correzione del problema delle mod…",
  "Problema delle mod risolto. Puoi riavviare il gioco.",

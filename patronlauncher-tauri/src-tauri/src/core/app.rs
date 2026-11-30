@@ -578,7 +578,12 @@ impl App {
                                 self.status("Mod sorunu düzeltildi. Oyunu yeniden başlatabilirsin.".into());
                                 self.crash_fixed = Some(lines);
                             }
-                            Err(e) => self.status(e),
+                            Err(e) => {
+                                // Pencere sonucu gösterir; aynı plan körlemesine yeniden önerilmez.
+                                self.crash = None;
+                                self.crash_fixed = Some(vec![e.clone()]);
+                                self.status(e);
+                            }
                         }
                     }
                     Event::Imported(result) => {
@@ -1112,6 +1117,8 @@ impl App {
         let lease = self._instance_lock.clone();
         std::thread::spawn(move || {
             let _lease = lease;
+            // Bu açılıştan önce yazılmış günlük çökme sayılmaz.
+            let started = std::time::SystemTime::now();
             let progress = tx.clone();
             // Arka planda süren hazırlık bitmeden dosyalara ikinci kez yazılmaz.
             crate::warm::wait_idle(Duration::from_secs(120), &cancel);
@@ -1184,7 +1191,7 @@ impl App {
                         .filter(|p| matches!(p.loader, model::Loader::Fabric | model::Loader::Quilt))
                         .map(crate::crash::Target::Profile)
                 };
-                if let Some(report) = target.and_then(|t| crate::crash::report(&root, &t)) {
+                if let Some(report) = target.and_then(|t| crate::crash::report(&root, &t, started)) {
                     let _ = tx.send(Event::Crashed(report));
                 }
             }

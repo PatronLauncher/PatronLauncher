@@ -11,6 +11,8 @@ const templates = [
   msg("{name} yeniden indirilemedi: {error}"),
   msg("{name} yeniden indirildi."),
   msg("Eksik {name} kuruldu."),
+  msg("{name} düzeltilemedi: {error}"),
+  msg("{name} zaten kenarda."),
   msg("{name} kapatıldı."),
   msg("Mod sorunu düzeltiliyor…"),
   msg("Mod sorunu düzeltildi. Oyunu yeniden başlatabilirsin."),

@@ -958,6 +958,8 @@
  "{name} yeniden indirilemedi: {error}",
  "{name} yeniden indirildi.",
  "Eksik {name} kuruldu.",
+ "{name} düzeltilemedi: {error}",
+ "{name} zaten kenarda.",
  "{name} kapatıldı.",
  "Mod sorunu düzeltiliyor…",
  "Mod sorunu düzeltildi. Oyunu yeniden başlatabilirsin.",

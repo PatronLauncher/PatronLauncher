@@ -958,6 +958,8 @@
  "{name} could not be downloaded again: {error}",
  "{name} was downloaded again.",
  "The missing {name} was installed.",
+ "{name} could not be fixed: {error}",
+ "{name} is already set aside.",
  "{name} was turned off.",
  "Fixing the mod problem…",
  "Mod problem fixed. You can start the game again.",

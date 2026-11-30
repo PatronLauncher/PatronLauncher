@@ -958,6 +958,8 @@
  "Nie udało się ponownie pobrać {name}: {error}",
  "{name} pobrano ponownie.",
  "Zainstalowano brakujący mod {name}.",
+ "Nie udało się naprawić {name}: {error}",
+ "{name} jest już odłożony.",
  "{name} wyłączono.",
  "Naprawianie problemu z modami…",
  "Problem z modami naprawiony. Możesz ponownie uruchomić grę.",

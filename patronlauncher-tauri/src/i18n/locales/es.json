@@ -958,6 +958,8 @@
  "No se pudo volver a descargar {name}: {error}",
  "{name} se volvió a descargar.",
  "Se instaló el mod {name} que faltaba.",
+ "No se pudo reparar {name}: {error}",
+ "{name} ya está apartado.",
  "{name} se desactivó.",
  "Reparando el problema de mods…",
  "Problema de mods solucionado. Puedes volver a iniciar el juego.",

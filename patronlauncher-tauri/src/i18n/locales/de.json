@@ -958,6 +958,8 @@
  "{name} konnte nicht erneut heruntergeladen werden: {error}",
  "{name} wurde erneut heruntergeladen.",
  "Die fehlende Mod {name} wurde installiert.",
+ "{name} konnte nicht repariert werden: {error}",
+ "{name} ist bereits beiseitegelegt.",
  "{name} wurde deaktiviert.",
  "Mod-Problem wird behoben…",
  "Mod-Problem behoben. Du kannst das Spiel wieder starten.",

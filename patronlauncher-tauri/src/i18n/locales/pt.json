@@ -958,6 +958,8 @@
  "Não foi possível baixar {name} novamente: {error}",
  "{name} foi baixado novamente.",
  "O mod {name} que faltava foi instalado.",
+ "Não foi possível corrigir {name}: {error}",
+ "{name} já está separado.",
  "{name} foi desativado.",
  "Corrigindo o problema de mods…",
  "Problema de mods corrigido. Você pode iniciar o jogo novamente.",

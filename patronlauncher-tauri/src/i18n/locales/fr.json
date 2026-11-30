@@ -958,6 +958,8 @@
  "Impossible de retélécharger {name} : {error}",
  "{name} a été retéléchargé.",
  "Le mod manquant {name} a été installé.",
+ "Impossible de réparer {name} : {error}",
+ "{name} est déjà mis de côté.",
  "{name} a été désactivé.",
  "Réparation du problème de mods…",
  "Problème de mods résolu. Tu peux relancer le jeu.",
