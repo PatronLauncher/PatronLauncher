@@ -25,15 +25,17 @@ export default function SupportDialog({
   const [crashed, setCrashed] = useState(false);
   const wasCrashed = useRef(false);
   const status = s?.status ?? "";
+  // Tanınan mod çökmesinde launcher'ın düzeltme penceresi (CrashDialog) açılır; bu genel pencere açılmaz.
+  const recognised = !!s?.crash;
 
   useEffect(() => {
     const now = status.includes(CRASH);
-    if (now && !wasCrashed.current) {
+    if (now && !wasCrashed.current && !recognised) {
       setCrashed(true);
       onOpen();
     }
     wasCrashed.current = now;
-  }, [status, onOpen]);
+  }, [status, onOpen, recognised]);
 
   if (!open) return null;
   const close = () => {
