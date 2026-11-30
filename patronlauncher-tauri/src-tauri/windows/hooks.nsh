@@ -20,7 +20,7 @@
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "PatronLauncher"
   WriteRegStr SHCTX "${UNINSTKEY}" "URLInfoAbout" "https://patronlauncher.net/support"
-  WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "https://patronlauncher.net/support"
+  WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "https://github.com/PatronLauncher/PatronLauncher"
   WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "https://patronlauncher.net/changelog"
   WriteRegStr SHCTX "${UNINSTKEY}" "Readme" "https://patronlauncher.net/terms"
   WriteRegStr SHCTX "${UNINSTKEY}" "Contact" "https://patronlauncher.net/support - Discord: discord.gg/Rcam5CA4UD"
