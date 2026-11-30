@@ -43,20 +43,93 @@ fn looks_like_data(dir: &Path) -> bool {
         .any(|name| dir.join(name).is_file())
 }
 
-/// Veri klasörünü (ve varsayılan klasördeki işaretçiyi) siler. Yalnızca launcher veri klasörüne benzeyen yerler silinir.
-pub fn wipe_folders(data: &Path, default: &Path) -> Result<()> {
+/// Kurulum programı mı (yeni sürüm kurulurken eski sürümü kaldırır; bu bir "ayrılma" değildir).
+pub fn is_setup_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.ends_with(".exe") && name.contains("setup") && !name.contains("uninstall")
+}
+
+/// Bu süreci (doğrudan ya da kaldırıcı üzerinden) bir kurulum programı mı başlattı: yeni sürüm eski sürümü
+/// kaldırıyorsa geri bildirim penceresi gösterilmez.
+pub fn opened_by_setup() -> bool {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+    };
+    // SAFETY: anlık görüntü yalnızca okunur ve kapatılır; yapı boyutu Windows'un istediği gibi doldurulur.
+    let processes: Vec<(u32, u32, String)> = unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut list = vec![];
+        let mut ok = Process32FirstW(snapshot, &mut entry).is_ok();
+        while ok {
+            let len = entry.szExeFile.iter().position(|c| *c == 0).unwrap_or(entry.szExeFile.len());
+            list.push((entry.th32ProcessID, entry.th32ParentProcessID, String::from_utf16_lossy(&entry.szExeFile[..len])));
+            ok = Process32NextW(snapshot, &mut entry).is_ok();
+        }
+        let _ = windows::Win32::Foundation::CloseHandle(snapshot);
+        list
+    };
+    let mut pid = std::process::id();
+    for _ in 0..6 {
+        let Some(&(_, parent, _)) = processes.iter().find(|(id, _, _)| *id == pid) else { return false };
+        let Some((_, _, name)) = processes.iter().find(|(id, _, _)| *id == parent) else { return false };
+        if is_setup_name(name) {
+            return true;
+        }
+        pid = parent;
+    }
+    false
+}
+
+/// Launcher'ın veri klasöründe oluşturduğu üst düzey girdiler; silme yalnızca bunlara dokunur.
+fn launcher_entry(name: &str) -> bool {
+    const DIRS: [&str; 7] = [".install-staging", "backups", "instances", "minecraft", "pclient", "runtimes", "skins"];
+    const FILES: [&str; 8] = [
+        "launcher.lock",
+        "patron-account.json",
+        "pclient.json",
+        "server-votes.json",
+        "servers-cache.json",
+        "version-manifest.json",
+        "version-manifest-http.json",
+        crate::location::POINTER,
+    ];
+    let prefixed = ["settings.", "appearance.", ".patronlauncher-"].iter().any(|p| name.starts_with(p))
+        && (name.ends_with(".json") || name.ends_with(".bak"));
+    DIRS.contains(&name) || FILES.contains(&name) || prefixed
+}
+
+/// Silmeden önce: iki klasör de launcher veri klasörüne benziyor mu (yanlış bir klasör asla silinmez).
+pub fn check_folders(data: &Path, default: &Path) -> Result<()> {
     for dir in [data, default] {
-        if !dir.exists() {
+        // Olmayan ya da boş klasörde silinecek bir şey yok.
+        if std::fs::read_dir(dir).map_or(true, |mut e| e.next().is_none()) {
             continue;
         }
         if !dir.is_absolute() || dir.components().count() < 3 || !looks_like_data(dir) {
             bail!("{} bir PatronLauncher veri klasörü gibi görünmüyor; silinmedi.", dir.display());
         }
     }
+    Ok(())
+}
+
+/// Veri klasöründen (ve varsayılan klasörden) yalnızca launcher'ın oluşturduğu girdileri siler; klasör boş kalırsa
+/// kendisini de kaldırır. Oyuncunun oraya koyduğu başka dosyalar kalır.
+pub fn wipe_folders(data: &Path, default: &Path) -> Result<()> {
+    check_folders(data, default)?;
     for dir in [data, default] {
-        if dir.exists() {
-            std::fs::remove_dir_all(dir)?;
+        let Ok(entries) = std::fs::read_dir(dir) else { continue };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !launcher_entry(&name) {
+                continue;
+            }
+            let path = entry.path();
+            let link = std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
+            if path.is_dir() && !link { std::fs::remove_dir_all(&path)? } else { std::fs::remove_file(&path)? }
         }
+        // Boş kaldıysa klasör de gider (dolu klasöre dokunulmaz).
+        let _ = std::fs::remove_dir(dir);
     }
     Ok(())
 }
@@ -111,6 +184,32 @@ mod tests {
         std::fs::write(default.join("data-location.json"), b"{}").unwrap();
         wipe_folders(&data, &default).unwrap();
         assert!(!data.exists() && !default.exists());
+    }
+
+    #[test]
+    fn wipe_keeps_files_the_launcher_did_not_create() {
+        let (data, default) = (temp("mixed"), temp("default3"));
+        std::fs::write(data.join("settings.json"), b"{}").unwrap();
+        std::fs::write(data.join("settings.corrupt-1.json"), b"{}").unwrap();
+        std::fs::create_dir_all(data.join("instances/x/saves")).unwrap();
+        std::fs::create_dir_all(data.join("minecraft/assets")).unwrap();
+        std::fs::create_dir_all(data.join("Other Game")).unwrap();
+        std::fs::write(data.join("backup-notes.txt"), b"keep").unwrap();
+        wipe_folders(&data, &default).unwrap();
+        assert!(!data.join("settings.json").exists() && !data.join("instances").exists() && !data.join("minecraft").exists());
+        assert!(!data.join("settings.corrupt-1.json").exists());
+        assert!(data.join("Other Game").is_dir(), "launcher'ın oluşturmadığı klasör kalır");
+        assert!(data.join("backup-notes.txt").is_file());
+        std::fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
+    fn setup_programs_are_recognised() {
+        assert!(is_setup_name("PatronLauncher_1.2.0_x64-setup.exe"));
+        assert!(is_setup_name("patronlauncher-setup (1).exe"));
+        assert!(!is_setup_name("uninstall.exe"));
+        assert!(!is_setup_name("Au_.exe"));
+        assert!(!is_setup_name("explorer.exe"));
     }
 
     #[test]

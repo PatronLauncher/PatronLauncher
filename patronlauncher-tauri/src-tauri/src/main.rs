@@ -54,6 +54,10 @@ use tauri::{Emitter, Manager};
 fn main() {
     // Windows kaldırıcısı: yalnızca geri bildirim penceresi (oyun çekirdeği, köprü, hesap başlatılmaz).
     let uninstall_mode = std::env::args().nth(1).as_deref() == Some(uninstall::FEEDBACK_ARG);
+    // Yeni sürüm kurulurken eski sürüm kaldırılıyor: bu bir ayrılma değil, pencere gösterilmez.
+    if uninstall_mode && uninstall::opened_by_setup() {
+        return;
+    }
     match if uninstall_mode { Ok(false) } else { cli::run(&std::env::args().skip(1).collect::<Vec<_>>()) } {
         Ok(true) => return,
         Ok(false) => {}

@@ -233,8 +233,13 @@ pub async fn uninstall_finish(
             }
         }
         if wipe {
+            let default = crate::migration::default_root();
+            // Önce denetim: yanlış klasörse oturumlar da silinmez.
+            crate::uninstall::check_folders(&root, &default)?;
+            // Launcher açıksa dosyalar yarım silinir; kilit alınamıyorsa durulur.
+            drop(crate::core::lock::acquire(&root).map_err(|_| anyhow::anyhow!("Önce PatronLauncher'ı ve oyunu kapat, sonra tekrar dene."))?);
             crate::uninstall::wipe_credentials(&root);
-            crate::uninstall::wipe_folders(&root, &crate::migration::default_root())?;
+            crate::uninstall::wipe_folders(&root, &default)?;
         }
         Ok(())
     })

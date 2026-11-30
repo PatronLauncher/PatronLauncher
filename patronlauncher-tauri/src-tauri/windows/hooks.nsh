@@ -6,6 +6,8 @@
   ${If} $UpdateMode <> 1
   ${AndIfNot} ${Silent}
     ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+      ; Açık launcher/oyun dosyaları tutarken veri silinmesin: önce kapatılması istenir.
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
       ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --uninstall-feedback' $0
       ${If} $0 = 10
         StrCpy $DeleteAppDataCheckboxState 1
