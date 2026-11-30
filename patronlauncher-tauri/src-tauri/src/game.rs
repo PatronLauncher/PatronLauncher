@@ -252,6 +252,13 @@ pub fn warm(root: &Path, state: &State, version: &Version, cancel: Arc<AtomicBoo
 /// 1.20+ sürümleri Quick Play argümanını tanır; eskiler --server/--port kullanır.
 /// Bellek ve çöp toplayıcı ayarları. G1 ayarları resmî Minecraft launcher'ının varsayılanlarıdır:
 /// çöp toplama duraklamaları kısa kalır, oyunda takılma azalır.
+/// Yükleyiciye özel JVM bayrakları: Fabric'in kendi İngilizce hata penceresi yerine launcher kendi penceresini gösterir.
+fn loader_args(loader: crate::model::Loader) -> Vec<String> {
+    match loader {
+        crate::model::Loader::Fabric | crate::model::Loader::Quilt => vec!["-Dfabric.noGui=true".into()],
+        _ => vec![],
+    }
+}
 fn memory_args(memory_mb: u32) -> Vec<String> {
     // Başlangıç yığını en büyük yığına eşit: açılışta yığını büyütmek için yapılan çöp toplamalar kalkar.
     let heap = memory_mb.clamp(1024, 32768);
@@ -545,6 +552,7 @@ fn run(
     ]);
     let mut args = arguments(&metadata["arguments"]["jvm"], &vars)?;
     args.extend(memory_args(state.memory_mb));
+    args.extend(loader_args(profile.loader));
     args.push(s(&metadata, "mainClass")?.into());
     args.extend(arguments(&metadata["arguments"]["game"], &vars)?);
     if let Some(key) = warm_key {
@@ -738,6 +746,11 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn fabric_launch_disables_fabric_gui() {
+        assert_eq!(loader_args(crate::model::Loader::Fabric), ["-Dfabric.noGui=true"]);
+        assert!(loader_args(crate::model::Loader::Vanilla).is_empty());
+    }
     #[test]
     fn memory_args_use_the_official_launcher_gc_settings() {
         let args = memory_args(4096);

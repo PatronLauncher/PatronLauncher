@@ -204,6 +204,249 @@ pub fn plan(diag: &Diagnosis, jars: &[Jar], can_update: bool) -> Vec<Step> {
     steps
 }
 
+/// Elle atılmış uyumsuz modların taşındığı klasör (oyun klasöründe).
+pub const DISABLED: &str = "patron-disabled-mods";
+
+#[derive(Debug, Clone)]
+pub enum Target {
+    Pclient { mc: String },
+    Profile(crate::model::Profile),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CrashReport {
+    pub pclient: bool,
+    pub profile: Option<uuid::Uuid>,
+    pub diagnosis: Diagnosis,
+    pub steps: Vec<Step>,
+    pub fixable: bool,
+}
+
+impl Target {
+    fn game_dir(&self, root: &Path) -> std::path::PathBuf {
+        match self {
+            Target::Pclient { .. } => crate::pclient::game_dir(root),
+            Target::Profile(p) => crate::profiles::dir(root, p),
+        }
+    }
+    /// Mağaza manifestinin bulunduğu klasör.
+    fn store_dir(&self, root: &Path) -> std::path::PathBuf {
+        match self {
+            Target::Pclient { mc } => crate::pclient_mods::store(root, mc),
+            Target::Profile(p) => crate::profiles::dir(root, p),
+        }
+    }
+    fn prefix(&self) -> &'static str {
+        match self {
+            Target::Pclient { .. } => crate::pclient_mods::PREFIX,
+            Target::Profile(_) => "",
+        }
+    }
+    fn manifest(&self, root: &Path) -> Option<crate::mods::Manifest> {
+        let dir = self.store_dir(root);
+        dir.join("mods.lock.json").is_file().then(|| crate::mods::read(&dir).ok()).flatten()
+    }
+}
+
+/// Oyun klasöründeki modlar: kimlikleri ve türleri.
+pub fn inventory(mods: &Path, manifest: Option<&crate::mods::Manifest>, prefix: &str) -> Vec<Jar> {
+    let Ok(entries) = std::fs::read_dir(mods) else { return vec![] };
+    let mut jars: Vec<Jar> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let file = e.file_name().into_string().ok()?;
+            if !file.to_ascii_lowercase().ends_with(".jar") {
+                return None;
+            }
+            let id = crate::pclient::fabric_meta(&e.path()).map(|m| m.id).unwrap_or_default();
+            let kind = if file == "PClient.jar" || file.starts_with("PatronPerf-") {
+                Kind::Base
+            } else if let Some(entry) = file
+                .strip_prefix(prefix)
+                .and_then(|name| manifest?.entries.iter().find(|en| en.filename == name))
+            {
+                Kind::Store { project: entry.project_id.clone(), installed_at: entry.installed_at }
+            } else {
+                Kind::Manual
+            };
+            Some(Jar { file, id, kind })
+        })
+        .collect();
+    jars.sort_by(|a, b| a.file.cmp(&b.file));
+    jars
+}
+
+/// Oyun klasöründeki günlükten tanı ve düzeltme planı; tanınan bir mod hatası yoksa None.
+pub fn report(root: &Path, target: &Target) -> Option<CrashReport> {
+    let game = target.game_dir(root);
+    let diagnosis = parse(&read_log(&game)?)?;
+    let jars = inventory(&game.join("mods"), target.manifest(root).as_ref(), target.prefix());
+    let steps = plan(&diagnosis, &jars, matches!(target, Target::Pclient { .. }));
+    Some(CrashReport {
+        pclient: matches!(target, Target::Pclient { .. }),
+        profile: match target {
+            Target::Profile(p) => Some(p.id),
+            Target::Pclient { .. } => None,
+        },
+        fixable: !steps.is_empty(),
+        diagnosis,
+        steps,
+    })
+}
+
+/// Mağaza modunu ve ona (dolaylı) bağlı etkin modları kapatır; önce bağlılar kapanır.
+fn disable(dir: &Path, project: &str) -> anyhow::Result<Vec<String>> {
+    let manifest = crate::mods::read(dir)?;
+    let mut order = vec![project.to_owned()];
+    let mut i = 0;
+    while i < order.len() {
+        let current = order[i].clone();
+        for e in manifest.entries.iter().filter(|e| e.enabled && e.requires.contains(&current)) {
+            if !order.contains(&e.project_id) {
+                order.push(e.project_id.clone());
+            }
+        }
+        i += 1;
+    }
+    let mut done = vec![];
+    for id in order.iter().rev() {
+        if manifest.entries.iter().any(|e| &e.project_id == id && e.enabled) {
+            crate::mods::toggle(dir, id, false)?;
+            done.push(id.clone());
+        }
+    }
+    Ok(done)
+}
+
+/// Elle atılmış jar'ı oyun klasöründeki `patron-disabled-mods/` klasörüne taşır (yalnızca `mods/` içindekiler).
+fn set_aside(game: &Path, file: &str) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        !file.is_empty() && !file.contains(['\\', '/', ':']) && file != "." && file != "..",
+        "Geçersiz mod dosyası adı."
+    );
+    let from = game.join("mods").join(file);
+    anyhow::ensure!(
+        std::fs::symlink_metadata(&from).is_ok_and(|m| m.is_file()),
+        "Mod dosyası bulunamadı: {file}"
+    );
+    let folder = game.join(DISABLED);
+    std::fs::create_dir_all(&folder)?;
+    let mut to = folder.join(file);
+    let mut n = 2;
+    while to.exists() {
+        to = folder.join(format!("{n}-{file}"));
+        n += 1;
+    }
+    std::fs::rename(from, to)?;
+    Ok(())
+}
+
+/// Bir kimliğe bağımlı olan oyun klasöründeki modlar (eksik bağımlılık kurulamazsa kapatılacaklar).
+fn requirers(game: &Path, dep: &str, manifest: Option<&crate::mods::Manifest>, prefix: &str) -> Vec<Jar> {
+    inventory(&game.join("mods"), manifest, prefix)
+        .into_iter()
+        .filter(|j| !matches!(j.kind, Kind::Base))
+        .filter(|j| {
+            crate::pclient::fabric_meta(&game.join("mods").join(&j.file)).is_ok_and(|m| m.depends.contains_key(dep))
+        })
+        .collect()
+}
+
+/// PClient mağazasındaki modu yeni bir sürüme geçirir; olmazsa eski sürüm geri kurulur ve hata döner.
+fn update(root: &Path, mc: &str, project: &str, java: u32) -> anyhow::Result<bool> {
+    use crate::modrinth::Source;
+    let dir = crate::pclient_mods::store(root, mc);
+    let current = crate::mods::read(&dir)?
+        .entries
+        .into_iter()
+        .find(|e| e.project_id == project)
+        .map(|e| e.version_id)
+        .ok_or_else(|| anyhow::anyhow!("Mod depoda yok"))?;
+    let versions = crate::modrinth::ranked(
+        crate::modrinth::Api.versions(project)?,
+        mc,
+        crate::modrinth::loader_keys(crate::model::Loader::Fabric),
+    );
+    let Some(newest) = versions.first().filter(|v| v.id != current) else { return Ok(false) };
+    crate::pclient_mods::remove(root, mc, project)?;
+    crate::pclient_mods::sync(root, mc)?;
+    if let Err(error) = crate::pclient_mods::install(root, mc, project, Some(&newest.id), java) {
+        let _ = crate::pclient_mods::install(root, mc, project, Some(&current), java);
+        return Err(error);
+    }
+    Ok(true)
+}
+
+/// Planı uygular; her adım için oyuncuya gösterilecek bir satır döner. Bir adım başarısız olursa o mod kapatılır.
+pub fn apply(root: &Path, target: &Target, steps: &[Step], java: u32) -> anyhow::Result<Vec<String>> {
+    let game = target.game_dir(root);
+    let store = target.store_dir(root);
+    let mut done = vec![];
+    let mut off = |project: &str, name: &str, done: &mut Vec<String>| -> anyhow::Result<()> {
+        let closed = disable(&store, project)?;
+        done.push(if closed.len() > 1 {
+            format!("{name} ve ona bağlı {} mod kapatıldı.", closed.len() - 1)
+        } else {
+            format!("{name} kapatıldı.")
+        });
+        Ok(())
+    };
+    for step in steps {
+        match (step, target) {
+            (Step::SetAside { name, file, .. }, _) => {
+                set_aside(&game, file)?;
+                done.push(format!("{name} kenara alındı ({DISABLED} klasörü)."));
+            }
+            (Step::Disable { project, name, .. }, _) => off(project, name, &mut done)?,
+            (Step::Update { project, name, .. }, Target::Pclient { mc }) => match update(root, mc, project, java) {
+                Ok(true) => done.push(format!("{name} uyumlu sürüme güncellendi.")),
+                _ => off(project, name, &mut done)?,
+            },
+            (Step::Update { project, name, .. }, Target::Profile(_)) => off(project, name, &mut done)?,
+            (Step::Reinstall { project, name }, Target::Pclient { mc }) => {
+                let version = crate::mods::read(&store)?
+                    .entries
+                    .into_iter()
+                    .find(|e| &e.project_id == project)
+                    .map(|e| e.version_id);
+                let again = (|| -> anyhow::Result<()> {
+                    crate::pclient_mods::remove(root, mc, project)?;
+                    crate::pclient_mods::sync(root, mc)?;
+                    crate::pclient_mods::install(root, mc, project, version.as_deref(), java)?;
+                    Ok(())
+                })();
+                match again {
+                    Ok(()) => done.push(format!("{name} yeniden indirildi.")),
+                    Err(error) => done.push(format!("{name} yeniden indirilemedi: {error:#}")),
+                }
+            }
+            (Step::Reinstall { project, name }, Target::Profile(_)) => off(project, name, &mut done)?,
+            (Step::Install { id }, _) => {
+                let installed = match target {
+                    Target::Pclient { mc } => crate::pclient_mods::install(root, mc, id, None, java).is_ok(),
+                    Target::Profile(_) => false,
+                };
+                if installed {
+                    done.push(format!("Eksik {id} kuruldu."));
+                    continue;
+                }
+                let manifest = target.manifest(root);
+                for j in requirers(&game, id, manifest.as_ref(), target.prefix()) {
+                    match &j.kind {
+                        Kind::Store { project, .. } => off(project, &j.id, &mut done)?,
+                        _ => {
+                            set_aside(&game, &j.file)?;
+                            done.push(format!("{} kenara alındı ({DISABLED} klasörü).", j.id));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(done)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,6 +529,106 @@ More details:
     fn unrelated_crash_is_none() {
         assert!(parse("[12:00:00] [Render thread/ERROR]: Unreported exception thrown!\njava.lang.NullPointerException").is_none());
         assert!(parse("").is_none());
+    }
+
+    fn temp() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("patronlauncher-crash-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    fn profile() -> crate::model::Profile {
+        crate::model::Profile {
+            appearance: Default::default(),
+            kind: crate::model::ProfileKind::Custom,
+            id: uuid::Uuid::new_v4(),
+            name: "Mods".into(),
+            version: "1.21.11".into(),
+            loader: crate::model::Loader::Fabric,
+            loader_version: None,
+        }
+    }
+    fn mod_jar(path: &std::path::Path, id: &str) {
+        use std::io::Write;
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        zip.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(format!(r#"{{"id":"{id}","version":"1.0"}}"#).as_bytes()).unwrap();
+        zip.finish().unwrap();
+    }
+    fn entry(project: &str, file: &str, requires: &[&str]) -> crate::mods::Entry {
+        crate::mods::Entry {
+            project_id: project.into(),
+            version_id: format!("{project}-v1"),
+            filename: file.into(),
+            sha512: Some(format!("{:x}", <sha2::Sha512 as sha2::Digest>::digest(file.as_bytes()))),
+            sha1: None,
+            installed_at: 1,
+            user_selected: true,
+            enabled: true,
+            requires: requires.iter().map(|s| s.to_string()).collect(),
+            incompatible: vec![],
+        }
+    }
+
+    #[test]
+    fn set_aside_moves_manual_jar_into_disabled_folder() {
+        let root = temp();
+        let p = profile();
+        let dir = crate::profiles::dir(&root, &p);
+        mod_jar(&dir.join("mods/cosmetica.jar"), "cosmetica");
+        let step = Step::SetAside { id: "cosmetica".into(), name: "Cosmetica".into(), file: "cosmetica.jar".into() };
+        let done = apply(&root, &Target::Profile(p.clone()), &[step], 21).unwrap();
+        assert!(!dir.join("mods/cosmetica.jar").exists());
+        assert!(dir.join(DISABLED).join("cosmetica.jar").is_file());
+        assert_eq!(done.len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn corrupt_path_outside_mods_is_ignored() {
+        let root = temp();
+        let p = profile();
+        let dir = crate::profiles::dir(&root, &p);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        std::fs::write(dir.join("outside.jar"), b"keep").unwrap();
+        let step = Step::SetAside { id: "".into(), name: "x".into(), file: "..\\outside.jar".into() };
+        let _ = apply(&root, &Target::Profile(p.clone()), &[step], 21);
+        assert!(dir.join("outside.jar").is_file());
+        assert!(!dir.join(DISABLED).join("outside.jar").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn disable_store_mod_also_disables_dependents() {
+        let root = temp();
+        let p = profile();
+        let dir = crate::profiles::dir(&root, &p);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        std::fs::write(dir.join("mods/a.jar"), b"a.jar").unwrap();
+        std::fs::write(dir.join("mods/b.jar"), b"b.jar").unwrap();
+        let manifest = crate::mods::Manifest { entries: vec![entry("A", "a.jar", &["B"]), entry("B", "b.jar", &[])] };
+        crate::profiles::atomic_write(&dir.join("mods.lock.json"), &serde_json::to_vec(&manifest).unwrap()).unwrap();
+        let step = Step::Disable { id: "b".into(), name: "B".into(), project: "B".into() };
+        apply(&root, &Target::Profile(p.clone()), &[step], 21).unwrap();
+        let after = crate::mods::read(&dir).unwrap();
+        assert!(after.entries.iter().all(|e| !e.enabled), "{:?}", after.entries);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn report_from_log_in_game_dir() {
+        let root = temp();
+        let p = profile();
+        let dir = crate::profiles::dir(&root, &p);
+        mod_jar(&dir.join("mods/capes.jar"), "capes");
+        mod_jar(&dir.join("mods/cosmetica.jar"), "cosmetica");
+        std::fs::write(dir.join("patronlauncher-game.log"), COSMETICA).unwrap();
+        let report = report(&root, &Target::Profile(p.clone())).unwrap();
+        assert!(report.fixable && !report.pclient);
+        assert_eq!(report.steps, [Step::SetAside { id: "cosmetica".into(), name: "Cosmetica".into(), file: "cosmetica.jar".into() }]);
+        std::fs::write(dir.join("patronlauncher-game.log"), "java.lang.NullPointerException").unwrap();
+        assert!(super::report(&root, &Target::Profile(p)).is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     fn jar(id: &str, kind: Kind) -> Jar {
