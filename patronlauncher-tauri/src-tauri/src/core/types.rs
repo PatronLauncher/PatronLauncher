@@ -39,6 +39,10 @@ pub struct Snapshot {
     pub news_error: bool,
     /// Son içe aktarmanın özeti; içe aktarma sürerken ya da hiç yapılmadıysa yok.
     pub import_result: Option<crate::import::Summary>,
+    /// Tanınan mod çökmesi (pencere gösterilir).
+    pub crash: Option<crate::crash::CrashReport>,
+    /// Uygulanan düzeltmenin sonuç satırları.
+    pub crash_fixed: Option<Vec<String>>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Reply {
@@ -104,6 +108,10 @@ pub enum Action {
         completion: tokio::sync::oneshot::Sender<Result<(), String>>,
     },
     Read,
+    /// Son mod çökmesinin düzeltme planını uygular.
+    FixCrash,
+    /// Çökme penceresini kapatır.
+    DismissCrash,
     /// Başka launcher'ın klasöründen içe aktarma (PClient ve/veya yeni vanilla profil).
     Import {
         source: String,

@@ -89,6 +89,8 @@ pub enum Event {
     JavaInstalled(Result<JavaStatus, String>),
     News(Result<Vec<crate::news::Article>, String>),
     Imported(Result<crate::import::Summary, String>),
+    Crashed(crate::crash::CrashReport),
+    CrashFixed(Result<Vec<String>, String>),
 }
 pub struct App {
     pub(super) root: PathBuf,
@@ -139,6 +141,10 @@ pub struct App {
     warm_start: bool,
     /// Son içe aktarmanın özeti (yeni içe aktarma başlarken silinir).
     import_result: Option<crate::import::Summary>,
+    /// Son oyunun tanınan mod çökmesi (pencere gösterilir).
+    crash: Option<crate::crash::CrashReport>,
+    /// Uygulanan düzeltmenin sonuç satırları.
+    crash_fixed: Option<Vec<String>>,
 }
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
@@ -228,6 +234,8 @@ impl App {
             warm_checked: Instant::now(),
             warm_start,
             import_result: None,
+            crash: None,
+            crash_fixed: None,
         };
         if recovered {
             app.status("Profil ve hesap kayıtları kurtarma kopyasından okundu. Bozuk asıl dosya korunuyor.".into());
@@ -557,6 +565,21 @@ impl App {
                     Event::JavaInstalled(result) => {
                         self.busy = false;
                         self.handle_java(result, true);
+                    }
+                    Event::Crashed(report) => {
+                        self.crash = Some(report);
+                        self.crash_fixed = None;
+                    }
+                    Event::CrashFixed(result) => {
+                        self.busy = false;
+                        match result {
+                            Ok(lines) => {
+                                self.crash = None;
+                                self.status("Mod sorunu düzeltildi. Oyunu yeniden başlatabilirsin.".into());
+                                self.crash_fixed = Some(lines);
+                            }
+                            Err(e) => self.status(e),
+                        }
                     }
                     Event::Imported(result) => {
                         self.busy = false;
@@ -1077,6 +1100,8 @@ impl App {
         });
         self.launch_target_pending = self.launch_target.is_some();
         let install_only = matches!(launch, Launch::PClient { install_only: true });
+        self.crash = None;
+        self.crash_fixed = None;
         self.busy = true;
         self.game_ready = false;
         self.cancel = Arc::new(AtomicBool::new(false));
@@ -1149,6 +1174,20 @@ impl App {
                 game::launch_to(&root, &state, &version, cancel, notify, server.as_ref())
             }
             .map_err(|e| format!("{e:#}"));
+            // Fabric'in mod hatası tanınırsa oyuncuya düzeltme penceresi gösterilir.
+            if result.is_err() && !install_only {
+                let target = if pclient {
+                    Some(crate::crash::Target::Pclient { mc: version.id.clone() })
+                } else {
+                    state
+                        .profile()
+                        .filter(|p| matches!(p.loader, model::Loader::Fabric | model::Loader::Quilt))
+                        .map(crate::crash::Target::Profile)
+                };
+                if let Some(report) = target.and_then(|t| crate::crash::report(&root, &t)) {
+                    let _ = tx.send(Event::Crashed(report));
+                }
+            }
             let _ = tx.send(Event::Finished(result));
         });
     }
@@ -1350,6 +1389,8 @@ impl App {
             news_loading: self.news_loading,
             news_error: self.news_error,
             import_result: self.import_result.clone(),
+            crash: self.crash.clone(),
+            crash_fixed: self.crash_fixed.clone(),
         }
     }
     fn reply(&self, include_news: bool) -> super::types::Reply {
@@ -1413,6 +1454,11 @@ impl App {
         }
         if matches!(action, Action::Cancel) {
             self.update(Message::Cancel);
+            return Ok(self.reply(false));
+        }
+        if matches!(action, Action::DismissCrash) {
+            self.crash = None;
+            self.crash_fixed = None;
             return Ok(self.reply(false));
         }
         if let Action::Versions { refresh: false } = action {
@@ -1702,6 +1748,38 @@ impl App {
                 return Ok(self.reply(false));
             }
             Action::Read | Action::Cancel | Action::News { .. } => unreachable!(),
+            Action::DismissCrash => unreachable!(),
+            Action::FixCrash => {
+                let report = self.crash.clone().ok_or_else(|| "Düzeltilecek bir oyun hatası yok.".to_string())?;
+                let target = if report.pclient {
+                    crate::crash::Target::Pclient { mc: crate::pclient::selected(&self.root).minecraft.into() }
+                } else {
+                    let id = report.profile.ok_or_else(|| "Profil bulunamadı.".to_string())?;
+                    crate::crash::Target::Profile(self.profile(id)?)
+                };
+                let mc = match &target {
+                    crate::crash::Target::Pclient { mc } => mc.clone(),
+                    crate::crash::Target::Profile(p) => p.version.clone(),
+                };
+                let java = game::java_major(&self.root, &mc);
+                self.busy = true;
+                self.crash_fixed = None;
+                let tx = self.tx.clone();
+                let root = self.root.clone();
+                let lease = self._instance_lock.clone();
+                self.status("Mod sorunu düzeltiliyor…".into());
+                std::thread::spawn(move || {
+                    let _lease = lease;
+                    // Hazır oyun mod dosyalarını tutmasın.
+                    if report.pclient {
+                        crate::warm::interrupt();
+                        crate::warm::discard_and_wait();
+                    }
+                    let result = crate::crash::apply(&root, &target, &report.steps, java).map_err(|e| format!("{e:#}"));
+                    let _ = tx.send(Event::CrashFixed(result));
+                });
+                return Ok(self.reply(false));
+            }
             Action::Import {
                 source,
                 pclient,
@@ -2370,6 +2448,58 @@ mod tests {
         }
         assert!(!app.busy, "içe aktarma bitmedi");
     }
+    fn crash_report(profile: Option<Uuid>, steps: Vec<crate::crash::Step>) -> crate::crash::CrashReport {
+        crate::crash::CrashReport { pclient: profile.is_none(), profile, diagnosis: Default::default(), fixable: !steps.is_empty(), steps }
+    }
+    #[test]
+    fn crashed_event_publishes_report() {
+        let mut app = fixture();
+        app.tx.send(Event::Crashed(crash_report(None, vec![]))).unwrap();
+        app.update(Message::Tick);
+        assert!(app.snapshot().crash.is_some());
+        app.dispatch(super::super::types::Action::DismissCrash).unwrap_or_else(|e| panic!("{e}"));
+        assert!(app.snapshot().crash.is_none());
+    }
+    #[test]
+    fn fix_crash_refused_while_running() {
+        let mut app = command_fixture();
+        app.crash = Some(crash_report(None, vec![]));
+        app.running = true;
+        assert!(app.dispatch(super::super::types::Action::FixCrash).is_err());
+        app.running = false;
+        app.crash = None;
+        assert!(app.dispatch(super::super::types::Action::FixCrash).is_err(), "düzeltilecek hata yokken reddedilir");
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn fix_crash_applies_and_clears_report() {
+        let mut app = command_fixture();
+        let profile = Profile {
+            appearance: Default::default(),
+            kind: model::ProfileKind::Custom,
+            id: Uuid::new_v4(),
+            name: "Mods".into(),
+            version: "1.21.11".into(),
+            loader: model::Loader::Fabric,
+            loader_version: None,
+        };
+        app.state.profiles.push(profile.clone());
+        let dir = profiles::dir(&app.root, &profile);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        std::fs::write(dir.join("mods/cosmetica.jar"), b"x").unwrap();
+        let step = crate::crash::Step::SetAside { id: "cosmetica".into(), name: "Cosmetica".into(), file: "cosmetica.jar".into() };
+        app.crash = Some(crash_report(Some(profile.id), vec![step]));
+        app.dispatch(super::super::types::Action::FixCrash).unwrap();
+        finish_import(&mut app);
+        assert!(app.crash.is_none());
+        assert_eq!(app.crash_fixed.as_ref().map(Vec::len), Some(1));
+        assert!(dir.join(crate::crash::DISABLED).join("cosmetica.jar").is_file());
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn import_refused_while_game_running() {
         let src = import_source();
@@ -2918,6 +3048,8 @@ mod tests {
             warm_checked: Instant::now(),
             warm_start: false,
             import_result: None,
+            crash: None,
+            crash_fixed: None,
         }
     }
 

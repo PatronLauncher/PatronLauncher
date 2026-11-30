@@ -252,6 +252,14 @@ pub fn warm(root: &Path, state: &State, version: &Version, cancel: Arc<AtomicBoo
 /// 1.20+ sürümleri Quick Play argümanını tanır; eskiler --server/--port kullanır.
 /// Bellek ve çöp toplayıcı ayarları. G1 ayarları resmî Minecraft launcher'ının varsayılanlarıdır:
 /// çöp toplama duraklamaları kısa kalır, oyunda takılma azalır.
+/// Sürümün istediği Java ana sürümü (sürüm dosyasından; okunamazsa 21).
+pub fn java_major(root: &Path, mc: &str) -> u32 {
+    fs::read(root.join("minecraft").join("versions").join(mc).join(format!("{mc}.json")))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v["javaVersion"]["majorVersion"].as_u64())
+        .map_or(21, |m| m as u32)
+}
 /// Yükleyiciye özel JVM bayrakları: Fabric'in kendi İngilizce hata penceresi yerine launcher kendi penceresini gösterir.
 fn loader_args(loader: crate::model::Loader) -> Vec<String> {
     match loader {

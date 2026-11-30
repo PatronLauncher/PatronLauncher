@@ -113,6 +113,8 @@ fn main() {
             commands::list_version_catalog,
             commands::list_profiles,
             commands::create_profile,
+            commands::crash_fix,
+            commands::crash_dismiss,
             commands::import_scan,
             commands::import_start,
             commands::pick_folder,

@@ -194,6 +194,16 @@ pub async fn profile_statuses(
     .await
     .map_err(|e| e.to_string())
 }
+/// Son mod çökmesinin düzeltme planını uygular.
+#[tauri::command]
+pub async fn crash_fix(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
+    state.call(Action::FixCrash).await
+}
+/// Çökme penceresini kapatır.
+#[tauri::command]
+pub async fn crash_dismiss(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
+    state.call(Action::DismissCrash).await
+}
 /// Başka launcher'ın Minecraft klasörünü tarar (salt okunur). `path` yoksa `%APPDATA%\.minecraft`;
 /// o da yoksa `None`.
 #[tauri::command]
