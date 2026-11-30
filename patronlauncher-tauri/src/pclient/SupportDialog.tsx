@@ -4,6 +4,7 @@ import type { Run } from "../backend";
 import { t } from "../i18n";
 import support from "../../src-tauri/resources/pclient/support.json";
 import { openHelp } from "../patronAccount";
+import { statusText } from "../statusText";
 
 /** Çekirdeğin oyun hata koduyla kapandığında yazdığı durum metni (game.rs). */
 const CRASH = "hata koduyla kapandı";
@@ -23,6 +24,7 @@ export default function SupportDialog({
   onClose: () => void;
 }) {
   const [crashed, setCrashed] = useState(false);
+  const [repairing, setRepairing] = useState(false);
   const wasCrashed = useRef(false);
   const status = s?.status ?? "";
   // Tanınan mod çökmesinde launcher'ın düzeltme penceresi (CrashDialog) açılır; bu genel pencere açılmaz.
@@ -40,6 +42,7 @@ export default function SupportDialog({
   if (!open) return null;
   const close = () => {
     setCrashed(false);
+    setRepairing(false);
     onClose();
   };
   return (
@@ -51,6 +54,16 @@ export default function SupportDialog({
             ? t("Uyumsuz bir mod ya da eksik bir dosya oyunu durdurmuş olabilir. Oyun klasöründeki patronlauncher-game.log dosyasını Discord sunucumuza veya web sitemize göndererek bizden yardım alabilirsin.")
             : t("Bir sorunla karşılaşırsan Discord sunucumuzdan veya web sitemizden bize ulaşabilirsin.")}
         </p>
+        {repairing &&
+          (s?.busy && !s.repair_result ? (
+            <p role="status">{statusText(s.status)}</p>
+          ) : (
+            <ul className="crash-steps">
+              {(s?.repair_result ?? []).map((line) => (
+                <li key={line}>{statusText(line)}</li>
+              ))}
+            </ul>
+          ))}
         <div className="pc-launch-actions">
           <button
             className="pc-ghost-btn"
@@ -68,6 +81,19 @@ export default function SupportDialog({
           >
             {t("Yardım al")}
           </button>
+          {crashed && (
+            <button
+              className="pc-ghost-btn"
+              disabled={!!s?.busy || !!s?.running}
+              title={t("Oyun dosyalarını baştan denetler; dünyalarına ve ayarlarına dokunmaz")}
+              onClick={() => {
+                setRepairing(true);
+                void run("repair", {});
+              }}
+            >
+              {t("Onar")}
+            </button>
+          )}
           <button className="pc-ghost-btn" onClick={() => void run("open_folder", { target: "pclient" })}>
             {t("Oyun klasörü")}
           </button>

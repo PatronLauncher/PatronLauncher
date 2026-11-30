@@ -72,6 +72,8 @@ export interface Snapshot {
   crash?: CrashReport | null;
   /** Uygulanan düzeltmenin sonuç satırları. */
   crash_fixed?: string[] | null;
+  /** Son onarımın sonuç satırları. */
+  repair_result?: string[] | null;
 }
 export type CrashStep =
   | { action: "update"; id: string; name: string; project: string }
@@ -213,6 +215,7 @@ export interface CommandArgs {
   join_server: { id: string; pclient?: boolean };
   cancel_operation: Record<string, never>;
   crash_fix: Record<string, never>;
+  repair: Record<string, never>;
   crash_dismiss: Record<string, never>;
   import_start: { source: string; pclient: boolean; profileVersion: string | null; packs: boolean };
   backup_profile: Record<string, never>;

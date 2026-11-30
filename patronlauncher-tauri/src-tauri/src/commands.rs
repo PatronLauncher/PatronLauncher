@@ -194,6 +194,11 @@ pub async fn profile_statuses(
     .await
     .map_err(|e| e.to_string())
 }
+/// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
+#[tauri::command]
+pub async fn repair(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
+    state.call(Action::Repair).await
+}
 /// Son mod çökmesinin düzeltme planını uygular.
 #[tauri::command]
 pub async fn crash_fix(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {

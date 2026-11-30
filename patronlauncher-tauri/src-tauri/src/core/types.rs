@@ -43,6 +43,8 @@ pub struct Snapshot {
     pub crash: Option<crate::crash::CrashReport>,
     /// Uygulanan düzeltmenin sonuç satırları.
     pub crash_fixed: Option<Vec<String>>,
+    /// Son onarımın sonuç satırları.
+    pub repair_result: Option<Vec<String>>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Reply {
@@ -108,6 +110,8 @@ pub enum Action {
         completion: tokio::sync::oneshot::Sender<Result<(), String>>,
     },
     Read,
+    /// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
+    Repair,
     /// Son mod çökmesinin düzeltme planını uygular.
     FixCrash,
     /// Çökme penceresini kapatır.

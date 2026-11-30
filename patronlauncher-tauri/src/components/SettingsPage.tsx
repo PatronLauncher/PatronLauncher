@@ -17,6 +17,7 @@ import { Select, Toggle } from "./Controls";
 import Icon from "./Icon";
 import LanguageGrid from "./LanguageGrid";
 import ImportPanel from "./ImportPanel";
+import { statusText } from "../statusText";
 import Modal from "./Modal";
 import { JavaCard } from "./Management";
 import { MusicSettings } from "./MusicPlayer";
@@ -224,7 +225,8 @@ export default function SettingsPage({
   const [category, setCategory] = useState<Category>("game"),
     [query, setQuery] = useState(""),
     [confirmReset, setConfirmReset] = useState(false),
-    [importing, setImporting] = useState(false);
+    [importing, setImporting] = useState(false),
+    [repairing, setRepairing] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     content.current?.scrollTo({ top: 0 });
@@ -366,6 +368,27 @@ export default function SettingsPage({
       title: t("Açılış arayüzü"),
       description: t("Launcher her açıldığında hangi arayüzle başlayacağını seç."),
       body: <StartupUiChoice />,
+    },
+    {
+      id: "repair",
+      category: "general",
+      icon: "shield",
+      title: t("Onar"),
+      description: t(
+        "Oyun açılmıyorsa ya da bir dosya silindiyse: launcher kayıtlarını ve oyun dosyalarını baştan denetler, bozuk ya da eksik olanları yeniden indirir. Dünyalarına, ayarlarına, hesaplarına ve modlarına dokunmaz.",
+      ),
+      body: (
+        <button
+          className="btn"
+          disabled={disabled || s.running}
+          onClick={() => {
+            setRepairing(true);
+            void run("repair", {});
+          }}
+        >
+          {t("Onar")}
+        </button>
+      ),
     },
     {
       id: "import",
@@ -607,6 +630,27 @@ export default function SettingsPage({
   );
   return (
     <div className="settings-shell">
+      {repairing && (
+        <Modal title={t("Onarım")} close={() => setRepairing(false)}>
+          {s.busy && !s.repair_result ? (
+            <div className="import-progress" role="status">
+              <span className="import-spinner" aria-hidden="true" />
+              <span>{statusText(s.status)}</span>
+            </div>
+          ) : (
+            <ul className="crash-steps">
+              {(s.repair_result ?? []).map((line) => (
+                <li key={line}>{statusText(line)}</li>
+              ))}
+            </ul>
+          )}
+          <div className="import-actions">
+            <button className="btn primary" disabled={s.busy} onClick={() => setRepairing(false)}>
+              {t("Kapat")}
+            </button>
+          </div>
+        </Modal>
+      )}
       {importing && (
         <Modal title={t("Başka launcher'dan içe aktar")} close={() => setImporting(false)}>
           <ImportPanel finish={() => setImporting(false)} finishLabel={t("Kapat")} />

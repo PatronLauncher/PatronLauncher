@@ -119,6 +119,21 @@ fn flush(cache: &mut Cache) {
     cache.dirty = false;
 }
 
+/// Kayıt dosyasındaki bütün doğrulamaları unutur (açık oturumdakiler dahil); onarım her dosyayı yeniden özetler.
+pub fn forget(file: &Path) {
+    let mut caches = lock();
+    if let Some(cache) = caches.iter_mut().find(|c| c.file == file) {
+        cache.entries.clear();
+        cache.dirty = false;
+    }
+    if file.exists() {
+        let empty = Stored { version: VERSION, entries: HashMap::new() };
+        if let Ok(bytes) = serde_json::to_vec(&empty) {
+            let _ = crate::profiles::atomic_write(file, &bytes);
+        }
+    }
+}
+
 /// Dosya bu özetle daha önce doğrulandı ve o günden beri değişmedi mi?
 pub fn is_verified(path: &Path, hash: &str) -> bool {
     let k = key(path);

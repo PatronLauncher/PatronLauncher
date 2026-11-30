@@ -91,6 +91,7 @@ pub enum Event {
     Imported(Result<crate::import::Summary, String>),
     Crashed(crate::crash::CrashReport),
     CrashFixed(Result<Vec<String>, String>),
+    Repaired(Vec<String>),
 }
 pub struct App {
     pub(super) root: PathBuf,
@@ -145,6 +146,8 @@ pub struct App {
     crash: Option<crate::crash::CrashReport>,
     /// Uygulanan düzeltmenin sonuç satırları.
     crash_fixed: Option<Vec<String>>,
+    /// Son onarımın sonuç satırları.
+    repair_result: Option<Vec<String>>,
 }
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
@@ -236,6 +239,7 @@ impl App {
             import_result: None,
             crash: None,
             crash_fixed: None,
+            repair_result: None,
         };
         if recovered {
             app.status("Profil ve hesap kayıtları kurtarma kopyasından okundu. Bozuk asıl dosya korunuyor.".into());
@@ -565,6 +569,12 @@ impl App {
                     Event::JavaInstalled(result) => {
                         self.busy = false;
                         self.handle_java(result, true);
+                    }
+                    Event::Repaired(lines) => {
+                        self.busy = false;
+                        self.status("Onarım tamamlandı.".into());
+                        self.repair_result = Some(lines);
+                        self.warm_at = Some(Instant::now() + Duration::from_secs(5));
                     }
                     Event::Crashed(report) => {
                         self.crash = Some(report);
@@ -1398,6 +1408,7 @@ impl App {
             import_result: self.import_result.clone(),
             crash: self.crash.clone(),
             crash_fixed: self.crash_fixed.clone(),
+            repair_result: self.repair_result.clone(),
         }
     }
     fn reply(&self, include_news: bool) -> super::types::Reply {
@@ -1755,6 +1766,73 @@ impl App {
                 return Ok(self.reply(false));
             }
             Action::Read | Action::Cancel | Action::News { .. } => unreachable!(),
+            Action::Repair => {
+                // Onarım PClient'ın ve seçili profilin dosyalarını kurulum yoluyla baştan denetler.
+                let pclient = self.versions.iter().find(|v| v.id == crate::pclient::selected(&self.root).minecraft).cloned();
+                let profile = self
+                    .state
+                    .profile()
+                    .filter(|p| p.kind == model::ProfileKind::Custom)
+                    .and_then(|p| self.versions.iter().find(|v| v.id == p.version).cloned().map(|v| (p, v)));
+                self.repair_result = None;
+                self.busy = true;
+                self.cancel = Arc::new(AtomicBool::new(false));
+                let cancel = self.cancel.clone();
+                let tx = self.tx.clone();
+                let root = self.root.clone();
+                let state = self.state.clone();
+                let lease = self._instance_lock.clone();
+                self.status("Onarım başladı…".into());
+                std::thread::spawn(move || {
+                    let _lease = lease;
+                    // Hazır oyun PClient dosyalarını tutmasın.
+                    crate::warm::interrupt();
+                    crate::warm::discard_and_wait();
+                    let status = tx.clone();
+                    let notify: game::Notify = Arc::new(move |s| {
+                        let _ = status.send(Event::Status(s));
+                    });
+                    let mut lines = vec![];
+                    if crate::repair::appearance(&root) {
+                        lines.push("Görünüm ayarları bozuktu; varsayılanlara döndürüldü.".to_string());
+                    }
+                    crate::repair::forget_verified(&root);
+                    if let Some(version) = pclient.filter(|_| crate::pclient::game_dir(&root).join("mods").is_dir()) {
+                        let mc = version.id.clone();
+                        let result = (|| -> anyhow::Result<()> {
+                            let profile = crate::pclient::prepare(&root)?;
+                            let mut st = state.clone();
+                            st.selected_profile = Some(profile.id);
+                            st.profiles = vec![profile];
+                            game::install(&root, &st, &version, cancel.clone(), notify.clone())?;
+                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &st.java_path, &version)? {
+                                crate::runtime::install(&root, major, &cancel, |s| notify(s))?;
+                            }
+                            Ok(())
+                        })();
+                        lines.push(match result {
+                            Ok(()) => format!("PClient {mc} dosyaları denetlendi ve onarıldı."),
+                            Err(error) => format!("PClient {mc} onarılamadı: {error:#}"),
+                        });
+                    }
+                    if let Some((p, version)) = profile {
+                        let result = (|| -> anyhow::Result<()> {
+                            game::install(&root, &state, &version, cancel.clone(), notify.clone())?;
+                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &state.java_path, &version)? {
+                                crate::runtime::install(&root, major, &cancel, |s| notify(s))?;
+                            }
+                            Ok(())
+                        })();
+                        lines.push(match result {
+                            Ok(()) => format!("{} profilinin dosyaları denetlendi ve onarıldı.", p.name),
+                            Err(error) => format!("{} profili onarılamadı: {error:#}", p.name),
+                        });
+                    }
+                    lines.push("Dünyalara, oyun ayarlarına, hesaplara ve modlara dokunulmadı.".to_string());
+                    let _ = tx.send(Event::Repaired(lines));
+                });
+                return Ok(self.reply(false));
+            }
             Action::DismissCrash => unreachable!(),
             Action::FixCrash => {
                 let report = self.crash.clone().ok_or_else(|| "Düzeltilecek bir oyun hatası yok.".to_string())?;
@@ -2459,6 +2537,23 @@ mod tests {
         crate::crash::CrashReport { pclient: profile.is_none(), profile, diagnosis: Default::default(), fixable: !steps.is_empty(), steps }
     }
     #[test]
+    fn repair_refused_while_running_and_reports_lines() {
+        let mut app = command_fixture();
+        app.running = true;
+        assert!(app.dispatch(super::super::types::Action::Repair).is_err());
+        app.running = false;
+        std::fs::create_dir_all(&app.root).unwrap();
+        std::fs::write(app.root.join("appearance.json"), b"{broken").unwrap();
+        app.dispatch(super::super::types::Action::Repair).unwrap();
+        finish_import(&mut app);
+        let lines = app.repair_result.clone().expect("onarım sonucu");
+        assert!(lines.iter().any(|l| l.contains("Görünüm ayarları")), "{lines:?}");
+        assert!(!app.root.join("appearance.json").exists());
+        let root = app.root.clone();
+        drop(app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn crashed_event_publishes_report() {
         let mut app = fixture();
         app.tx.send(Event::Crashed(crash_report(None, vec![]))).unwrap();
@@ -3057,6 +3152,7 @@ mod tests {
             import_result: None,
             crash: None,
             crash_fixed: None,
+            repair_result: None,
         }
     }
 

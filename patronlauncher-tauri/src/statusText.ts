@@ -4,6 +4,15 @@ import { msg, t } from "./i18n";
 
 // Sıra önemlidir: daha özel kalıp, onu kapsayan genel kalıptan önce gelir.
 const templates = [
+  // Onarım
+  msg("Onarım başladı…"),
+  msg("Onarım tamamlandı."),
+  msg("Görünüm ayarları bozuktu; varsayılanlara döndürüldü."),
+  msg("PClient {mc} dosyaları denetlendi ve onarıldı."),
+  msg("PClient {mc} onarılamadı: {error}"),
+  msg("{name} profilinin dosyaları denetlendi ve onarıldı."),
+  msg("{name} profili onarılamadı: {error}"),
+  msg("Dünyalara, oyun ayarlarına, hesaplara ve modlara dokunulmadı."),
   // Mod çökmesi düzeltmeleri (özel kalıp genelden önce)
   msg("{name} ve ona bağlı {count} mod kapatıldı."),
   msg("{name} kenara alındı ({folder} klasörü)."),

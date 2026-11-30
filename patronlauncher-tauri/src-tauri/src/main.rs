@@ -42,6 +42,7 @@ mod profile_appearance;
 mod profile_creation;
 mod profile_management;
 mod profiles;
+mod repair;
 mod runtime;
 mod servers;
 mod storage;
@@ -113,6 +114,7 @@ fn main() {
             commands::list_version_catalog,
             commands::list_profiles,
             commands::create_profile,
+            commands::repair,
             commands::crash_fix,
             commands::crash_dismiss,
             commands::import_scan,

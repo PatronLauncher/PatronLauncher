@@ -24,6 +24,7 @@ fn main() {
             "list_version_catalog",
             "list_profiles",
             "create_profile",
+            "repair",
             "crash_fix",
             "crash_dismiss",
             "import_scan",
