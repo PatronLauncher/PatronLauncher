@@ -67,7 +67,10 @@ export default function CrashDialog({ s, run }: { s: Snapshot; run: Run }) {
       ? t("Bir mod, kurulu olmayan başka bir moda ihtiyaç duyuyor: {mods}.", { mods: d.add.join(", ") })
       : names.length >= 2
         ? t("Şu modlar birbiriyle uyumsuz: {mods}.", { mods: names.join(", ") })
-        : t("Kurulu modlardan biri bu Minecraft sürümüyle uyumsuz.");
+        : names.length
+          ? t("Kurulu modlardan biri bu Minecraft sürümüyle uyumsuz.")
+          : t("Modlar yüklenirken bir sorun çıktı.");
+  const understood = names.length > 0 || d.corrupt.length > 0 || d.add.length > 0;
   return (
     <Modal title={t("Oyun açılamadı")} close={close}>
       <p className="crash-reason">{reason}</p>
@@ -82,7 +85,11 @@ export default function CrashDialog({ s, run }: { s: Snapshot; run: Run }) {
         </>
       ) : (
         <p className="lbl">
-          {t("Sorun PClient'ın kendi modlarından kaynaklanıyor ve otomatik düzeltilemiyor. Ayrıntıları destek ekibimize iletebilirsin.")}
+          {!understood
+            ? t("Hatanın sebebi tam anlaşılamadı, bu yüzden otomatik düzeltilemiyor. Ayrıntıları destek ekibimize iletebilirsin.")
+            : report.pclient
+              ? t("Sorun PClient'ın kendi modlarından kaynaklanıyor ve otomatik düzeltilemiyor. Ayrıntıları destek ekibimize iletebilirsin.")
+              : t("Sorun bu profilin temel dosyalarından kaynaklanıyor ve otomatik düzeltilemiyor. Ayrıntıları destek ekibimize iletebilirsin.")}
         </p>
       )}
       {details && d.details && <pre className="technical-details">{d.details}</pre>}

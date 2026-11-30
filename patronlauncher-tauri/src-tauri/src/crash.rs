@@ -49,8 +49,11 @@ pub fn parse(log: &str) -> Option<Diagnosis> {
             d.remove.extend(re(r"(?:^|, )\[?([^\s\[\],]+) ").captures_iter(&c[2]).map(|m| m[1].to_owned()));
             d.replace.extend(re(r"(?:^|\], )\[(\S+) ").captures_iter(&c[3]).map(|m| m[1].to_owned()));
         }
-        for c in re(r"Error analyzing \[([^\]]+)\]").captures_iter(line) {
-            let file = c[1].rsplit(['\\', '/']).next().unwrap_or_default().to_owned();
+        // Bozuk jar iki biçimde yazılır: "Error analyzing [yol]" ve "Error reading fabric.mod.json file for mod at yol:".
+        let broken = re(r"Error analyzing \[([^\]]+)\]|Error reading fabric\.mod\.json file for mod at (.+?\.jar)");
+        for c in broken.captures_iter(line) {
+            let path = c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()).unwrap_or_default();
+            let file = path.rsplit(['\\', '/']).next().unwrap_or_default().to_owned();
             if !file.is_empty() && !d.corrupt.contains(&file) {
                 d.corrupt.push(file);
             }
@@ -560,6 +563,16 @@ More details:
     fn parses_corrupt_jar() {
         let d = parse(CORRUPT).unwrap();
         assert_eq!(d.corrupt, ["malilib-fabric-1.21.11-0.27.1.jar"]);
+    }
+
+    #[test]
+    fn parses_unreadable_mod_metadata() {
+        let log = "[17:33:09] [main/ERROR]: Incompatible mods found!
+net.fabricmc.loader.impl.FormattedException: net.fabricmc.loader.impl.discovery.ModResolutionException: Mod discovery failed!
+	at net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:63)
+Caused by: net.fabricmc.loader.impl.metadata.ParseMetadataException: Error reading fabric.mod.json file for mod at C:\\Users\\x\\AppData\\Roaming\\#PatronLauncher\\pclient\\game\\mods\\fabric-language-kotlin-1.13.3+kotlin.2.1.21.jar: java.util.zip.ZipException: ZipFile invalid LOC header (bad signature)
+";
+        assert_eq!(parse(log).unwrap().corrupt, ["fabric-language-kotlin-1.13.3+kotlin.2.1.21.jar"]);
     }
 
     #[test]
