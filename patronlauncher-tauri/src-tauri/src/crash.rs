@@ -30,28 +30,48 @@ fn re(pattern: &str) -> regex::Regex {
 }
 
 /// Günlükte Fabric'in mod çözümleme hatası varsa tanısı; başka çökmelerde None.
+/// Oyun açılırken çöken mod: Fabric giriş noktası hatası ya da mixin uygulama hatası.
+static RUNTIME: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    re(r"Could not execute entrypoint stage '\w+' due to errors, provided by '([^']+)'|Mixin \[[^\]]* from mod ([\w.-]+)\] from phase|Mixin apply for mod ([\w.-]+) failed")
+});
+static DEP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| re(r"[A-Z_]+ (\S+) \S+ \{\w+ (\S+) @"));
+static FIX: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| re(r"Fix: add \[(.*?)\], remove \[(.*?)\], replace \[(.*)\]\s*$"));
+/// Bozuk jar iki biçimde yazılır: "Error analyzing [yol]" ve "Error reading fabric.mod.json file for mod at yol:".
+static BROKEN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    re(r"Error analyzing \[([^\]]+)\]|Error reading fabric\.mod\.json file for mod at (.+?\.jar)")
+});
+
 pub fn parse(log: &str) -> Option<Diagnosis> {
-    if !log.contains("Incompatible mods found!") && !log.contains("Mod resolution failed") {
+    let resolution = log.contains("Incompatible mods found!") || log.contains("Mod resolution failed");
+    if !resolution && !RUNTIME.is_match(log) {
         return None;
     }
     let mut ids = std::collections::BTreeSet::new();
-    let dep = re(r"[A-Z_]+ (\S+) \S+ \{\w+ (\S+) @");
     let mut d = Diagnosis::default();
-    for line in log.lines() {
+    let mut runtime_at = None;
+    let lines: Vec<&str> = log.lines().collect();
+    for (index, line) in lines.iter().enumerate() {
         if line.contains("]: Reason: [") || line.contains("]: Immediate reason: [") {
-            for c in dep.captures_iter(line) {
+            for c in DEP.captures_iter(line) {
                 ids.insert(c[1].to_owned());
                 ids.insert(c[2].to_owned());
             }
         }
-        if let Some(c) = re(r"Fix: add \[(.*?)\], remove \[(.*?)\], replace \[(.*)\]\s*$").captures(line) {
+        if let Some(c) = FIX.captures(line) {
             d.add.extend(re(r"add:(\S+)").captures_iter(&c[1]).map(|m| m[1].to_owned()));
             d.remove.extend(re(r"(?:^|, )\[?([^\s\[\],]+) ").captures_iter(&c[2]).map(|m| m[1].to_owned()));
             d.replace.extend(re(r"(?:^|\], )\[(\S+) ").captures_iter(&c[3]).map(|m| m[1].to_owned()));
         }
-        // Bozuk jar iki biçimde yazılır: "Error analyzing [yol]" ve "Error reading fabric.mod.json file for mod at yol:".
-        let broken = re(r"Error analyzing \[([^\]]+)\]|Error reading fabric\.mod\.json file for mod at (.+?\.jar)");
-        for c in broken.captures_iter(line) {
+        for c in RUNTIME.captures_iter(line) {
+            let id = c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)).map(|m| m.as_str().to_owned()).unwrap_or_default();
+            if !id.is_empty() && !d.remove.contains(&id) {
+                ids.insert(id.clone());
+                d.remove.push(id);
+                runtime_at.get_or_insert(index);
+            }
+        }
+        for c in BROKEN.captures_iter(line) {
             let path = c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()).unwrap_or_default();
             let file = path.rsplit(['\\', '/']).next().unwrap_or_default().to_owned();
             if !file.is_empty() && !d.corrupt.contains(&file) {
@@ -78,6 +98,15 @@ pub fn parse(log: &str) -> Option<Diagnosis> {
             .join("\n")
             .trim()
             .to_owned();
+    } else if let Some(at) = runtime_at {
+        // Çöken modun satırı ve sebepleri (yığın izi satırları atlanır).
+        d.details = lines[at..]
+            .iter()
+            .filter(|l| !l.trim_start().starts_with("at ") && !l.trim_start().starts_with("..."))
+            .take(8)
+            .copied()
+            .collect::<Vec<_>>()
+            .join("\n");
     }
     Some(d)
 }
@@ -576,6 +605,29 @@ Caused by: net.fabricmc.loader.impl.metadata.ParseMetadataException: Error readi
     }
 
     #[test]
+    fn parses_mod_that_crashes_at_startup() {
+        let log = "[18:26:43] [Render thread/ERROR]: Unreported exception thrown!
+---- Minecraft Crash Report ----
+java.lang.RuntimeException: Could not execute entrypoint stage 'client' due to errors, provided by 'cateyes' at 'com.tee_six.cateyes.CatEyes'!
+\tat net.fabricmc.loader.impl.util.ExceptionUtil.gatherExceptions(ExceptionUtil.java:33)
+Caused by: java.lang.NoSuchMethodError: 'void net.minecraft.class_304.<init>(java.lang.String, net.minecraft.class_3675$class_307, int, java.lang.String)'
+";
+        let d = parse(log).unwrap();
+        assert_eq!(d.remove, ["cateyes"]);
+        assert_eq!(ids(&d.involved), [("cateyes", "cateyes")]);
+        assert!(d.details.contains("NoSuchMethodError"));
+    }
+
+    #[test]
+    fn parses_mixin_failure() {
+        let log = "Caused by: org.spongepowered.asm.mixin.throwables.MixinApplyError: Mixin [shulkerboxtooltip.mixins.json:client.ScreenMixin from mod shulkerboxtooltip] from phase [DEFAULT] in config [shulkerboxtooltip.mixins.json] FAILED during APPLY
+";
+        assert_eq!(parse(log).unwrap().remove, ["shulkerboxtooltip"]);
+        let other = "[main/ERROR]: Mixin apply for mod litematica failed litematica.mixins.json:MixinX -> net.minecraft.class_1: x";
+        assert_eq!(parse(other).unwrap().remove, ["litematica"]);
+    }
+
+    #[test]
     fn parses_missing_dependency() {
         let d = parse(MISSING).unwrap();
         assert_eq!(d.add, ["fabric-api"]);
@@ -686,6 +738,15 @@ Caused by: net.fabricmc.loader.impl.metadata.ParseMetadataException: Error readi
         std::fs::write(dir.join("patronlauncher-game.log"), "java.lang.NullPointerException").unwrap();
         assert!(super::report(&root, &Target::Profile(p), std::time::UNIX_EPOCH).is_none());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Elle: gerçek veri klasöründe yalnızca tanı ve plan (hiçbir şey değiştirmez).
+    #[test]
+    #[ignore]
+    fn real_plan_only() {
+        let root = std::path::PathBuf::from(std::env::var("REAL_ROOT").unwrap());
+        let report = report(&root, &Target::Pclient { mc: "1.21.11".into() }, std::time::UNIX_EPOCH).expect("tanı");
+        println!("tanı: {:?}\nadımlar: {:?}\nayrıntı: {}", report.diagnosis.involved, report.steps, report.diagnosis.details);
     }
 
     /// Elle: gerçek oyunun çöktüğü kopya klasörde (`E2E_ROOT/pclient/game`) tanı ve düzeltme.
