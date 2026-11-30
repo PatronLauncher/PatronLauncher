@@ -68,6 +68,30 @@ export interface Snapshot {
   news_error: boolean;
   /** Son içe aktarmanın özeti; sürerken ya da hiç yapılmadıysa null. */
   import_result?: ImportSummary | null;
+  /** Tanınan mod çökmesi (düzeltme penceresi). */
+  crash?: CrashReport | null;
+  /** Uygulanan düzeltmenin sonuç satırları. */
+  crash_fixed?: string[] | null;
+}
+export type CrashStep =
+  | { action: "update"; id: string; name: string; project: string }
+  | { action: "install"; id: string }
+  | { action: "disable"; id: string; name: string; project: string }
+  | { action: "set_aside"; id: string; name: string; file: string }
+  | { action: "reinstall"; name: string; project: string };
+export interface CrashReport {
+  pclient: boolean;
+  profile: Uuid | null;
+  diagnosis: {
+    involved: { id: string; name: string }[];
+    replace: string[];
+    remove: string[];
+    add: string[];
+    corrupt: string[];
+    details: string;
+  };
+  steps: CrashStep[];
+  fixable: boolean;
 }
 /** Başka launcher'dan içe aktarma özeti. */
 export interface ImportSummary {
@@ -188,6 +212,8 @@ export interface CommandArgs {
   pclient_install: Record<string, never>;
   join_server: { id: string; pclient?: boolean };
   cancel_operation: Record<string, never>;
+  crash_fix: Record<string, never>;
+  crash_dismiss: Record<string, never>;
   import_start: { source: string; pclient: boolean; profileVersion: string | null; packs: boolean };
   backup_profile: Record<string, never>;
   restore_profile: { confirmed: boolean };

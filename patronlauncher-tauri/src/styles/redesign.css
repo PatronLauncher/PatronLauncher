@@ -222,3 +222,6 @@ main{overflow-x:hidden}
 .import-result{display:grid;gap:6px}
 .import-result ul{margin:0;padding-left:18px;font-size:13px}
 .import-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+/* Mod çökmesi penceresi */
+.crash-reason{font-size:15px;font-weight:600;margin:0 0 8px}
+.crash-steps{margin:6px 0 10px;padding-left:18px;font-size:13px;display:grid;gap:4px}

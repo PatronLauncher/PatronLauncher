@@ -4,6 +4,17 @@ import { msg, t } from "./i18n";
 
 // Sıra önemlidir: daha özel kalıp, onu kapsayan genel kalıptan önce gelir.
 const templates = [
+  // Mod çökmesi düzeltmeleri (özel kalıp genelden önce)
+  msg("{name} ve ona bağlı {count} mod kapatıldı."),
+  msg("{name} kenara alındı ({folder} klasörü)."),
+  msg("{name} uyumlu sürüme güncellendi."),
+  msg("{name} yeniden indirilemedi: {error}"),
+  msg("{name} yeniden indirildi."),
+  msg("Eksik {name} kuruldu."),
+  msg("{name} kapatıldı."),
+  msg("Mod sorunu düzeltiliyor…"),
+  msg("Mod sorunu düzeltildi. Oyunu yeniden başlatabilirsin."),
+  msg("Düzeltilecek bir oyun hatası yok."),
   // İçe aktarma (özel kalıp genelden önce)
   msg("İçe aktarılıyor: ekran görüntüleri ({count}) · {done}/{total} MB"),
   msg("İçe aktarılıyor: {what} · {done}/{total} MB"),
