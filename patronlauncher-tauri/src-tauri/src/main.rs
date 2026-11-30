@@ -47,11 +47,14 @@ mod runtime;
 mod servers;
 mod storage;
 mod store;
+mod uninstall;
 mod verified;
 mod warm;
 use tauri::{Emitter, Manager};
 fn main() {
-    match cli::run(&std::env::args().skip(1).collect::<Vec<_>>()) {
+    // Windows kaldırıcısı: yalnızca geri bildirim penceresi (oyun çekirdeği, köprü, hesap başlatılmaz).
+    let uninstall_mode = std::env::args().nth(1).as_deref() == Some(uninstall::FEEDBACK_ARG);
+    match if uninstall_mode { Ok(false) } else { cli::run(&std::env::args().skip(1).collect::<Vec<_>>()) } {
         Ok(true) => return,
         Ok(false) => {}
         Err(error) => {
@@ -61,7 +64,18 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
+        .setup(move |app| {
+            if uninstall_mode {
+                tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html?uninstall=1".into()))
+                    .title("PatronLauncher")
+                    .inner_size(560.0, 700.0)
+                    .resizable(false)
+                    .center()
+                    .on_navigation(core::security::approved_navigation)
+                    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+                    .build()?;
+                return Ok(());
+            }
             let handle = app.handle().clone();
             let prefs = appearance::Preferences::load(&model::data_root());
             discord::set_language(&prefs.discord_language);
@@ -115,6 +129,9 @@ fn main() {
             commands::list_profiles,
             commands::create_profile,
             commands::repair,
+            commands::uninstall_info,
+            commands::uninstall_finish,
+            commands::open_uninstaller,
             commands::crash_fix,
             commands::crash_dismiss,
             commands::import_scan,

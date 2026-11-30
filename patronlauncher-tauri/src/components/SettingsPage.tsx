@@ -370,6 +370,25 @@ export default function SettingsPage({
       body: <StartupUiChoice />,
     },
     {
+      id: "uninstall",
+      category: "general",
+      icon: "reset",
+      title: t("PatronLauncher'ı kaldır"),
+      description: t("Windows kaldırıcısını açar. Kaldırmadan önce bize neden ayrıldığını yazabilir ve istersen bütün verilerini silebilirsin."),
+      body: (
+        <button
+          className="btn"
+          disabled={disabled || s.running}
+          onClick={() => {
+            if (confirm(t("PatronLauncher kapatılıp Windows kaldırıcısı açılacak. Devam edilsin mi?")))
+              void invoke("open_uninstaller").catch((e) => alert(statusText(String(e))));
+          }}
+        >
+          {t("Kaldır")}
+        </button>
+      ),
+    },
+    {
       id: "repair",
       category: "general",
       icon: "shield",

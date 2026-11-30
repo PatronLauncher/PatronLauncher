@@ -225,3 +225,13 @@ main{overflow-x:hidden}
 /* Mod çökmesi penceresi */
 .crash-reason{font-size:15px;font-weight:600;margin:0 0 8px}
 .crash-steps{margin:6px 0 10px;padding-left:18px;font-size:13px;display:grid;gap:4px}
+/* Kaldırma geri bildirim penceresi */
+.uninstall-page{min-height:100vh;box-sizing:border-box;padding:24px 28px;display:grid;gap:12px;align-content:start;background:var(--bg);color:var(--text)}
+.uninstall-page>img{width:48px;height:48px;object-fit:contain}
+.uninstall-page h1{font-size:22px;margin:0}
+.uninstall-reasons{display:grid;gap:8px}
+.uninstall-note{display:grid;gap:6px;font-size:13px}
+.uninstall-note textarea{resize:none;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;padding:8px 10px;font:inherit}
+.uninstall-wipe{display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer}
+.uninstall-wipe span{display:grid;gap:4px}
+.uninstall-wipe code{display:block;font-size:11px;word-break:break-all}

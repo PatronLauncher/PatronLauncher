@@ -1,10 +1,15 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AppearanceProvider } from "./appearance";
+import UninstallPage from "./components/UninstallPage";
 import "./styles/prototype.css";
 import "./styles/window.css";
 import "./styles/brand.css";
-createRoot(document.getElementById("root")!).render(<AppearanceProvider><App /></AppearanceProvider>);
+// Windows kaldırıcısının açtığı geri bildirim penceresi: launcher'ın geri kalanı yüklenmez.
+const uninstall = new URLSearchParams(location.search).has("uninstall");
+createRoot(document.getElementById("root")!).render(
+  uninstall ? <UninstallPage /> : <AppearanceProvider><App /></AppearanceProvider>,
+);
 
 import "./styles/integration.css";
 import "./styles/profiles.css";

@@ -194,6 +194,70 @@ pub async fn profile_statuses(
     .await
     .map_err(|e| e.to_string())
 }
+#[derive(serde::Serialize)]
+pub struct UninstallInfo {
+    language: String,
+    version: String,
+    data_path: String,
+}
+/// Kaldırma penceresi için: arayüz dili, sürüm ve silinecek veri klasörü.
+#[tauri::command]
+pub async fn uninstall_info(app: tauri::AppHandle) -> Result<UninstallInfo, String> {
+    let root = crate::model::data_root();
+    let prefs = crate::appearance::Preferences::load(&root);
+    Ok(UninstallInfo {
+        language: prefs.language.unwrap_or_else(|| "en".into()),
+        version: app.package_info().version.to_string(),
+        data_path: root.to_string_lossy().into_owned(),
+    })
+}
+/// Geri bildirimi (seçildiyse) gönderir, istenirse bütün verileri siler ve pencereyi kapatır.
+/// Çıkış kodu kaldırıcıya verilerin silindiğini bildirir.
+#[tauri::command]
+pub async fn uninstall_finish(
+    app: tauri::AppHandle,
+    reason: Option<String>,
+    note: String,
+    wipe: bool,
+) -> Result<(), String> {
+    let version = app.package_info().version.to_string();
+    let result = tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
+        let root = crate::model::data_root();
+        if let Some(reason) = reason {
+            let language = crate::appearance::Preferences::load(&root).language.unwrap_or_else(|| "en".into());
+            // Gönderilemezse (internet yok) kaldırma yine sürer.
+            if let Ok(body) = crate::uninstall::feedback_body(&reason, &note, &version, &language) {
+                let _ = crate::uninstall::send(&body);
+            }
+        }
+        if wipe {
+            crate::uninstall::wipe_credentials(&root);
+            crate::uninstall::wipe_folders(&root, &crate::migration::default_root())?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    result.map_err(|e| format!("{e:#}"))?;
+    app.exit(if wipe { crate::uninstall::WIPED_EXIT } else { 0 });
+    Ok(())
+}
+/// Windows kaldırıcısını başlatır ve launcher'ı kapatır (geri bildirim penceresi kaldırıcıdan gelir).
+#[tauri::command]
+pub async fn open_uninstaller(app: tauri::AppHandle, state: tauri::State<'_, CoreService>) -> Result<(), String> {
+    let snapshot = state.call(Action::Read).await?.state;
+    if snapshot.running || snapshot.busy {
+        return Err("Önce oyunu kapat ve devam eden işlemin bitmesini bekle.".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let uninstaller = exe.parent().ok_or("Kurulum klasörü bulunamadı.")?.join("uninstall.exe");
+    if !uninstaller.is_file() {
+        return Err("Kaldırıcı bulunamadı. Windows Ayarlar › Uygulamalar bölümünden kaldırabilirsin.".into());
+    }
+    std::process::Command::new(uninstaller).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
 /// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
 #[tauri::command]
 pub async fn repair(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
