@@ -16,10 +16,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** PClient HUD öğeleri sohbetin altına, oyun HUD'unun üstüne çizilir. F1 ile gizlenir. */
 @Mixin(Gui.class)
 public abstract class HudMixin {
+	//#if MC >= 1.21.6
 	@Inject(
 		method = "render",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;renderChat(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")
 	)
+	//#else
+	//$ // 1.21.6 öncesi HUD katmanlı çizilir (LayeredDraw); sohbet katmanının başı aynı noktadır.
+	//$ @Inject(method = "renderChat", at = @At("HEAD"))
+	//#endif
 	private void pclient$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -48,10 +53,12 @@ public abstract class HudMixin {
 
 	@Inject(method = "displayScoreboardSidebar", at = @At("RETURN"))
 	private void pclient$scoreboardEnd(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
-		if (pclient$scoreboardScaled) graphics.pose().popMatrix();
+		if (pclient$scoreboardScaled) com.patron.pclient.fabric.Pose2D.pop(graphics);
 		pclient$scoreboardScaled = false;
 	}
 
+	// Boss çubuğu 1.21.6'dan önce Gui'de ayrı yöntem değil; eski sürümlerde BossOverlayMixin.
+	//#if MC >= 1.21.6
 	@Inject(method = "renderBossOverlay", at = @At("HEAD"), cancellable = true)
 	private void pclient$bossStart(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
 		if (InterfaceModules.BossBar.hidden()) ci.cancel();
@@ -60,9 +67,10 @@ public abstract class HudMixin {
 
 	@Inject(method = "renderBossOverlay", at = @At("RETURN"))
 	private void pclient$bossEnd(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
-		if (pclient$bossScaled) graphics.pose().popMatrix();
+		if (pclient$bossScaled) com.patron.pclient.fabric.Pose2D.pop(graphics);
 		pclient$bossScaled = false;
 	}
+	//#endif
 
 	@Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
 	private void pclient$vignette(GuiGraphics graphics, Entity camera, CallbackInfo ci) {

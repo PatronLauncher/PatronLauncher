@@ -20,8 +20,14 @@ public abstract class LightmapMixin {
 	}
 
 	/** Işık haritası tamponunun dördüncü değeri gece görüşü yoğunluğudur. */
+	//#if MC >= 1.21.6
 	@ModifyArg(method = "updateLightTexture", at = @At(value = "INVOKE",
 		target = "Lcom/mojang/blaze3d/buffers/Std140Builder;putFloat(F)Lcom/mojang/blaze3d/buffers/Std140Builder;", ordinal = 3))
+	//#else
+	//$ // 1.21.2–1.21.5: ışık haritası shader uniform'larıyla; dördüncü float değeri NightVisionFactor.
+	//$ @ModifyArg(method = "updateLightTexture", at = @At(value = "INVOKE",
+	//$ 	target = "Lcom/mojang/blaze3d/shaders/AbstractUniform;set(F)V", ordinal = 3))
+	//#endif
 	private float pclient$fullbright(float nightVision) {
 		float f = com.patron.pclient.platform.Hooks.fullbright();
 		return f > 0 ? Math.max(nightVision, f) : nightVision;

@@ -65,7 +65,19 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class Game121 implements Game {
 	private static Minecraft mc() { return Minecraft.getInstance(); }
 
+	//#if MC >= 1.21.6
 	@Override public String minecraftVersion() { return SharedConstants.getCurrentVersion().name(); }
+	//#else
+	//$ @Override public String minecraftVersion() { return SharedConstants.getCurrentVersion().getName(); }
+	//#endif
+
+	private static net.minecraft.world.phys.Vec3 position(net.minecraft.client.Camera camera) {
+		//#if MC >= 1.21.11
+		return camera.position();
+		//#else
+		//$ return camera.getPosition();
+		//#endif
+	}
 	@Override public Path gameDir() { return mc().gameDirectory.toPath(); }
 	@Override public String languageCode() { return mc().options.languageCode; }
 	@Override public String clipboard() { return mc().keyboardHandler.getClipboard(); }
@@ -151,7 +163,15 @@ public final class Game121 implements Game {
 		//#if MC >= 1.21.9
 		if (mc().level != null) mc().disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
 		//#else
+		//#elif MC >= 1.21.6
 		//$ if (mc().level != null) net.minecraft.client.gui.screens.PauseScreen.disconnectFromWorld(mc(), net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+		//#else
+		//$ // Duraklatma ekranındaki "Bağlantıyı kes" düğmesiyle aynı adımlar.
+		//$ if (mc().level == null) return;
+		//$ boolean local = mc().isLocalServer();
+		//$ mc().level.disconnect();
+		//$ if (local) mc().disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+		//$ else mc().disconnect();
 		//#endif
 	}
 
@@ -393,7 +413,7 @@ public final class Game121 implements Game {
 		var cam = mc().gameRenderer.getMainCamera();
 		if (!cam.isInitialized()) return out;
 		viewProjection(tntMatrix);
-		var cp = cam.position();
+		var cp = position(cam);
 		for (var tnt : nearbyTnt) {
 			tntVec.set((float) (tnt.getX() - cp.x), (float) (tnt.getY() + 1.2 - cp.y), (float) (tnt.getZ() - cp.z), 1f);
 			tntMatrix.transform(tntVec);
@@ -422,7 +442,7 @@ public final class Game121 implements Game {
 	@Override public double[] cameraPos() {
 		var camera = mc().gameRenderer.getMainCamera();
 		if (!camera.isInitialized()) return null;
-		var p = camera.position();
+		var p = position(camera);
 		return new double[] { p.x, p.y, p.z };
 	}
 
@@ -441,7 +461,7 @@ public final class Game121 implements Game {
 		var cam = mc().gameRenderer.getMainCamera();
 		if (!cam.isInitialized()) return null;
 		viewProjection(projMatrix);
-		var cp = cam.position();
+		var cp = position(cam);
 		projVec.set((float) (x - cp.x), (float) (y - cp.y), (float) (z - cp.z), 1f);
 		projMatrix.transform(projVec);
 		if (projVec.w <= 0.05f) return null;

@@ -3,6 +3,9 @@
 	"package": "com.patron.pclient.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+//#if MC < 1.21.6
+		//$ "BossOverlayMixin",
+//#endif
 		"CameraMixin",
 		"ChatComponentMixin",
 		"FramerateLimitTrackerMixin",

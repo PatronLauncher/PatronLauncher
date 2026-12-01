@@ -45,11 +45,11 @@ final class PlayerModel121 implements PlayerModel {
 		widget.setY(Math.round(y * k));
 		widget.setSize(Math.round(w * k), Math.round(h * k));
 		if (w <= 0 || h <= 0) return;
-		var pose = Gfx121.raw(g).pose();
-		pose.pushMatrix();
-		pose.scale(1f / k, 1f / k);
-		widget.render(Gfx121.raw(g), Math.round(mouseX * k), Math.round(mouseY * k), delta);
-		pose.popMatrix();
+		var raw = Gfx121.raw(g);
+		Pose2D.push(raw);
+		Pose2D.scale(raw, 1f / k, 1f / k);
+		widget.render(raw, Math.round(mouseX * k), Math.round(mouseY * k), delta);
+		Pose2D.pop(raw);
 	}
 
 	@Override public boolean mouseClicked(double x, double y, int button) {

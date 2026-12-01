@@ -1,6 +1,7 @@
 package com.patron.pclient.modules;
 
 import com.patron.pclient.fabric.Gfx121;
+import com.patron.pclient.fabric.Pose2D;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.gui.Theme;
 import com.patron.pclient.module.Category;
@@ -13,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -129,7 +129,11 @@ public final class MinimapModule extends HudModule {
 
 	private void ensureTexture() {
 		if (texture != null) return;
+		//#if MC >= 1.21.5
 		texture = new DynamicTexture(() -> "PClient minimap", TEX, TEX, true);
+		//#else
+		//$ texture = new DynamicTexture(TEX, TEX, true);
+		//#endif
 		Minecraft.getInstance().getTextureManager().register(ID, texture);
 	}
 
@@ -158,13 +162,13 @@ public final class MinimapModule extends HudModule {
 		g.fill(0, 0, s, s, 0xFF101216);
 		if (live && ready) {
 			double ox = (p.getX() - (shownX + 0.5)) / shownScale, oz = (p.getZ() - (shownZ + 0.5)) / shownScale;
-			g.pose().pushMatrix();
-			g.pose().translate(s / 2f, s / 2f);
-			g.pose().rotate((float) angle);
-			g.pose().scale(px, px);
-			g.pose().translate((float) (-TEX / 2.0 - ox), (float) (-TEX / 2.0 - oz));
-			g.blit(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0f, 0f, TEX, TEX, TEX, TEX);
-			g.pose().popMatrix();
+			Pose2D.push(g);
+			Pose2D.translate(g, s / 2f, s / 2f);
+			Pose2D.rotate(g, (float) angle);
+			Pose2D.scale(g, px, px);
+			Pose2D.translate(g, (float) (-TEX / 2.0 - ox), (float) (-TEX / 2.0 - oz));
+			Gfx121.blit(g, ID, 0, 0, 0f, 0f, TEX, TEX, TEX, TEX, TEX, TEX);
+			Pose2D.pop(g);
 			if (players.on() || waypoints.on()) markers(g, s, px, angle, p);
 		} else if (!live) {
 			// Önizleme: birkaç renk bloğu
@@ -172,12 +176,12 @@ public final class MinimapModule extends HudModule {
 				g.fill(i * s / 6, j * s / 6, (i + 1) * s / 6, (j + 1) * s / 6, (i + j) % 3 == 0 ? 0xFF4E7A35 : (i * j) % 4 == 1 ? 0xFF3A5FCD : 0xFF5F8F3E);
 		}
 		// Oyuncu oku (merkez)
-		g.pose().pushMatrix();
-		g.pose().translate(s / 2f, s / 2f);
-		if (!rotate.on()) g.pose().rotate((float) Math.toRadians(yaw + 180));
+		Pose2D.push(g);
+		Pose2D.translate(g, s / 2f, s / 2f);
+		if (!rotate.on()) Pose2D.rotate(g, (float) Math.toRadians(yaw + 180));
 		for (int i = 0; i < 4; i++) g.fill(-i, -3 + i, i + 1, -2 + i, 0xFFFFFFFF);
 		g.fill(-3, 1, 4, 2, 0xFFFFFFFF);
-		g.pose().popMatrix();
+		Pose2D.pop(g);
 		g.disableScissor();
 		if (north.on()) {
 			// Kuzey (-z) yönü, harita döndürmesiyle aynı dönüşümle kenara yerleşir.

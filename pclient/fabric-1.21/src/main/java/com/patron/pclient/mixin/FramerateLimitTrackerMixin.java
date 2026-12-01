@@ -19,11 +19,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FramerateLimitTrackerMixin {
 	@Shadow private int framerateLimit;
 
+	//#if MC >= 1.21.6
 	@Shadow public abstract FramerateLimitTracker.FramerateThrottleReason getThrottleReason();
+	//#endif
 
 	@Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
 	private void pclient$backgroundLimit(CallbackInfoReturnable<Integer> cir) {
-		if (getThrottleReason() == FramerateLimitTracker.FramerateThrottleReason.OUT_OF_LEVEL_MENU)
+		//#if MC >= 1.21.6
+		boolean menu = getThrottleReason() == FramerateLimitTracker.FramerateThrottleReason.OUT_OF_LEVEL_MENU;
+		//#else
+		//$ // Dünya yokken açık bir menü: Minecraft burada sabit 60 sınırını uygular.
+		//$ boolean menu = Minecraft.getInstance().level == null && Minecraft.getInstance().screen != null;
+		//#endif
+		if (menu)
 			cir.setReturnValue(Hooks.menuFramerate(framerateLimit, Minecraft.getInstance().getWindow().getRefreshRate()));
 		PClientConfig c = PClientConfig.get();
 		if (WarmStart.hidden()) {

@@ -5,7 +5,9 @@ import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Texture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//#if MC >= 1.21.6
 import net.minecraft.client.renderer.RenderPipelines;
+//#endif
 import net.minecraft.world.item.ItemStack;
 
 /** Minecraft 1.21.11 çizim yüzeyi (GuiGraphics). */
@@ -34,20 +36,20 @@ public final class Gfx121 implements Gfx {
 	/** Sabit ölçek 2 (pencere küçükse sığan en büyük ölçek) için çarpan: çekirdek koordinatı × k = arayüz koordinatı. */
 	public static float fixedScale() {
 		var window = Minecraft.getInstance().getWindow();
-		return (float) window.calculateScale(2, false) / window.getGuiScale();
+		return (float) (window.calculateScale(2, false) / window.getGuiScale());
 	}
 
 	/** Çizimi sabit ölçekte yapar (HUD): oyunun arayüz ölçeği ne olursa olsun ölçek 2'deki gibi görünür. */
 	public void drawFixed(Runnable draw) {
 		float k = fixedScale();
-		g.pose().pushMatrix();
-		g.pose().scale(k, k);
+		Pose2D.push(g);
+		Pose2D.scale(g, k, k);
 		uiScale(k);
 		try {
 			draw.run();
 		} finally {
 			uiScale(1f);
-			g.pose().popMatrix();
+			Pose2D.pop(g);
 		}
 	}
 
@@ -60,8 +62,17 @@ public final class Gfx121 implements Gfx {
 	private void submitted() {
 		if (split && ++sinceStratum >= ELEMENTS_PER_STRATUM) {
 			sinceStratum = 0;
-			g.nextStratum();
+			nextStratum();
 		}
+	}
+
+	/** 1.21.6+: yeni çizim katmanı. Öncesinde çizim anında yapılır; biriken parçaları göndermek yeterlidir. */
+	private void nextStratum() {
+		//#if MC >= 1.21.6
+		g.nextStratum();
+		//#else
+		//$ g.flush();
+		//#endif
 	}
 
 	private static Gfx121 last;
@@ -84,28 +95,45 @@ public final class Gfx121 implements Gfx {
 	@Override public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { g.fillGradient(x1, y1, x2, y2, top, bottom); submitted(); }
 	@Override public void outline(int x, int y, int w, int h, int argb) { g.renderOutline(x, y, w, h, argb); submitted(); }
 	@Override public void text(String s, int x, int y, int argb, boolean shadow) { g.drawString(Minecraft.getInstance().font, s, x, y, argb, shadow); submitted(); }
-	@Override public void push() { g.pose().pushMatrix(); }
-	@Override public void pop() { g.pose().popMatrix(); }
-	@Override public void translate(float x, float y) { g.pose().translate(x, y); }
-	@Override public void scale(float x, float y) { g.pose().scale(x, y); }
-	@Override public void rotate(float radians) { g.pose().rotate(radians); }
+	@Override public void push() { Pose2D.push(g); }
+	@Override public void pop() { Pose2D.pop(g); }
+	@Override public void translate(float x, float y) { Pose2D.translate(g, x, y); }
+	@Override public void scale(float x, float y) { Pose2D.scale(g, x, y); }
+	@Override public void rotate(float radians) { Pose2D.rotate(g, radians); }
 	@Override public void scissor(int x1, int y1, int x2, int y2) { g.enableScissor(x1, y1, x2, y2); }
 	@Override public void endScissor() { g.disableScissor(); }
 
 	@Override public void blit(Texture t, int x, int y, float u, float v, int w, int h, int regionW, int regionH, int texW, int texH) {
-		g.blit(RenderPipelines.GUI_TEXTURED, ((Textures121.Tex) t).id(), x, y, u, v, w, h, regionW, regionH, texW, texH);
+		blit(g, ((Textures121.Tex) t).id(), x, y, u, v, w, h, regionW, regionH, texW, texH);
 		submitted();
+	}
+
+	/** Dokudan bir bölgeyi çizer; çizim API'si sürümle değiştiği için tek yerde. */
+	public static void blit(GuiGraphics g, net.minecraft.resources.Identifier id, int x, int y, float u, float v, int w, int h, int regionW, int regionH, int texW, int texH) {
+		//#if MC >= 1.21.6
+		g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, regionW, regionH, texW, texH);
+		//#elif MC >= 1.21.2
+		//$ g.blit(net.minecraft.client.renderer.RenderType::guiTextured, id, x, y, u, v, w, h, regionW, regionH, texW, texH);
+		//#else
+		//$ g.blit(id, x, y, w, h, u, v, regionW, regionH, texW, texH);
+		//#endif
 	}
 
 	@Override public void item(Object stack, int x, int y) { g.renderFakeItem((ItemStack) stack, x, y); submitted(); }
 	@Override public void nextLayer() {
 		sinceStratum = 0;
-		g.nextStratum();
+		nextStratum();
 	}
 
 	@Override public void effectIcon(String effectId, int x, int y, int size) {
 		var holder = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(net.minecraft.resources.Identifier.parse(effectId));
+		//#if MC >= 1.21.6
 		if (holder.isPresent()) g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Gui.getMobEffectSprite(holder.get()), x, y, size, size);
+		//#elif MC >= 1.21.2
+		//$ if (holder.isPresent()) g.blitSprite(net.minecraft.client.renderer.RenderType::guiTextured, Minecraft.getInstance().getMobEffectTextures().get(holder.get()), x, y, size, size);
+		//#else
+		//$ if (holder.isPresent()) g.blit(x, y, 0, size, size, Minecraft.getInstance().getMobEffectTextures().get(holder.get()));
+		//#endif
 		submitted();
 	}
 

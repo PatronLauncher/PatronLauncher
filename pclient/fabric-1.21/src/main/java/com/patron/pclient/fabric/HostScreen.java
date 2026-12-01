@@ -77,14 +77,22 @@ public final class HostScreen extends Screen {
 			return;
 		}
 		if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
+		//#if MC >= 1.21.6
 		if (PClientConfig.get().blur) renderBlurredBackground(g);
+		//#else
+		//$ if (PClientConfig.get().blur) renderBlurredBackground();
+		//#endif
 		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);
 	}
 
 	@Override public void render(GuiGraphics g, int mx, int my, float delta) {
+		//#if MC < 1.21.6
+		//$ // 1.21.6 öncesi arka planı oyun değil Screen.render çizer; super.render çağrılmadığı için burada.
+		//$ renderBackground(g, mx, my, delta);
+		//#endif
 		Gfx121 gfx = Gfx121.of(g);
-		g.pose().pushMatrix();
-		g.pose().scale(scale, scale);
+		Pose2D.push(g);
+		Pose2D.scale(g, scale, scale);
 		gfx.uiScale(scale);
 		gfx.splitStrata(true);
 		try {
@@ -94,7 +102,7 @@ public final class HostScreen extends Screen {
 		}
 		MessageToasts.render(gfx);
 		gfx.uiScale(1f);
-		g.pose().popMatrix();
+		Pose2D.pop(g);
 	}
 
 	//#if MC >= 1.21.9

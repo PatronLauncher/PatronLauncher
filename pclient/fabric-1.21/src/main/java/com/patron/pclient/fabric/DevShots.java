@@ -350,19 +350,19 @@ public final class DevShots {
 			p.setYRot(-150f);
 			p.setXRot(25f);
 		}
-		if (w == 80) Screenshot.grab(new File(DIR), "21-hud-ingame.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 21-hud-ingame.png"));
+		if (w == 80) grab("21-hud-ingame.png", msg -> PClientFabric.LOG.info("devshot 21-hud-ingame.png"));
 		if (w == 85) PClientFabric.LOG.info("devshot fps {}", mc.getFps());
 		if (w == 90) mc.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)));
-		if (w == 110) Screenshot.grab(new File(DIR), "22-waypoints.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 22-waypoints.png"));
+		if (w == 110) grab("22-waypoints.png", msg -> PClientFabric.LOG.info("devshot 22-waypoints.png"));
 		if (w == 115) mc.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
-		if (w == 135) Screenshot.grab(new File(DIR), "23-modules-ingame.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 23-modules-ingame.png"));
+		if (w == 135) grab("23-modules-ingame.png", msg -> PClientFabric.LOG.info("devshot 23-modules-ingame.png"));
 		if (w == 140) mc.setScreen(null);
 		if (w == 142) {
 			ModuleManager.byId("music").setEnabled(true);
 			com.patron.pclient.platform.Hooks.onKey(com.patron.pclient.platform.Keys.J);
 			PClientFabric.LOG.info("devshot music key -> {}", name(mc.screen));
 		}
-		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 30-music-overlay.png"));
+		if (w == 146) grab("30-music-overlay.png", msg -> PClientFabric.LOG.info("devshot 30-music-overlay.png"));
 		if (w == 149 && mc.screen != null) {
 			//#if MC >= 1.21.9
 			mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0));
@@ -382,11 +382,11 @@ public final class DevShots {
 			PClientFabric.LOG.info("devcheck tab adı başlangıcı {}", (int) mc.gui.getTabList().getNameForDisplay(self).getString().charAt(0));
 			mc.gui.getTabList().setVisible(true);
 		}
-		if (w == 158) Screenshot.grab(new File(DIR), "44-badge.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 44-badge.png"));
+		if (w == 158) grab("44-badge.png", msg -> PClientFabric.LOG.info("devshot 44-badge.png"));
 		if (w == 160) mc.gui.getTabList().setVisible(false);
 		if (w == 162) mc.pauseGame(false);
 		if (w == 170) PClientFabric.LOG.info("devshot ingame pause -> {}", name(mc.screen));
-		if (w == 175) Screenshot.grab(new File(DIR), "16-pause-ingame.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 16-pause-ingame.png"));
+		if (w == 175) grab("16-pause-ingame.png", msg -> PClientFabric.LOG.info("devshot 16-pause-ingame.png"));
 		if (w == 190) mc.stop();
 	}
 
@@ -527,7 +527,17 @@ public final class DevShots {
 		if (t == 25) {
 			PClientFabric.LOG.info("devshot user -> {}", mc.getUser().getName());
 			String name = SHOTS.get(i).name + ".png";
-			Screenshot.grab(new File(DIR), name, mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot {}", name));
+			grab(name, msg -> PClientFabric.LOG.info("devshot {}", name));
 		}
+	}
+
+	/** Oyun penceresinin ekran görüntüsü (1.21.6'dan beri küçültme çarpanı da alır). */
+	private static void grab(String name, java.util.function.Consumer<net.minecraft.network.chat.Component> done) {
+		Minecraft mc = Minecraft.getInstance();
+		//#if MC >= 1.21.6
+		Screenshot.grab(new File(DIR), name, mc.getMainRenderTarget(), 1, done);
+		//#else
+		//$ Screenshot.grab(new File(DIR), name, mc.getMainRenderTarget(), done);
+		//#endif
 	}
 }

@@ -1,5 +1,6 @@
 package com.patron.pclient.modules;
 
+import com.patron.pclient.fabric.Pose2D;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.patron.pclient.mixin.OverlayTextureAccessor;
 import com.patron.pclient.module.Category;
@@ -46,10 +47,10 @@ public final class InterfaceModules {
 			Scoreboard m = self();
 			if (!m.isEnabled()) return false;
 			float s = m.size.get().floatValue(), w = g.guiWidth(), h = g.guiHeight() / 2f;
-			g.pose().pushMatrix();
-			g.pose().translate(w, h + m.offset.get().floatValue());
-			g.pose().scale(s, s);
-			g.pose().translate(-w, -h);
+			Pose2D.push(g);
+			Pose2D.translate(g, w, h + m.offset.get().floatValue());
+			Pose2D.scale(g, s, s);
+			Pose2D.translate(g, -w, -h);
 			return true;
 		}
 	}
@@ -73,10 +74,10 @@ public final class InterfaceModules {
 			BossBar m = self();
 			if (!m.isEnabled()) return false;
 			float s = m.size.get().floatValue(), cx = g.guiWidth() / 2f;
-			g.pose().pushMatrix();
-			g.pose().translate(cx, 0);
-			g.pose().scale(s, s);
-			g.pose().translate(-cx, 0);
+			Pose2D.push(g);
+			Pose2D.translate(g, cx, 0);
+			Pose2D.scale(g, s, s);
+			Pose2D.translate(g, -cx, 0);
 			return true;
 		}
 	}

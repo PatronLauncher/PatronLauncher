@@ -2,7 +2,9 @@ package com.patron.pclient.fabric;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+//#if MC >= 1.21.9
 import com.mojang.blaze3d.textures.FilterMode;
+//#endif
 import com.patron.pclient.platform.Texture;
 import com.patron.pclient.platform.Textures;
 import java.awt.image.BufferedImage;
@@ -52,7 +54,11 @@ public final class Textures121 implements Textures {
 				{ sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }
 			};
 			//#else
+			//#if MC >= 1.21.5
 			//$ DynamicTexture texture = new DynamicTexture(() -> "PClient " + key, pixels);
+			//#else
+			//$ DynamicTexture texture = new DynamicTexture(pixels);
+			//#endif
 			//$ texture.setFilter(true, false);
 			//#endif
 			Minecraft.getInstance().getTextureManager().register(id, texture);
