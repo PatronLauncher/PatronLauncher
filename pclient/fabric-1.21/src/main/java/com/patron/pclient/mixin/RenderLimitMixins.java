@@ -120,8 +120,11 @@ public final class RenderLimitMixins {
 		@ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		private int pclient$color(int color) { return InterfaceModules.BlockOutline.color(color); }
 
+		// Çizgi kalınlığı parametresi 1.21.9'da geldi; öncesinde yalnızca renk değişir.
+		//#if MC >= 1.21.9
 		@ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		private float pclient$width(float width) { return InterfaceModules.BlockOutline.width(width); }
+		//#endif
 	}
 
 	@Mixin(ItemInHandRenderer.class)
