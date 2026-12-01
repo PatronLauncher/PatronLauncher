@@ -23,7 +23,7 @@ public final class VanillaMenus {
 		// Yalnızca tam vanilla sınıfları değiştirilir; başka modların alt sınıflarına dokunulmaz.
 		Class<?> c = screen.getClass();
 		if (c == TitleScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientTitleScreen());
-		if (c == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu()) return com.patron.pclient.fabric.HostScreen.of(new PClientPauseScreen());
+		if (c == PauseScreen.class && ((com.patron.pclient.mixin.PauseScreenAccessor) screen).pclient$showPauseMenu()) return com.patron.pclient.fabric.HostScreen.of(new PClientPauseScreen());
 		com.patron.pclient.platform.ScreenRef home = mc.level == null ? new PClientTitleScreen() : null;
 		if (c == SelectWorldScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientWorldsScreen(home));
 		if (c == JoinMultiplayerScreen.class || c == SafetyScreen.class) return com.patron.pclient.fabric.HostScreen.of(new PClientServersScreen(home));

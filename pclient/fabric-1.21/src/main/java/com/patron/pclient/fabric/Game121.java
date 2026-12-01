@@ -96,7 +96,13 @@ public final class Game121 implements Game {
 	@Override public String keyName(int key) { return InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(key)).getDisplayName().getString(); }
 	@Override public void execute(Runnable task) { mc().execute(task); }
 	@Override public void openUri(String uri) { Util.getPlatform().openUri(URI.create(uri)); }
-	@Override public void openPath(Path path) { Util.getPlatform().openPath(path); }
+	@Override public void openPath(Path path) {
+		//#if MC >= 1.20.3
+		Util.getPlatform().openPath(path);
+		//#else
+		//$ Util.getPlatform().openFile(path.toFile());
+		//#endif
+	}
 	@Override public boolean isModLoaded(String modId) { return FabricLoader.getInstance().isModLoaded(modId); }
 	@Override public String modVersion() { return PClientFabric.version; }
 	@Override public boolean resourcePackActive(String id) { return mc().getResourcePackRepository().getSelectedIds().contains(id); }
@@ -169,13 +175,27 @@ public final class Game121 implements Game {
 		//$ // disconnect() yalnızca "kaydediliyor" ekranını açar; sonraki ekranı (ana menü / sunucu listesi) çağıran seçer.
 		//$ if (mc().level == null) return;
 		//$ boolean local = mc().isLocalServer();
-		//$ var server = mc().getCurrentServer();
 		//$ mc().level.disconnect();
-		//$ if (local) mc().disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+		//#endif
+		//#if MC >= 1.20.3 && MC < 1.21.6
+		//$ var saving = new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel"));
+		//#elif MC < 1.20.3
+		//$ var saving = new net.minecraft.client.gui.screens.GenericDirtMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel"));
+		//#endif
+		//#if MC >= 1.20.2 && MC < 1.21.6
+		//$ var server = mc().getCurrentServer();
+		//$ boolean realms = server != null && server.isRealm();
+		//$ if (local) mc().disconnect(saving);
 		//$ else mc().disconnect();
+		//#elif MC < 1.20.2
+		//$ boolean realms = mc().isConnectedToRealms();
+		//$ if (local) mc().clearLevel(saving);
+		//$ else mc().clearLevel();
+		//#endif
+		//#if MC < 1.21.6
 		//$ var title = new net.minecraft.client.gui.screens.TitleScreen();
 		//$ if (local) mc().setScreen(title);
-		//$ else if (server != null && server.isRealm()) mc().setScreen(new com.mojang.realmsclient.RealmsMainScreen(title));
+		//$ else if (realms) mc().setScreen(new com.mojang.realmsclient.RealmsMainScreen(title));
 		//$ else mc().setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(title));
 		//#endif
 	}
@@ -183,8 +203,25 @@ public final class Game121 implements Game {
 	@Override public void connect(String address, ScreenRef parent) {
 		// Ebeveyn verilmezse (hazır oyuna "sunucuya katıl") geri dönüş o anki ekrana olur.
 		var back = Screens121.unwrap(parent);
-		ConnectScreen.startConnecting(back != null ? back : mc().screen, mc(), ServerAddress.parseString(address),
-			new ServerData(address, address, ServerData.Type.OTHER), false, null);
+		startConnecting(back != null ? back : mc().screen, ServerAddress.parseString(address), newServerData(address, address));
+	}
+
+	/** Sunucuya bağlanma (1.20.5'ten beri aktarım durumu parametresi var). */
+	private static void startConnecting(net.minecraft.client.gui.screens.Screen parent, ServerAddress address, ServerData data) {
+		//#if MC >= 1.20.5
+		ConnectScreen.startConnecting(parent, mc(), address, data, false, null);
+		//#else
+		//$ ConnectScreen.startConnecting(parent, mc(), address, data, false);
+		//#endif
+	}
+
+	/** Elle eklenen sunucu kaydı (1.20.2 öncesinde tür yerine "yerel ağ" bayrağı vardı). */
+	private static ServerData newServerData(String name, String address) {
+		//#if MC >= 1.20.2
+		return new ServerData(name, address, ServerData.Type.OTHER);
+		//#else
+		//$ return new ServerData(name, address, false);
+		//#endif
 	}
 
 	@Override public void playChime(float pitch, float volume) {
@@ -200,7 +237,7 @@ public final class Game121 implements Game {
 	/** Dünya yokken eşya bileşenleri hazır değildir; çağıran simgeye düşer. */
 	@Override public Object itemStack(String id) {
 		if (mc().level == null) return null;
-		return new ItemStack(Mc.item(Identifier.parse(id)));
+		return new ItemStack(Mc.item(Mc.id(id)));
 	}
 
 	@Override public String gameModeName(String mode) { return GameType.byName(mode).getLongDisplayName().getString(); }
@@ -216,8 +253,13 @@ public final class Game121 implements Game {
 				List<WorldInfo> out = new ArrayList<>();
 				for (LevelSummary w : sorted) {
 					var icon = w.getIcon();
-					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), w.hasCommands(), w.isLocked(),
-						w.primaryActionActive() && !w.isLocked(), w.canDelete(), w.getGameMode().getLongDisplayName().getString(),
+					//#if MC >= 1.20.3
+					boolean cheats = w.hasCommands(), playable = w.primaryActionActive() && !w.isLocked(), deletable = w.canDelete();
+					//#else
+					//$ boolean cheats = w.hasCheats(), playable = !w.isDisabled() && !w.isLocked(), deletable = !w.isLocked();
+					//#endif
+					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, w.isLocked(),
+						playable, deletable, w.getGameMode().getLongDisplayName().getString(),
 						w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
 				}
 				return out;
@@ -230,7 +272,11 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void openWorld(String id, ScreenRef parent) {
+		//#if MC >= 1.20.3
 		mc().createWorldOpenFlows().openWorld(id, () -> mc().setScreen(Screens121.unwrap(parent)));
+		//#else
+		//$ mc().createWorldOpenFlows().loadLevel(Screens121.unwrap(parent), id);
+		//#endif
 	}
 
 	@Override public boolean deleteWorld(String id) {
@@ -269,21 +315,25 @@ public final class Game121 implements Game {
 		ResourceKey<WorldPreset> preset = PRESETS.get(w.type);
 		PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, preset);
 		mc().createWorldOpenFlows().createFreshLevel(id, settings, options,
+			//#if MC >= 1.20.3
 			registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value().createWorldDimensions(), Screens121.unwrap(parent));
+			//#else
+			//$ registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions());
+			//#endif
 		return true;
 	}
 
 	@Override public ServerBook serverBook() { return new Servers121.Book(); }
 
 	@Override public ServerEntry newServer(String name, String address) {
-		return Servers121.wrap(new ServerData(name, address, ServerData.Type.OTHER));
+		return Servers121.wrap(newServerData(name, address));
 	}
 
 	@Override public Pinger newPinger() { return new Servers121.Ping(); }
 
 	@Override public void join(ServerEntry server, ScreenRef parent) {
 		ServerData d = Servers121.data(server);
-		ConnectScreen.startConnecting(Screens121.unwrap(parent), mc(), ServerAddress.parseString(d.ip), d, false, null);
+		startConnecting(Screens121.unwrap(parent), ServerAddress.parseString(d.ip), d);
 	}
 
 	@Override public List<ModInfo> mods() {
@@ -308,7 +358,13 @@ public final class Game121 implements Game {
 		return Files.readAllBytes(c.findPath(path).orElseThrow(() -> new java.io.IOException("simge dosyası yok: " + path)));
 	}
 
-	@Override public PlayerModel playerModel() { return new PlayerModel121(); }
+	@Override public PlayerModel playerModel() {
+		//#if MC >= 1.20.2
+		return new PlayerModel121();
+		//#else
+		//$ return new PlayerModelFlat();
+		//#endif
+	}
 
 	@Override public void quit() { mc().stop(); }
 
@@ -393,14 +449,14 @@ public final class Game121 implements Game {
 	@Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch().set(on); }
 
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
-		var holder = Mc.effect(Identifier.parse(id)).orElseThrow();
+		var holder = Mc.effect(Mc.id(id)).orElseThrow();
 		return Player121.effect(new net.minecraft.world.effect.MobEffectInstance(holder, durationTicks, amplifier));
 	}
 
 	/** Dünya yüklenmeden eşya oluşturulamaz (bileşenler bağlı değil). */
 	@Override public ItemInfo item(String id) {
 		if (mc().level == null) return null;
-		return Player121.item(new ItemStack(Mc.item(Identifier.parse(id))));
+		return Player121.item(new ItemStack(Mc.item(Mc.id(id))));
 	}
 
 	private final List<net.minecraft.world.entity.item.PrimedTnt> nearbyTnt = new ArrayList<>();

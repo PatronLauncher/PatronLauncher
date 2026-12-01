@@ -25,7 +25,7 @@ public final class Textures121 implements Textures {
 
 	@Override public Texture asset(String path) {
 		return assets.computeIfAbsent(path, p -> {
-			Identifier id = p.contains(":") ? Identifier.parse(p) : Identifier.fromNamespaceAndPath("pclient", p);
+			Identifier id = p.contains(":") ? Mc.id(p) : Mc.id("pclient", p);
 			int[] size = pngSize(id);
 			return new Tex(id, size[0], size[1]);
 		});
@@ -48,7 +48,7 @@ public final class Textures121 implements Textures {
 			int w = pixels.getWidth(), h = pixels.getHeight();
 			Tex old = dynamic.remove(key);
 			if (old != null) Minecraft.getInstance().getTextureManager().release(old.id());
-			Identifier id = Identifier.fromNamespaceAndPath("pclient", "platform/" + counter++);
+			Identifier id = Mc.id("pclient", "platform/" + counter++);
 			//#if MC >= 1.21.9
 			DynamicTexture texture = new DynamicTexture(() -> "PClient " + key, pixels) {
 				{ sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }

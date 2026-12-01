@@ -2,7 +2,9 @@ package com.patron.pclient.mixin;
 
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.modules.InterfaceModules;
+//#if MC >= 1.21
 import net.minecraft.client.DeltaTracker;
+//#endif
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.world.entity.Entity;
@@ -21,11 +23,19 @@ public abstract class HudMixin {
 		method = "render",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;renderChat(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")
 	)
-	//#else
+	//#elif MC >= 1.21
 	//$ // 1.21.6 öncesi HUD katmanlı çizilir (LayeredDraw); sohbet katmanının başı aynı noktadır.
 	//$ @Inject(method = "renderChat", at = @At("HEAD"))
+	//#else
+	//$ // 1.21 öncesi sohbet Gui.render içinde doğrudan çizilir; aynı nokta sohbet çağrısının hemen öncesi.
+	//$ @Inject(method = "render", at = @At(value = "INVOKE",
+	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lnet/minecraft/client/gui/GuiGraphics;III)V"))
 	//#endif
+	//#if MC >= 1.21
 	private void pclient$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$hud(GuiGraphics graphics, float delta, CallbackInfo ci) {
+	//#endif
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 		// HUD, PClient ekranları gibi sabit ölçekte çizilir: arayüz ölçeği büyüyünce öğeler birbirine binmez.
@@ -39,7 +49,11 @@ public abstract class HudMixin {
 
 	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */
 	@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+	//#if MC >= 1.21
 	private void pclient$crosshair(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$crosshair(GuiGraphics graphics, CallbackInfo ci) {
+	//#endif
 		if (com.patron.pclient.platform.Hooks.customCrosshair()) ci.cancel();
 	}
 

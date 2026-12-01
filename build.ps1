@@ -50,7 +50,7 @@ try {
         Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
     $jdk = 'C:\Program Files\Java\jdk-25.0.4'
     # fabric-1.21 katmanından derlenen hazır sürümler (pclient.rs RELEASES içindeki ready sürümlerle aynı olmalı).
-    $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1')
+    $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1', '1.20.1')
     if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
         # JAVA_HOME geçerli bir JDK'yı göstermiyorsa (ör. sonu \bin) yalnızca bu işlem için düzeltilir.
         $validHome = $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/javac.exe') -PathType Leaf)

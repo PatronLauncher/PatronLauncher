@@ -251,7 +251,7 @@ public final class DevShots {
 		if (t == 3 && shot.equals("29-modrinth") && com.patron.pclient.bridge.Modrinth.irisLoaded()) {
 			var kind = com.patron.pclient.bridge.Modrinth.Kind.SHADER;
 			com.patron.pclient.bridge.Modrinth.search(kind, "complementary reimagined", 0).thenCompose(page -> {
-				var hit = page.hits().getFirst();
+				var hit = page.hits().get(0);
 				return com.patron.pclient.bridge.Modrinth.install(hit).thenRun(() -> mc.execute(() -> {
 					String file = com.patron.pclient.bridge.Modrinth.installedFile(hit.id());
 					com.patron.pclient.bridge.Modrinth.toggleShader(file);
@@ -273,7 +273,7 @@ public final class DevShots {
 		if (t == 5 && shot.equals("29-modrinth")) {
 			var modrinth = com.patron.pclient.bridge.Modrinth.Kind.RESOURCE;
 			com.patron.pclient.bridge.Modrinth.search(modrinth, "dark mode gui", 0).thenCompose(page -> {
-				var hit = page.hits().getFirst();
+				var hit = page.hits().get(0);
 				PClientFabric.LOG.info("devshot modrinth {} results, first {}", page.total(), hit.title());
 				return com.patron.pclient.bridge.Modrinth.install(hit).thenRun(() -> mc.execute(() -> {
 					String file = com.patron.pclient.bridge.Modrinth.installedFile(hit.id());
@@ -376,7 +376,9 @@ public final class DevShots {
 			PClientFabric.LOG.info("devshot music key again -> {}", name(mc.screen));
 		}
 		if (w == 152) {
+			//#if MC >= 1.20.5
 			checkNetwork();
+			//#endif
 			var name = mc.getUser().getName();
 			var chat = mc.gui.getChat();
 			chat.addMessage(net.minecraft.network.chat.Component.literal("<" + name + "> selam"));
@@ -417,6 +419,7 @@ public final class DevShots {
 		return s.getClass().getSimpleName();
 	}
 
+	//#if MC >= 1.20.5
 	/** Disconnect raporlarındaki çerçeveyi gerçek çözücüden geçirir; varlık servisini de dener. */
 	private static void checkNetwork() {
 		var access = net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
@@ -449,6 +452,7 @@ public final class DevShots {
 				PClientFabric.LOG.info("devcheck varlık {} hata {}", found, error));
 		}
 	}
+	//#endif
 
 	public static void tick() {
 		if (DIR == null) return;

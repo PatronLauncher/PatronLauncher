@@ -1,3 +1,5 @@
+//#if MC >= 1.20.5
+// Ağ kodekleri (ProtocolInfo, StreamCodec) 1.20.5'te geldi; öncesinde bu koruma yok.
 package com.patron.pclient.fabric;
 
 import io.netty.buffer.ByteBuf;
@@ -61,3 +63,4 @@ public final class PacketGuard {
 		}
 	}
 }
+//#endif

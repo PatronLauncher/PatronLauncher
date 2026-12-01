@@ -23,7 +23,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
 			.addPage(b.createOptionPage()
 				.setName(Component.literal(L.t("settings.performance")))
 				.addOptionGroup(b.createOptionGroup()
-					.addOption(b.createExternalButtonOption(Identifier.parse("pclient:recommended_settings"))
+					.addOption(b.createExternalButtonOption(Mc.id("pclient:recommended_settings"))
 						.setName(Component.literal(L.t("settings.recommended")))
 						.setTooltip(Component.literal(L.t("settings.recommendedText")))
 						.setScreenConsumer(SodiumOptions::confirm))));

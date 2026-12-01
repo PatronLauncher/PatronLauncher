@@ -1,3 +1,5 @@
+//#if MC >= 1.20.5
+// Ağ kodekleri (ProtocolInfo, StreamCodec) 1.20.5'te geldi; öncesinde bu koruma yok.
 package com.patron.pclient.mixin;
 
 import com.patron.pclient.fabric.PacketGuard;
@@ -27,3 +29,4 @@ public abstract class PacketDecoderMixin<T extends PacketListener> {
 		}
 	}
 }
+//#endif

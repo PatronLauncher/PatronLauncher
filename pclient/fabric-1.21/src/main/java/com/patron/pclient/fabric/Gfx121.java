@@ -141,7 +141,7 @@ public final class Gfx121 implements Gfx {
 	}
 
 	@Override public void effectIcon(String effectId, int x, int y, int size) {
-		var holder = Mc.effect(net.minecraft.resources.Identifier.parse(effectId));
+		var holder = Mc.effect(Mc.id(effectId));
 		//#if MC >= 1.21.6
 		if (holder.isPresent()) g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Gui.getMobEffectSprite(holder.get()), x, y, size, size);
 		//#elif MC >= 1.21.2

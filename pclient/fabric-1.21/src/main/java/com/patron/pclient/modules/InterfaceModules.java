@@ -183,10 +183,10 @@ public final class InterfaceModules {
 			if (!m.isEnabled() || message == null) return message;
 			MutableComponent out = null;
 			if (repeat == 1 && m.mentions.on() && m.mentionsMe(message.getString())) {
-				out = Component.literal("● ").withColor(m.color.get() & 0xFFFFFF).append(message.copy());
+				out = Component.literal("● ").withStyle(s -> s.withColor(m.color.get() & 0xFFFFFF)).append(message.copy());
 				if (m.sound.on()) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f));
 			}
-			if (repeat > 1) out = message.copy().append(Component.literal(" (x" + repeat + ")").withColor(0xAEB3BF));
+			if (repeat > 1) out = message.copy().append(Component.literal(" (x" + repeat + ")").withStyle(s -> s.withColor(0xAEB3BF)));
 			return out != null ? out : message;
 		}
 

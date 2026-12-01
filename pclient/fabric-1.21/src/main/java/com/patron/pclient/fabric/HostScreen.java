@@ -58,39 +58,62 @@ public final class HostScreen extends Screen {
 
 	@Override public void tick() { screen.tick(); }
 
-	@Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
+	//#if MC >= 1.20.2
+	@Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) { drawBackground(g, delta); }
+	//#endif
+
+	//#if MC < 1.20.5
+	//$ // 1.20.5 öncesinde Screen'in panoraması yoktu; ana menünün küp haritası burada çizilir.
+	//$ private static final net.minecraft.client.renderer.PanoramaRenderer PANORAMA =
+	//$ 	new net.minecraft.client.renderer.PanoramaRenderer(net.minecraft.client.gui.screens.TitleScreen.CUBE_MAP);
+	//#endif
+
+	private void panorama(GuiGraphics g, float delta) {
+		//#if MC >= 1.20.5
+		renderPanorama(g, delta);
+		//#else
+		//$ PANORAMA.render(delta, 1f);
+		//#endif
+	}
+
+	private void drawBackground(GuiGraphics g, float delta) {
 		if (screen.background() == PcScreen.Background.THEME) {
 			// Temalar ekranı: oyun içindeyken de tema görünür, bulanıklaştırma yok.
-			if (!MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
+			if (!MenuThemes.draw(Gfx121.of(g), width, height)) panorama(g, delta);
 			g.fillGradient(0, 0, width, height, 0x7004050A, 0xB804050A);
 			return;
 		}
 		if (screen.background() == PcScreen.Background.NONE) return;
 		if (screen.background() == PcScreen.Background.TITLE) {
-			if (!MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
+			if (!MenuThemes.draw(Gfx121.of(g), width, height)) panorama(g, delta);
 			g.fillGradient(0, 0, width, height, 0x6604050A, 0xB804050A);
 			return;
 		}
 		if (screen.background() == PcScreen.Background.PLAIN) {
 			// HUD düzenleyici: oyunda dünya bulanıklaştırılmadan görünür (karartmayı ekran kendisi çizer).
-			if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
+			if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) panorama(g, delta);
 			return;
 		}
-		if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
+		if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) panorama(g, delta);
 		//#if MC >= 1.21.6
 		if (PClientConfig.get().blur) renderBlurredBackground(g);
 		//#elif MC >= 1.21.2
 		//$ if (PClientConfig.get().blur) renderBlurredBackground();
-		//#else
+		//#elif MC >= 1.20.5
 		//$ if (PClientConfig.get().blur) renderBlurredBackground(delta);
 		//#endif
+		//#if MC >= 1.20.5
 		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);
+		//#else
+		//$ // Bulanıklaştırma yok: dünya ve HUD daha koyu bir geçişle örtülür.
+		//$ g.fillGradient(0, 0, width, height, 0xC404050A, 0xE404050A);
+		//#endif
 	}
 
 	@Override public void render(GuiGraphics g, int mx, int my, float delta) {
 		//#if MC < 1.21.6
 		//$ // 1.21.6 öncesi arka planı oyun değil Screen.render çizer; super.render çağrılmadığı için burada.
-		//$ renderBackground(g, mx, my, delta);
+		//$ drawBackground(g, delta);
 		//#endif
 		Gfx121 gfx = Gfx121.of(g);
 		Pose2D.push(g);
@@ -134,9 +157,15 @@ public final class HostScreen extends Screen {
 	//$ }
 	//#endif
 
+	//#if MC >= 1.20.2
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
 		return screen.mouseScrolled(x / scale, y / scale, h, v) || super.mouseScrolled(x, y, h, v);
 	}
+	//#else
+	//$ @Override public boolean mouseScrolled(double x, double y, double v) {
+	//$ 	return screen.mouseScrolled(x / scale, y / scale, 0, v) || super.mouseScrolled(x, y, v);
+	//$ }
+	//#endif
 
 	//#if MC >= 1.21.9
 	private static int mods(KeyEvent e) {

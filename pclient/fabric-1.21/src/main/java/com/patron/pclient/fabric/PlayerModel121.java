@@ -1,3 +1,5 @@
+//#if MC >= 1.20.2
+// PlayerSkinWidget 1.20.2'de geldi; öncesinde PlayerModelFlat.
 package com.patron.pclient.fabric;
 
 import com.patron.pclient.platform.Gfx;
@@ -80,3 +82,4 @@ final class PlayerModel121 implements PlayerModel {
 		//#endif
 	}
 }
+//#endif

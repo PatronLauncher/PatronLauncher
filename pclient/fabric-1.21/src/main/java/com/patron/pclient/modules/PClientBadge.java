@@ -32,9 +32,9 @@ import net.minecraft.world.entity.player.Player;
 public final class PClientBadge extends Module {
 	private static final Style GLYPH = Style.EMPTY
 		//#if MC >= 1.21.9
-		.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("pclient", "badge")))
+		.withFont(new FontDescription.Resource(com.patron.pclient.fabric.Mc.id("pclient", "badge")))
 		//#else
-		//$ .withFont(Identifier.fromNamespaceAndPath("pclient", "badge"))
+		//$ .withFont(com.patron.pclient.fabric.Mc.id("pclient", "badge"))
 		//#endif
 		.withColor(ChatFormatting.WHITE);
 	private static final int SYNC_TICKS = 20 * 30, MAX_HEAD = 64;

@@ -49,8 +49,19 @@ final class Servers121 {
 			data.ip = address;
 		}
 
+		//#if MC >= 1.20.3
 		@Override public State state() { return State.valueOf(data.state().name()); }
 		@Override public void resetPing() { data.setState(ServerData.State.INITIAL); }
+		//#else
+		//$ // 1.20.3 öncesinde durum alanı yoktu: vanilla gibi "pinged" bayrağı ve ping değeri (-2 bekleniyor, -1 ulaşılamadı).
+		//$ @Override public State state() {
+		//$ 	if (!data.pinged) return State.INITIAL;
+		//$ 	if (data.ping == -2L) return State.PINGING;
+		//$ 	if (data.ping < 0) return State.UNREACHABLE;
+		//$ 	return data.protocol == SharedConstants.getProtocolVersion() ? State.SUCCESSFUL : State.INCOMPATIBLE;
+		//$ }
+		//$ @Override public void resetPing() { data.pinged = false; }
+		//#endif
 		@Override public long ping() { return data.ping; }
 		@Override public boolean hasPlayers() { return data.players != null; }
 		@Override public int online() { return data.players == null ? 0 : data.players.online(); }
@@ -90,27 +101,45 @@ final class Servers121 {
 
 		@Override public void ping(ServerEntry entry) {
 			ServerData d = data(entry);
+			//#if MC >= 1.20.3
 			if (d.state() != ServerData.State.INITIAL) return;
 			d.setState(ServerData.State.PINGING);
+			//#else
+			//$ if (d.pinged) return;
+			//$ d.pinged = true;
+			//$ d.ping = -2L;
+			//#endif
 			d.motd = Component.empty();
 			d.status = Component.empty();
 			PING_POOL.submit(() -> {
 				try {
+					//#if MC >= 1.20.3
 					Runnable done = () -> d.setState(d.protocol == SharedConstants.getProtocolVersion()
 						? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
+					//#endif
 					//#if MC >= 1.21.9
 					pinger.pingServer(d, () -> {}, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
-					//#else
+					//#elif MC >= 1.20.3
 					//$ pinger.pingServer(d, () -> {}, done);
+					//#else
+					//$ pinger.pingServer(d, () -> {});
 					//#endif
 				} catch (UnknownHostException e) {
-					d.setState(ServerData.State.UNREACHABLE);
+					unreachable(d);
 					d.motd = Component.literal(L.t("servers.unknownHost"));
 				} catch (Exception e) {
-					d.setState(ServerData.State.UNREACHABLE);
+					unreachable(d);
 					d.motd = Component.literal(L.t("servers.cantConnect"));
 				}
 			});
+		}
+
+		private static void unreachable(ServerData d) {
+			//#if MC >= 1.20.3
+			d.setState(ServerData.State.UNREACHABLE);
+			//#else
+			//$ d.ping = -1L;
+			//#endif
 		}
 
 		@Override public void tick() { pinger.tick(); }

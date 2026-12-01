@@ -23,7 +23,7 @@ public abstract class MultiPlayerGameModeMixin {
 		if (p != null) {
 			var eye = p.getEyePosition();
 			var b = target.getBoundingBox();
-			var near = new net.minecraft.world.phys.Vec3(Math.clamp(eye.x, b.minX, b.maxX), Math.clamp(eye.y, b.minY, b.maxY), Math.clamp(eye.z, b.minZ, b.maxZ));
+			var near = new net.minecraft.world.phys.Vec3(Math.max(b.minX, Math.min(b.maxX, eye.x)), Math.max(b.minY, Math.min(b.maxY, eye.y)), Math.max(b.minZ, Math.min(b.maxZ, eye.z)));
 			InfoModules.Reach.onAttack(eye.distanceTo(near));
 		}
 		InfoModules.Combo.onAttack(target instanceof LivingEntity, target instanceof LivingEntity living ? living.hurtTime : 0);

@@ -2,7 +2,6 @@ package com.patron.pclient.fabric;
 
 import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
-import com.mojang.util.UndashedUuid;
 import com.patron.pclient.mixin.MinecraftSessionAccessor;
 import com.patron.pclient.platform.Async;
 import com.patron.pclient.platform.Platform;
@@ -30,7 +29,10 @@ final class SessionSwap {
 	}
 
 	private static UUID parseUuid(String text) {
-		return text.contains("-") ? UUID.fromString(text) : UndashedUuid.fromStringLenient(text);
+		// Tiresiz biçim (launcher böyle verir); authlib'in yardımcısı eski sürümlerde yok.
+		String dashed = text.contains("-") ? text
+			: text.replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{12})", "$1-$2-$3-$4-$5");
+		return UUID.fromString(dashed);
 	}
 
 	/** Ağ gerektiren hazırlık arka planda yapılır; oyun durumu yalnızca oyun iş parçacığında değişir. */
@@ -39,15 +41,18 @@ final class SessionSwap {
 		//#if MC >= 1.21.9
 		User user = new User(name, parseUuid(uuid), token,
 			xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId());
-		//#else
+		//#elif MC >= 1.20.2
 		//$ User user = new User(name, parseUuid(uuid), token,
+		//$ 	xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId(), User.Type.MSA);
+		//#else
+		//$ User user = new User(name, parseUuid(uuid).toString().replace("-", ""), token,
 		//$ 	xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId(), User.Type.MSA);
 		//#endif
 		UserApiService api = UserApiService.OFFLINE;
 		if (!local) {
 			try {
 				api = new YggdrasilAuthenticationService(mc.getProxy()).createUserApiService(token);
-			} catch (RuntimeException e) {
+			} catch (Exception e) {
 				// Sohbet imzası olmadan da oyuna girilebilir; oturumun kendisi geçerlidir.
 				Platform.log().warn("Hesap servisleri başlatılamadı", e);
 			}
@@ -63,6 +68,7 @@ final class SessionSwap {
 		User user = p.user;
 		a.pclient$setUser(user);
 		a.pclient$setUserApiService(api);
+		//#if MC >= 1.20.2
 		a.pclient$setProfileFuture(CompletableFuture.supplyAsync(
 			//#if MC >= 1.21.9
 			() -> mc.services().sessionService().fetchProfile(user.getProfileId(), true), Async.io()));
@@ -77,6 +83,10 @@ final class SessionSwap {
 				return UserApiService.OFFLINE_PROPERTIES;
 			}
 		}, Async.io()));
+		//#else
+		//$ // 1.20.2 öncesi: profil özellikleri (kostüm vb.) ilk istekte yeniden alınır.
+		//$ a.pclient$profileProperties().clear();
+		//#endif
 		a.pclient$setProfileKeyPairManager(p.local ? ProfileKeyPairManager.EMPTY_KEY_MANAGER
 			: ProfileKeyPairManager.create(api, user, mc.gameDirectory.toPath()));
 		a.pclient$setReportingContext(ReportingContext.create(ReportEnvironment.local(), api));

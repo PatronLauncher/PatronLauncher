@@ -29,7 +29,7 @@ import net.minecraft.world.level.material.MapColor;
  */
 public final class MinimapModule extends HudModule {
 	private static final int TEX = 128, VISIBLE = 90;
-	private static final Identifier ID = Identifier.fromNamespaceAndPath("pclient", "minimap");
+	private static final Identifier ID = com.patron.pclient.fabric.Mc.id("pclient", "minimap");
 	public final SliderSetting size = add(new SliderSetting("size", "setting.mapSize", 96, 64, 160, 4, "%.0f"));
 	public final ChoiceSetting zoom = add(new ChoiceSetting("zoom", "setting.mapZoom", "near", List.of("near", "far")));
 	public final BoolSetting rotate = add(new BoolSetting("rotate", "setting.rotateWithPlayer", true));

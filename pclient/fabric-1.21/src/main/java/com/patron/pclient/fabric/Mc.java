@@ -15,6 +15,23 @@ import net.minecraft.world.level.material.MapColor;
 public final class Mc {
 	private Mc() {}
 
+	/** "ad:yol" biçiminden kimlik (1.21 öncesinde yalnızca kurucu vardı). */
+	public static Identifier id(String id) {
+		//#if MC >= 1.21
+		return Identifier.parse(id);
+		//#else
+		//$ return new Identifier(id);
+		//#endif
+	}
+
+	public static Identifier id(String namespace, String path) {
+		//#if MC >= 1.21
+		return Identifier.fromNamespaceAndPath(namespace, path);
+		//#else
+		//$ return new Identifier(namespace, path);
+		//#endif
+	}
+
 	public static Item item(Identifier id) {
 		//#if MC >= 1.21.2
 		return BuiltInRegistries.ITEM.getValue(id);
@@ -23,6 +40,8 @@ public final class Mc {
 		//#endif
 	}
 
+	/** İksir etkisi: 1.20.5'ten beri Holder, öncesinde etkinin kendisi (çağıranlar ikisiyle de çalışır). */
+	//#if MC >= 1.20.5
 	public static Optional<? extends Holder<MobEffect>> effect(Identifier id) {
 		//#if MC >= 1.21.2
 		return BuiltInRegistries.MOB_EFFECT.get(id);
@@ -30,6 +49,11 @@ public final class Mc {
 		//$ return BuiltInRegistries.MOB_EFFECT.getHolder(id);
 		//#endif
 	}
+	//#else
+	//$ public static Optional<MobEffect> effect(Identifier id) {
+	//$ 	return BuiltInRegistries.MOB_EFFECT.getOptional(id);
+	//$ }
+	//#endif
 
 	/** Pikseli ARGB olarak yazar (1.21.2 öncesi NativeImage ABGR bekler). */
 	public static void setArgb(NativeImage img, int x, int y, int argb) {

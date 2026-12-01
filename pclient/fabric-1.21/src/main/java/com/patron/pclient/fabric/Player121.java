@@ -26,8 +26,13 @@ final class Player121 implements PlayerView {
 	}
 
 	static EffectInfo effect(MobEffectInstance e) {
+		//#if MC >= 1.20.5
 		return new EffectInfo(e.getEffect().getRegisteredName(), e.getEffect().value().getDisplayName().getString(), e.getAmplifier(),
 			e.getDuration(), e.isInfiniteDuration());
+		//#else
+		//$ return new EffectInfo(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect())),
+		//$ 	e.getEffect().getDisplayName().getString(), e.getAmplifier(), e.getDuration(), e.isInfiniteDuration());
+		//#endif
 	}
 
 	@Override public double x() { return p.getX(); }
@@ -42,7 +47,12 @@ final class Player121 implements PlayerView {
 
 	@Override public String biome() {
 		var level = Minecraft.getInstance().level;
-		return level == null ? "minecraft:plains" : level.getBiome(p.blockPosition()).getRegisteredName();
+		if (level == null) return "minecraft:plains";
+		//#if MC >= 1.20.5
+		return level.getBiome(p.blockPosition()).getRegisteredName();
+		//#else
+		//$ return level.getBiome(p.blockPosition()).unwrapKey().map(k -> k.location().toString()).orElse("minecraft:plains");
+		//#endif
 	}
 
 	@Override public boolean sneaking() { return p.isShiftKeyDown(); }

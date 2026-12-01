@@ -18,7 +18,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class ChatComponentMixin {
 	@Shadow @Final private List<GuiMessage> allMessages;
 
+	//#if MC >= 1.20.5
 	@Shadow private void refreshTrimmedMessages() {}
+	//#else
+	//$ @Shadow private void refreshTrimmedMessage() {}
+	//$
+	//$ private void refreshTrimmedMessages() { refreshTrimmedMessage(); }
+	//#endif
 
 	@ModifyVariable(
 		method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
@@ -33,9 +39,15 @@ public abstract class ChatComponentMixin {
 		Component badged = com.patron.pclient.modules.PClientBadge.chat(message);
 		Component decorated = InterfaceModules.ChatPlus.decorate(badged, repeat);
 		String time = com.patron.pclient.platform.Hooks.chatTimePrefix();
-		return time == null || decorated == null ? decorated : Component.literal(time).withColor(com.patron.pclient.platform.Hooks.chatTimeColor()).append(decorated.copy());
+		return time == null || decorated == null ? decorated : Component.literal(time).withStyle(s -> s.withColor(com.patron.pclient.platform.Hooks.chatTimeColor())).append(decorated.copy());
 	}
 
+	//#if MC >= 1.20.5
 	@ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100))
+	//#else
+	//$ // 1.20.5 öncesi iki sınır da tek özel addMessage içinde.
+	//$ @ModifyConstant(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V",
+	//$ 	constant = @Constant(intValue = 100))
+	//#endif
 	private int pclient$history(int vanilla) { return InterfaceModules.ChatPlus.historyLimit(); }
 }

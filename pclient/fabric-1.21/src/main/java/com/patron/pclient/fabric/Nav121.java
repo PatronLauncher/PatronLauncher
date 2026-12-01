@@ -14,7 +14,11 @@ import com.patron.pclient.gui.PClientTitleScreen;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.modules.SoonModule;
 import net.minecraft.client.Minecraft;
+//#if MC >= 1.20.5
 import net.minecraft.client.gui.screens.options.OptionsScreen;
+//#else
+//$ import net.minecraft.client.gui.screens.OptionsScreen;
+//#endif
 
 /** Nav kimliklerinin Minecraft 1.21.11 karşılıkları (henüz çekirdeğe taşınmamış ekranlar burada oluşturulur). */
 final class Nav121 {
