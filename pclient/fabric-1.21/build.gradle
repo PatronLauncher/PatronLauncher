@@ -19,10 +19,10 @@ base { archivesName = "PClient-${mc}" }
 layout.buildDirectory = file("build/${mc}")
 
 // Sürüm koşullu kaynak: src/main altındaki //#if MC … blokları bu sürüm için işlenip derleme klasörüne yazılır
-// (com.patron.build.VersionedSource). Kaynak, varsayılan sürüm için yazılmış olmalı; derleme bunu da denetler.
+// (com.patron.gradle.VersionedSource). Kaynak, varsayılan sürüm için yazılmış olmalı; derleme bunu da denetler.
 def defaultMc = project.mc121_version.toString()
 def versioned = layout.buildDirectory.dir('versioned')
-def preprocess = tasks.register('preprocessVersioned', com.patron.build.PreprocessTask) {
+def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.PreprocessTask) {
 	source = file('src/main')
 	minecraft = mc
 	defaultMinecraft = defaultMc
