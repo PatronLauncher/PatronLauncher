@@ -318,7 +318,8 @@ public final class Game26 implements Game {
 		return true;
 	}
 
-	@Override public void setSprintDown(boolean down) { mc().options.keySprint.setDown(down); }
+	// Profil, oyun ayarları oluşmadan (istemci başlarken) yüklenebilir; o anda bırakılacak bir tuş yoktur.
+	@Override public void setSprintDown(boolean down) { if (mc().options != null) mc().options.keySprint.setDown(down); }
 
 	@Override public boolean toggleCrouch() { return mc().options.toggleCrouch().get(); }
 

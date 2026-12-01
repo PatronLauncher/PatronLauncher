@@ -136,16 +136,25 @@ public final class PClientConfig {
 		for (Module m : ModuleManager.all()) {
 			JsonObject o = mods.get(m.id) instanceof JsonObject ? (JsonObject) mods.get(m.id) : null;
 			if (o == null) continue;
-			JsonObject s = o.get("settings") instanceof JsonObject ? (JsonObject) o.get("settings") : null;
-			if (s != null)
-				for (Setting<?> setting : m.settings()) setting.load(s.get(setting.id));
-			HudModule h = m instanceof HudModule ? (HudModule) m : null;
-			if (h != null) {
-				if (num(o, "x")) h.fx = clamp(o.get("x").getAsDouble());
-				if (num(o, "y")) h.fy = clamp(o.get("y").getAsDouble());
+			// Bir modülün aç/kapa kodu hata verse de (oyun henüz hazır değilken) diğer modüller yüklenmeye devam eder.
+			try {
+				readModule(m, o);
+			} catch (RuntimeException e) {
+				Platform.log().warn("PClient modülü yüklenirken hata: {}", m.id, e);
 			}
-			if (bool(o, "enabled")) m.setEnabled(o.get("enabled").getAsBoolean());
 		}
+	}
+
+	private static void readModule(Module m, JsonObject o) {
+		JsonObject s = o.get("settings") instanceof JsonObject ? (JsonObject) o.get("settings") : null;
+		if (s != null)
+			for (Setting<?> setting : m.settings()) setting.load(s.get(setting.id));
+		HudModule h = m instanceof HudModule ? (HudModule) m : null;
+		if (h != null) {
+			if (num(o, "x")) h.fx = clamp(o.get("x").getAsDouble());
+			if (num(o, "y")) h.fy = clamp(o.get("y").getAsDouble());
+		}
+		if (bool(o, "enabled")) m.setEnabled(o.get("enabled").getAsBoolean());
 	}
 
 	private static JsonObject writeModules() {
