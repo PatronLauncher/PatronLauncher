@@ -13,11 +13,12 @@ public abstract class Module {
 	private boolean enabled;
 	private final List<Setting<?>> settings = new ArrayList<>();
 
-	protected Module(String id, Category category, String icon, boolean enabledByDefault) {
+	/** on: yalnızca kurucuların okunurluğu için; yeni profilde açık başlayıp başlamamayı {@link DefaultLayout} belirler. */
+	protected Module(String id, Category category, String icon, boolean on) {
 		this.id = id;
 		this.category = category;
 		this.icon = icon;
-		this.enabledByDefault = enabledByDefault;
+		this.enabledByDefault = DefaultLayout.enabled(id);
 		this.enabled = enabledByDefault;
 	}
 

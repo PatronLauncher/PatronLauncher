@@ -24,8 +24,9 @@ public abstract class HudModule extends Module {
 
 	protected HudModule(String id, Category category, String icon, boolean on, double defX, double defY) {
 		super(id, category, icon, on);
-		this.defX = this.fx = defX;
-		this.defY = this.fy = defY;
+		double[] layout = DefaultLayout.position(id);
+		this.defX = this.fx = layout != null ? layout[0] : defX;
+		this.defY = this.fy = layout != null ? layout[1] : defY;
 	}
 
 	@Override public void resetToDefaults() {

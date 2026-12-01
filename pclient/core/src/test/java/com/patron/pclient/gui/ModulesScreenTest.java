@@ -59,6 +59,8 @@ class ModulesScreenTest {
 		Zoom zoom = new Zoom();
 		ModuleManager.init(Arrays.<Module>asList(zoom));
 		PClientConfig.load();
+		// Yakınlaştırma varsayılan profilde açıktır (DefaultLayout); tıklamanın açtığını görmek için kapalı başlar.
+		zoom.setEnabled(false);
 
 		ModulesScreen s = new ModulesScreen(ModulesScreen.Tab.MODULES);
 		s.resize(640, 360);
