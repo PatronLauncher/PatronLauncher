@@ -10,5 +10,5 @@
 	"environment": "client",
 	"entrypoints": { "preLaunch": ["com.patron.pclient.fabric.PClientPreLaunch"], "sodium:config_api_user": ["com.patron.pclient.fabric.SodiumOptions"], "client": ["com.patron.pclient.fabric.PClientFabric"] },
 	"mixins": ["pclient.mixins.json"],
-	"depends": { "fabricloader": ">=0.20.1", "minecraft": "~1.21.11", "java": ">=21", "fabric-resource-loader-v1": "*" }
+	"depends": { "fabricloader": ">=0.20.1", "minecraft": "${minecraft}", "java": ">=${java}", "${resourceLoader}": "*" }
 }

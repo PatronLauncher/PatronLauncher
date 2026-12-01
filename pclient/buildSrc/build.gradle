@@ -1,0 +1,15 @@
+// Derleme yardımcıları: sürüm koşullu kaynak ön işlemcisi (Minecraft sürümüne göre satır seçimi).
+plugins { id 'java' }
+
+repositories { mavenCentral() }
+
+dependencies {
+	implementation gradleApi()
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 17; it.options.encoding = 'UTF-8' }
+
+test { useJUnitPlatform() }
