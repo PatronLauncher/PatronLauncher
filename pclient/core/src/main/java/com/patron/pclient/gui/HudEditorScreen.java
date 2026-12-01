@@ -167,8 +167,12 @@ public final class HudEditorScreen extends PcScreen {
 	private final Set<Line> guides = new HashSet<>();
 	private final List<Gap> gaps = new ArrayList<>();
 	private Map<String, State> pending;
-	private HudModule dragging, selected, focus;
+	private HudModule dragging, selected, focus, resizing;
 	private int offX, offY;
+	/** Köşe tutamacıyla boyutlandırma başladığındaki ölçek, ölçekli boyut ve sabit köşe. */
+	private double startScale;
+	private int startW, startH, anchorX, anchorY;
+	private boolean keepRight, keepBottom;
 	private long lastScroll;
 	private static boolean snapping = true, showGrid = true;
 
@@ -255,9 +259,9 @@ public final class HudEditorScreen extends PcScreen {
 			h.render(g, preview(h));
 			if (hover(rect(h).x, rect(h).y, rect(h).right(), rect(h).bottom())) hovered = h;
 		}
-		// Fare düğme şeridine geçince odak kaybolmaz.
-		if (focus != null && list.contains(focus) && overStrip(focus)) hovered = focus;
-		focus = dragging != null ? dragging : hovered != null ? hovered : selected;
+		// Fare düğme şeridine ya da boyut tutamacına geçince odak kaybolmaz.
+		if (focus != null && list.contains(focus) && (overStrip(focus) || overHandle(focus, mx, my))) hovered = focus;
+		focus = resizing != null ? resizing : dragging != null ? dragging : hovered != null ? hovered : selected;
 		for (HudModule h : list) {
 			Rect r = rect(h);
 			boolean on = h == focus || h == selected;
@@ -282,14 +286,46 @@ public final class HudEditorScreen extends PcScreen {
 		}
 	}
 
-	private static final int STRIP = 13;
+	private static final int STRIP = 13, STRIP_BUTTONS = 5, STRIP_W = STRIP * STRIP_BUTTONS + 4 * (STRIP_BUTTONS - 1);
+	private static final int HANDLE = 6, HANDLE_HIT = 5;
+	private static final double STEP = 0.1;
 
 	private int stripY(Rect r) { return r.y > STRIP + 12 ? r.y - STRIP - 13 : r.bottom() + 14; }
 
 	private boolean overStrip(HudModule h) {
 		Rect r = rect(h);
 		int y = stripY(r);
-		return hover(r.x - 1, y, r.x + STRIP * 3 + 8, y + STRIP) || hover(r.x - 1, Math.min(y, r.y), r.right() + 1, Math.max(y + STRIP, r.bottom()));
+		return hover(r.x - 1, y, r.x + STRIP_W + 1, y + STRIP) || hover(r.x - 1, Math.min(y, r.y), r.right() + 1, Math.max(y + STRIP, r.bottom()));
+	}
+
+	// ---------------- Boyut tutamacı ----------------
+
+	/** Tutamaç ekranın içine bakan köşededir: sağdaki öğede sol kenarda, alttakinde üst kenarda (karşı kenar sabit kalır). */
+	private boolean handleKeepsRight(Rect r) { return r.cx() > width / 2; }
+
+	private boolean handleKeepsBottom(Rect r) { return r.cy() > height / 2; }
+
+	private int handleX(Rect r) { return handleKeepsRight(r) ? r.x : r.right(); }
+
+	private int handleY(Rect r) { return handleKeepsBottom(r) ? r.y : r.bottom(); }
+
+	private boolean overHandle(HudModule h, double mx, double my) {
+		Rect r = rect(h);
+		return Math.abs(mx - handleX(r)) <= HANDLE_HIT && Math.abs(my - handleY(r)) <= HANDLE_HIT;
+	}
+
+	private void drawHandle(Gfx g, HudModule h, boolean hot) {
+		Rect r = rect(h);
+		int x = handleX(r) - HANDLE / 2, y = handleY(r) - HANDLE / 2;
+		g.fill(x - 1, y - 1, x + HANDLE + 1, y + HANDLE + 1, 0xFF0A0B10);
+		g.fill(x, y, x + HANDLE, y + HANDLE, hot ? 0xFFFFFFFF : Theme.accent());
+	}
+
+	/** Düğmeyle büyütme/küçültme: tutamacın karşısındaki kenar yerinde kalır. */
+	private void nudgeScale(HudModule h, double delta) {
+		Rect r = rect(h);
+		boolean right = handleKeepsRight(r), bottom = handleKeepsBottom(r);
+		change(() -> h.resize(h.scale.get() + delta, right, bottom, width, height));
 	}
 
 	/** Odaktaki öğenin adı, konumu ve hızlı düğmeleri. */
@@ -301,10 +337,16 @@ public final class HudEditorScreen extends PcScreen {
 		g.fill(lx, ly, lx + lw, ly + 10, Theme.accent());
 		g.text(name, lx + 3, ly + 1, 0xFFFFFFFF, false);
 		if (dragging != null) return;
-		int y = stripY(r), x = Math.max(0, Math.min(width - STRIP * 3 - 8, r.x - 1));
+		boolean hot = resizing == h || overHandle(h, mouseX, mouseY);
+		drawHandle(g, h, hot);
+		if (resizing != null) return;
+		if (hot) tipNow(L.t("hudEditor.resize"));
+		int y = stripY(r), x = Math.max(0, Math.min(width - STRIP_W, r.x - 1)), step = STRIP + 4;
 		if (strip(g, x, y, "gear", () -> open(new ModuleSettingsScreen(h, this)))) tipNow(L.t("card.settings"));
-		if (strip(g, x + STRIP + 4, y, "refresh", () -> change(h::resetLayout))) tipNow(L.t("hudEditor.resetOne"));
-		if (strip(g, x + (STRIP + 4) * 2, y, "close", () -> change(() -> {
+		if (strip(g, x + step, y, "minus", () -> nudgeScale(h, -STEP))) tipNow(L.t("hudEditor.smaller"));
+		if (strip(g, x + step * 2, y, "plus", () -> nudgeScale(h, STEP))) tipNow(L.t("hudEditor.bigger"));
+		if (strip(g, x + step * 3, y, "refresh", () -> change(h::resetLayout))) tipNow(L.t("hudEditor.resetOne"));
+		if (strip(g, x + step * 4, y, "close", () -> change(() -> {
 			h.setEnabled(false);
 			if (selected == h) selected = null;
 		}))) tipNow(L.t("hudEditor.hide"));
@@ -580,6 +622,19 @@ public final class HudEditorScreen extends PcScreen {
 
 	@Override public boolean mouseClicked(double x, double y, int button) {
 		if (super.mouseClicked(x, y, button)) return true;
+		if (button == Keys.MOUSE_LEFT && focus != null && active().contains(focus) && overHandle(focus, x, y)) {
+			Rect r = rect(focus);
+			resizing = selected = focus;
+			pending = capture();
+			keepRight = handleKeepsRight(r);
+			keepBottom = handleKeepsBottom(r);
+			startScale = focus.scale.get();
+			startW = r.w;
+			startH = r.h;
+			anchorX = keepRight ? r.right() : r.x;
+			anchorY = keepBottom ? r.bottom() : r.y;
+			return true;
+		}
 		HudModule h = at(x, y);
 		if (button == Keys.MOUSE_RIGHT) {
 			if (h == null) return false;
@@ -597,6 +652,10 @@ public final class HudEditorScreen extends PcScreen {
 	}
 
 	@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+		if (resizing != null) {
+			resizing.resize(HudModule.cornerScale(startScale, startW, startH, anchorX, anchorY, x, y), keepRight, keepBottom, width, height);
+			return true;
+		}
 		if (dragging == null) return super.mouseDragged(x, y, button, dx, dy);
 		List<Rect> others = active().stream().filter(h -> h != dragging).map(this::rect).collect(java.util.stream.Collectors.toList());
 		Rect moved = snapped(new Rect((int) x - offX, (int) y - offY, dragging.scaledW(), dragging.scaledH()), others);
@@ -606,6 +665,7 @@ public final class HudEditorScreen extends PcScreen {
 
 	@Override public boolean mouseReleased(double x, double y, int button) {
 		dragging = null;
+		resizing = null;
 		guides.clear();
 		gaps.clear();
 		if (pending != null) {
@@ -622,7 +682,8 @@ public final class HudEditorScreen extends PcScreen {
 		// Peş peşe tekerlek hareketleri tek geri alma adımı olur.
 		Map<String, State> before = now - lastScroll > SCROLL_MERGE_MS ? capture() : null;
 		lastScroll = now;
-		m.scale.set(m.scale.get() + (v > 0 ? 0.05 : -0.05));
+		Rect r = rect(m);
+		m.resize(m.scale.get() + (v > 0 ? 0.05 : -0.05), handleKeepsRight(r), handleKeepsBottom(r), width, height);
 		if (before != null) commit(before);
 		else PClientConfig.touch(m.id);
 		return true;

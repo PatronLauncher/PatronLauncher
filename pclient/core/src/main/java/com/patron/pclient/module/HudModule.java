@@ -65,6 +65,22 @@ public abstract class HudModule extends Module {
 		fy = Math.max(0, Math.min(1, y / (double) fh));
 	}
 
+	/**
+	 * Köşe tutamacıyla sürüklerken yeni ölçek: farenin sabit köşeye uzaklığı (yatay + dikey), başlangıçtaki
+	 * ölçekli boyuta oranlanır. Ayarın sınırları ve adımı {@link #resize} içinde uygulanır.
+	 */
+	public static double cornerScale(double startScale, int startW, int startH, int anchorX, int anchorY, double mx, double my) {
+		double ratio = (Math.abs(mx - anchorX) + Math.abs(my - anchorY)) / Math.max(1, startW + startH);
+		return startScale * ratio;
+	}
+
+	/** Ölçeği değiştirir; keepRight/keepBottom seçilen kenar, değilse sol/üst kenar yerinde kalır. */
+	public void resize(double newScale, boolean keepRight, boolean keepBottom, int screenW, int screenH) {
+		int left = x(screenW), top = y(screenH), right = left + scaledW(), bottom = top + scaledH();
+		scale.set(newScale);
+		moveTo(keepRight ? right - scaledW() : left, keepBottom ? bottom - scaledH() : top, screenW, screenH);
+	}
+
 	public final void render(Gfx g, boolean preview) {
 		if (!visible(preview)) return;
 		float s = scale.get().floatValue();
