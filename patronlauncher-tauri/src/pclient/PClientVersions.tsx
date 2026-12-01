@@ -202,7 +202,6 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                   <button
                     className="pc-edition-remove"
                     disabled={!free}
-                    title={t("Bu sürümü kaldır")}
                     aria-label={t("PClient {version} sürümünü kaldır", { version: r.minecraft })}
                     onClick={(e) => inside(e, () => setRemoving(r))}
                   >
