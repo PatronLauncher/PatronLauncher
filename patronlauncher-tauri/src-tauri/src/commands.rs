@@ -1460,6 +1460,25 @@ pub fn pclient_select_version(version: String) -> Result<Vec<crate::pclient::Rel
     Ok(crate::pclient::releases(&root))
 }
 
+/// PClient sürümünü kaldırır; sürüm dosyalarını kullanan launcher profillerinin adlarıyla güncel listeyi döner.
+#[derive(serde::Serialize)]
+pub struct PClientRemoved {
+    releases: Vec<crate::pclient::ReleaseInfo>,
+    kept_for: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn pclient_remove(version: String) -> Result<PClientRemoved, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = crate::model::data_root();
+        let kept_for = crate::pclient::remove(&root, &version)?;
+        Ok::<_, anyhow::Error>(PClientRemoved { releases: crate::pclient::releases(&root), kept_for })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("{e:#}"))
+}
+
 /// Seçilen PClient sürümü için Sodium ve Lithium'u kurar ya da kaldırıp kararı kaydeder.
 #[tauri::command]
 pub async fn pclient_performance(version: String, install: bool) -> Result<Vec<crate::pclient::ReleaseInfo>, String> {

@@ -21,7 +21,7 @@ export default function Sidebar({
   go: (p: Page) => void;
   createProfile: () => void;
 }) {
-  const { prefs, update, switchUi } = useAppearance();
+  const { prefs, update } = useAppearance();
   const [ripple, setRipple] = useState<{
     key: string;
     x: number;
@@ -109,25 +109,6 @@ export default function Sidebar({
           {loaderLabel(p)} · {p?.version ?? t("İlk profilini oluştur")}
         </small>
       </div>
-      <button
-        className="pc-portal-btn"
-        title={t("PClient'a geç")}
-        aria-label={t("PClient'a geç")}
-        onClick={(e) => switchUi("pclient", { x: e.clientX, y: e.clientY })}
-      >
-        <span className="pc-portal-mark" aria-hidden="true">
-          <img src={brandIcon} alt="" />
-        </span>
-        <span className="t">
-          <b>
-            P<em>CLIENT</em>
-          </b>
-          <small>{t("Farklı bir dünyaya geç")}</small>
-        </span>
-        <i className="pc-portal-arrow" aria-hidden="true">
-          →
-        </i>
-      </button>
       <CommunityLinks layout="row" />
       <div className="sp" />
       <button

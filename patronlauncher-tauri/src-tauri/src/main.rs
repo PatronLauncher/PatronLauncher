@@ -242,6 +242,7 @@ fn main() {
             commands::pclient_install,
             commands::pclient_versions,
             commands::pclient_performance,
+            commands::pclient_remove,
             commands::pclient_performance_notice,
             commands::pclient_performance_hide,
             commands::pclient_select_version,

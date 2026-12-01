@@ -8,6 +8,8 @@ import { announceLaunch } from "./launch";
 import { versionArt } from "../versionArt";
 import { versionEffect } from "../versionEffects";
 import VersionFx from "../components/VersionFx";
+import VersionTitle from "../components/VersionTitle";
+import Modal from "../components/Modal";
 import { ensurePerformanceChoice, type PClientRelease as Release } from "./PerformancePrompt";
 
 /** Kapaktaki sürüm yazısı ve parlaması o sürüm ailesinin renklerini alır. */
@@ -21,11 +23,7 @@ function Cover({ minecraft, children }: { minecraft: string; children?: ReactNod
     <div className="pc-edition-cover">
       <img className="pc-edition-art" src={versionArt(minecraft)} alt="" loading="lazy" />
       <VersionFx version={minecraft} />
-      <div className="pc-edition-title" aria-hidden="true">
-        <span className="pc-edition-glow" />
-        <small>Minecraft</small>
-        <strong data-text={minecraft}>{minecraft}</strong>
-      </div>
+      <VersionTitle version={minecraft} />
       {children}
     </div>
   );
@@ -39,6 +37,10 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
   const [releases, setReleases] = useState<Release[]>([]);
   const [error, setError] = useState("");
   const [working, setWorking] = useState("");
+  // Kaldırma onayı bekleyen sürüm ve kaldırma sonrası bilgi.
+  const [removing, setRemoving] = useState<Release | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   // Yeni seçilen kart kısa bir "seçildi" animasyonu oynatır.
   const [picked, setPicked] = useState("");
   const pickTimer = useRef<number | undefined>(undefined);
@@ -75,6 +77,27 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
       setError(String(e));
     } finally {
       setWorking("");
+    }
+  };
+  const remove = async (r: Release) => {
+    setRemoveBusy(true);
+    setError("");
+    try {
+      const done = await invoke<{ releases: Release[]; kept_for: string[] }>("pclient_remove", { version: r.minecraft });
+      setReleases(done.releases);
+      setNotice(
+        done.kept_for.length
+          ? t("PClient {version} kaldırıldı. Minecraft dosyaları şu profillerin kullanımı için kaldı: {profiles}", {
+              version: r.minecraft,
+              profiles: done.kept_for.join(", "),
+            })
+          : t("PClient {version} kaldırıldı.", { version: r.minecraft }),
+      );
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setRemoveBusy(false);
+      setRemoving(null);
     }
   };
   const install = async (r: Release) => {
@@ -117,6 +140,11 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
       {error && (
         <p className="pc-servers-note" role="alert">
           {error}
+        </p>
+      )}
+      {notice && !error && (
+        <p className="pc-servers-note" role="status">
+          {notice}
         </p>
       )}
       <div className="pc-edition-grid">
@@ -170,11 +198,41 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                     {r.installed ? t("Onar / güncelle") : t("Kur")}
                   </button>
                 )}
+                {r.installed && (
+                  <button
+                    className="pc-edition-remove"
+                    disabled={!free}
+                    title={t("Bu sürümü kaldır")}
+                    aria-label={t("PClient {version} sürümünü kaldır", { version: r.minecraft })}
+                    onClick={(e) => inside(e, () => setRemoving(r))}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
+                )}
               </footer>
             </article>
           );
         })}
       </div>
+      {removing && (
+        <Modal title={t("PClient {version} kaldırılsın mı?", { version: removing.minecraft })} close={() => setRemoving(null)} locked={removeBusy}>
+          <p>
+            {t(
+              "Bu sürümün oyun dosyaları ve performans modları silinir. Ayarların, HUD düzenin ve Modrinth'ten eklediğin modlar kalır; istediğinde tek tıkla yeniden kurabilirsin.",
+            )}
+          </p>
+          <div className="actions pc-perf-actions">
+            <button className="btn" disabled={removeBusy} onClick={() => setRemoving(null)}>
+              {t("Vazgeç")}
+            </button>
+            <button className="btn primary" disabled={removeBusy} onClick={() => void remove(removing)}>
+              {removeBusy ? t("Kaldırılıyor…") : t("Kaldır")}
+            </button>
+          </div>
+        </Modal>
+      )}
       {planned.length > 0 && (
         <section className="pc-editions-soon">
           <h4>{t("Yakında")}</h4>

@@ -1,0 +1,78 @@
+/* Kapak üstündeki sürüm yazısı: düz beyaz, koyu hale ile her kapakta okunur; renk parlamada ve çizgide. */
+.vtitle {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-bottom: 14%;
+  pointer-events: none;
+}
+.vtitle-glow {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: 92%;
+  height: 74%;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(closest-side, rgba(4, 5, 9, 0.78), rgba(4, 5, 9, 0.5) 55%, transparent),
+    radial-gradient(closest-side, color-mix(in srgb, var(--va) 40%, transparent), transparent);
+  will-change: transform;
+  animation: vtitle-breathe 3.6s ease-in-out infinite;
+}
+.vtitle small {
+  position: relative;
+  font: 700 max(8px, calc(var(--vt-size) * 0.27)) / 1 "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.vtitle strong {
+  position: relative;
+  font: 900 var(--vt-size) / 1.05 "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 0 3px rgba(0, 0, 0, 0.9),
+    0 0 20px color-mix(in srgb, var(--va) 75%, transparent);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Sürüm rengindeki çizgi: üzerinde gezen bir ışık, yazının kendisi sabit kalır. */
+.vtitle-bar {
+  position: relative;
+  width: calc(var(--vt-size) * 1.3);
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--va), var(--vb));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--va) 80%, transparent);
+  overflow: hidden;
+}
+.vtitle-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  will-change: transform;
+  animation: vtitle-sweep 2.8s ease-in-out infinite;
+}
+@keyframes vtitle-breathe {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.95); }
+  50% { transform: translate(-50%, -50%) scale(1.05); }
+}
+@keyframes vtitle-sweep {
+  0% { transform: translateX(-110%); }
+  60%, 100% { transform: translateX(260%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vtitle-glow,
+  .vtitle-bar::after { animation: none; }
+}

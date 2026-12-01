@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode, type RefObject } from "react";
+import UiSwitch from "../components/UiSwitch";
 import type { Snapshot } from "../types/core";
 import type { Run } from "../backend";
 import { titles, type Page } from "../navigation";
@@ -53,7 +54,7 @@ export default function PClientShell({
   status: ReactNode;
   children: ReactNode;
 }) {
-  const { switchUi, open: openAppearance } = useAppearance();
+  const { open: openAppearance } = useAppearance();
   const [support, setSupport] = useState(false);
   const showSupport = useCallback(() => setSupport(true), []);
   const hideSupport = useCallback(() => setSupport(false), []);
@@ -89,24 +90,6 @@ export default function PClientShell({
         <div className="pc-rail-sp" />
         <CommunityLinks layout="rail" />
         <nav className="pc-rail-nav">{nav(rail2)}</nav>
-        <button
-          className="pc-exit"
-          title={t("PatronLauncher'a dön")}
-          aria-label={t("PatronLauncher'a dön")}
-          onClick={(e) => switchUi("launcher", { x: e.clientX, y: e.clientY })}
-        >
-          <span className="pc-exit-mark" aria-hidden="true">
-            <img src={logo} alt="" />
-          </span>
-          <span className="pc-exit-text">
-            PATRON
-            <br />
-            LAUNCHER
-          </span>
-          <i className="pc-exit-arrow" aria-hidden="true">
-            ←
-          </i>
-        </button>
       </aside>
       <div className="pc-column">
         <header className="pc-top">
@@ -120,6 +103,7 @@ export default function PClientShell({
             <span>{t(titles[page][0])}</span>
             <small>{t(titles[page][1])}</small>
           </div>
+          <UiSwitch />
           <div className="pc-top-actions">
             <button
               className={"pc-icon-btn " + (s?.busy && !s.running ? "spin" : "")}

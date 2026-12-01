@@ -178,15 +178,42 @@ html:root[data-ui="pclient"] {
   perspective: 420px;
   perspective-origin: 50% 46%;
   font-family: var(--pc-font);
-  clip-path: circle(0 at var(--ox) var(--oy));
-  animation: ui-portal-open 1.75s cubic-bezier(0.76, 0, 0.24, 1) both;
+  animation: ui-portal-open 1.75s linear both;
 }
-.ui-portal[data-to="pclient"] {
-  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--pc-red) 30%, transparent), transparent 60%), #020204;
+/* Tıklanan noktadan büyüyen daire (yalnızca transform: ekran kartında akar). */
+.ui-portal::before {
+  content: "";
+  position: absolute;
+  left: var(--ox);
+  top: var(--oy);
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax 0 0 -150vmax;
+  border-radius: 50%;
+  background: #020204;
+  transform: scale(0);
+  will-change: transform;
+  animation: ui-portal-iris 1.75s cubic-bezier(0.76, 0, 0.24, 1) both;
 }
-.ui-portal[data-to="launcher"] {
+/* Perdenin içeriği (zemin, ışın, logo) dairenin ve ışık katmanının üstünde. */
+.ui-portal > div {
+  z-index: 1;
+}
+/* Renkli ışık katmanı daire ekranı kaplarken belirir. */
+.ui-portal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--pc-red) 30%, transparent), transparent 60%);
+  animation: ui-portal-glow 1.75s ease both;
+}
+.ui-portal[data-to="launcher"]::before {
+  background: #0c0a12;
+}
+.ui-portal[data-to="launcher"]::after {
   background: radial-gradient(circle at 50% 38%, rgba(255, 170, 110, 0.3), transparent 55%),
-    radial-gradient(circle at 18% 92%, rgba(250, 82, 101, 0.28), transparent 50%), #0c0a12;
+    radial-gradient(circle at 18% 92%, rgba(250, 82, 101, 0.28), transparent 50%);
 }
 .ui-portal-floor {
   position: absolute;
@@ -201,7 +228,9 @@ html:root[data-ui="pclient"] {
   background-size: 70px 70px;
   -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
   mask-image: linear-gradient(180deg, #000, transparent 70%);
-  animation: ui-portal-floor 0.3s linear infinite;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ui-portal-floor 0.3s linear infinite, ui-portal-glow 1.75s ease both;
 }
 .ui-portal[data-to="launcher"] .ui-portal-floor {
   display: none;
@@ -225,6 +254,8 @@ html:root[data-ui="pclient"] {
   display: grid;
   justify-items: center;
   gap: 18px;
+  z-index: 1;
+  will-change: transform, opacity;
   animation: ui-portal-core 1.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .ui-portal-core img {
@@ -280,13 +311,20 @@ html:root[data-ui="pclient"] {
 .ui-portal-slices i:nth-child(4) { top: 71%; height: 5%; animation-delay: 0.03s; }
 .ui-portal-slices i:nth-child(5) { top: 86%; height: 2%; animation-delay: 0.12s; }
 @keyframes ui-portal-open {
-  0% { clip-path: circle(0 at var(--ox) var(--oy)); opacity: 1; }
-  38%, 62% { clip-path: circle(150% at var(--ox) var(--oy)); opacity: 1; }
-  100% { clip-path: circle(150% at var(--ox) var(--oy)); opacity: 0; }
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes ui-portal-iris {
+  0% { transform: scale(0); }
+  38%, 100% { transform: scale(1); }
+}
+@keyframes ui-portal-glow {
+  0%, 24% { opacity: 0; }
+  40%, 100% { opacity: 1; }
 }
 @keyframes ui-portal-floor {
-  from { background-position: 0 70px; }
-  to { background-position: 0 0; }
+  from { transform: rotateX(-90deg) translateY(70px); }
+  to { transform: rotateX(-90deg) translateY(0); }
 }
 @keyframes ui-portal-beam {
   0%, 18% { transform: scaleX(0); opacity: 1; }
@@ -294,10 +332,10 @@ html:root[data-ui="pclient"] {
   70%, 100% { transform: scaleX(1) scaleY(80); opacity: 0; }
 }
 @keyframes ui-portal-core {
-  0%, 22% { opacity: 0; transform: scale(0.72); filter: blur(8px); }
-  44% { opacity: 1; transform: scale(1); filter: blur(0); }
+  0%, 22% { opacity: 0; transform: scale(0.72); }
+  44% { opacity: 1; transform: scale(1); }
   70% { opacity: 1; transform: scale(1.04); }
-  100% { opacity: 0; transform: scale(1.22); filter: blur(4px); }
+  100% { opacity: 0; transform: scale(1.22); }
 }
 @keyframes ui-portal-track {
   from { transform: scaleX(0); }
@@ -2366,55 +2404,12 @@ main.pc-main.is-home {
 .pc-edition:hover .pc-edition-art,
 .pc-edition.on .pc-edition-art { transform: scale(1.09); filter: brightness(0.72) saturate(1.2); }
 .pc-edition.soon .pc-edition-art { transform: scale(1.02); filter: brightness(0.45) saturate(0.4); }
-/* Sürüm yazısı: ortanın biraz üstünde, kalın, renk geçişli ve parlayan. */
-.pc-edition-title {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding-bottom: 18px;
-  pointer-events: none;
-}
-.pc-edition-title small {
-  position: relative;
-  font: 700 10px var(--pc-font);
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
-}
-.pc-edition-title strong {
-  position: relative;
-  font: 900 38px/1 var(--pc-font);
-  letter-spacing: 0.04em;
-  background: linear-gradient(100deg, #fff 0%, #fff 30%, var(--vb) 45%, #fff 52%, var(--va) 70%, #fff 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--va) 75%, transparent)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
-  animation: pc-edition-shine 5s ease-in-out infinite;
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.pc-edition:hover .pc-edition-title strong,
-.pc-edition.on .pc-edition-title strong { transform: scale(1.08); }
-.pc-edition-glow {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  width: 70%;
-  height: 62%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--va) 65%, transparent), color-mix(in srgb, var(--vb) 22%, transparent) 60%, transparent);
-  filter: blur(6px);
-  opacity: 0.55;
-  animation: pc-edition-glow 3.6s ease-in-out infinite;
-}
-.pc-edition.on .pc-edition-glow { opacity: 0.9; }
-.pc-edition.soon .pc-edition-title strong { font-size: 28px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); animation: none; background: none; color: rgba(255, 255, 255, 0.75); transform: none; }
-.pc-edition.soon .pc-edition-glow { opacity: 0.2; animation: none; }
+/* Sürüm yazısı (VersionTitle): üzerine gelince ve seçiliyken biraz büyür. */
+.pc-edition:hover .vtitle strong,
+.pc-edition.on .vtitle strong { transform: scale(1.08); }
+.pc-edition.soon .vtitle { --vt-size: 26px !important; }
+.pc-edition.soon .vtitle-glow,
+.pc-edition.soon .vtitle-bar::after { animation: none; }
 .pc-edition-ribbon,
 .pc-edition-state {
   position: absolute;
@@ -2475,7 +2470,23 @@ main.pc-main.is-home {
 .pc-edition-perf:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.24); }
 .pc-edition-perf:disabled { opacity: 0.5; cursor: default; }
 .pc-edition footer { display: flex; margin-top: auto; }
+.pc-edition footer { gap: 8px; }
 .pc-edition footer > button { flex: 1; }
+.pc-edition footer > .pc-edition-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.pc-edition-remove svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pc-edition-remove:hover:not(:disabled) { color: #ff6b7a; border-color: color-mix(in srgb, #ff2a3d 55%, transparent); background: color-mix(in srgb, #ff2a3d 12%, transparent); }
+.pc-edition-remove:disabled { opacity: 0.4; cursor: default; }
 .pc-edition-pick {
   height: 36px;
   border: 1px solid color-mix(in srgb, var(--va) 60%, transparent);
@@ -2495,14 +2506,6 @@ main.pc-main.is-home {
 .pc-editions-soon h4 { margin: 0 0 10px; color: var(--muted); font: 700 12px var(--pc-font); letter-spacing: 0.22em; text-transform: uppercase; }
 .pc-edition.soon { padding: 6px; cursor: default; opacity: 0.78; }
 .pc-edition.soon .pc-edition-cover { height: 92px; }
-@keyframes pc-edition-shine {
-  0%, 100% { background-position: 100% 0; }
-  50% { background-position: 0 0; }
-}
-@keyframes pc-edition-glow {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.92); }
-  50% { transform: translate(-50%, -50%) scale(1.08); }
-}
 @keyframes pc-edition-breathe {
   0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--va) 25%, transparent), inset 0 0 18px color-mix(in srgb, var(--va) 10%, transparent); }
   50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--va) 45%, transparent), inset 0 0 34px color-mix(in srgb, var(--va) 22%, transparent); }

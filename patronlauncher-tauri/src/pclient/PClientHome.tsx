@@ -6,7 +6,6 @@ import type { Page } from "../navigation";
 import { playLabel, type Run } from "../backend";
 import { useAppearance } from "../appearance";
 import { msg, t } from "../i18n";
-import logo from "../assets/patronlauncher3transparent-mark.png";
 import Avatar from "./Avatar";
 import { PcIcon } from "./icons";
 import HomeServers from "./HomeServers";
@@ -94,7 +93,7 @@ export default function PClientHome({
   // App diğer arayüzle aynı özellikleri geçirir; PClient bunları kullanmaz.
   [rest: string]: unknown;
 }) {
-  const { prefs, switchUi } = useAppearance();
+  const { prefs } = useAppearance();
   const stage = useRef<HTMLElement>(null);
   const account = s.accounts.find((a) => a.id === s.selected_account);
   const edition = useEdition(s.busy);
@@ -142,24 +141,6 @@ export default function PClientHome({
             </button>
             <span className="pc-tag red">PCLIENT</span>
           </div>
-          <button
-            className="pc-portal-btn pc-stage-switch"
-            title={t("PatronLauncher'a dön")}
-            onClick={(e) => switchUi("launcher", { x: e.clientX, y: e.clientY })}
-          >
-            <span className="pc-portal-mark" aria-hidden="true">
-              <img src={logo} alt="" />
-            </span>
-            <span className="t">
-              <b>
-                PATRON<em>LAUNCHER</em>
-              </b>
-              <small>{t("PatronLauncher'a dön")}</small>
-            </span>
-            <i className="pc-portal-arrow" aria-hidden="true">
-              ←
-            </i>
-          </button>
           <div className="pc-character">
             <button
               className="pc-nametag"

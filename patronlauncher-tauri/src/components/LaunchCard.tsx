@@ -9,7 +9,6 @@ import type { Page } from "../navigation";
 import { playLabel, type Run } from "../backend";
 import { loaderLabel } from "../profile";
 import Icon from "./Icon";
-import { useAppearance } from "../appearance";
 export default function LaunchCard({
   s,
   run,
@@ -25,7 +24,6 @@ export default function LaunchCard({
   mode: "quick" | "profile";
   setMode: (m: "quick" | "profile") => void;
 }) {
-  const { switchUi } = useAppearance();
   const [installed, setInstalled] = useState<InstalledVersion[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -153,13 +151,6 @@ export default function LaunchCard({
           disabled={!enabled}
           onClick={() => void switchMode("profile")}
         >{t("Profil")}</button>
-        <button
-          className="btn home-pclient"
-          title={t("PClient'a geç")}
-          onClick={(e) => switchUi("pclient", { x: e.clientX, y: e.clientY })}
-        >
-          PClient
-        </button>
       </div>
       <div className="home-launch-grid">
         <div className="home-game-choice">

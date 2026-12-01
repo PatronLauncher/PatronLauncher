@@ -5,6 +5,7 @@ import type { Run } from "../backend";
 import { useAppearance } from "../appearance";
 import Icon from "./Icon";
 import { t as tr } from "../i18n";
+import UiSwitch from "./UiSwitch";
 export default function Header({
   page,
   s,
@@ -25,6 +26,7 @@ export default function Header({
         <h1>{tr(t[0])}</h1>
         <p>{tr(t[1])}</p>
       </div>
+      <UiSwitch />
       <div className="top-actions">
       <button
         className={`btn ${s.busy && !s.running ? "spin" : ""}`}

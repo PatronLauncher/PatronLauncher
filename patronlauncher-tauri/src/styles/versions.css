@@ -418,3 +418,9 @@
 }
 
 .v-loader-badges{display:flex;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin:6px 0}.v-card progress{width:100%;height:4px;accent-color:var(--red)}
+
+/* Kapak üstündeki sürüm yazısı (VersionTitle): eski düz başlık gizlenir, kartın üzerine gelince yazı biraz büyür. */
+.v-poster .v-artwork > b,
+.v-preview .v-artwork > b { display: none; }
+.v-card:hover .vtitle strong,
+.v-card.v-selected .vtitle strong { transform: scale(1.07); }

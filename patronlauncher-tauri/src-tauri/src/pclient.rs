@@ -140,6 +140,35 @@ pub fn select(root: &Path, minecraft: &str) -> Result<()> {
     write(root, &stored)
 }
 
+/// PClient sürümünü kaldırır: o sürümün performans modları ve, başka bir launcher profili kullanmıyorsa, Minecraft
+/// sürüm dosyaları (vanilla ve Fabric yükleyici klasörü) silinir. Oyuncunun Modrinth'ten eklediği modlar, ayarlar
+/// ve kitaplıklar kalır; yeniden kurulunca kaldığı yerden devam eder. Dönen liste, sürüm dosyalarını hâlâ kullanan
+/// launcher profillerinin adlarıdır (boşsa sürüm dosyaları da silindi).
+pub fn remove(root: &Path, minecraft: &str) -> Result<Vec<String>> {
+    ready_release(minecraft)?;
+    let performance = performance_dir(root, minecraft);
+    if performance.exists() {
+        fs::remove_dir_all(&performance).context("Performans modları kaldırılamadı")?;
+    }
+    // Ayarlar okunamazsa sürüm dosyalarına dokunulmaz (bir profilin dosyaları yanlışlıkla silinmesin).
+    let (state, _) = crate::model::State::load_with_notice(root)?;
+    let users: Vec<String> = state.profiles.into_iter().filter(|p| p.version == minecraft).map(|p| p.name).collect();
+    if !users.is_empty() {
+        return Ok(users);
+    }
+    let versions = root.join("minecraft").join("versions");
+    let Ok(entries) = fs::read_dir(&versions) else { return Ok(users) };
+    let loader_suffix = format!("-{minecraft}");
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ours = name == minecraft || (name.starts_with("fabric-loader-") && name.ends_with(&loader_suffix));
+        if ours && entry.file_type()?.is_dir() {
+            fs::remove_dir_all(entry.path()).with_context(|| format!("{name} kaldırılamadı"))?;
+        }
+    }
+    Ok(users)
+}
+
 /// Sürüm dosyaları indirilmiş ve PClient kurulmuşsa true.
 fn installed(root: &Path, minecraft: &str) -> bool {
     root.join("minecraft").join("versions").join(minecraft).join(format!("{minecraft}.jar")).is_file()
@@ -679,6 +708,57 @@ mod tests {
         let root = std::env::temp_dir().join(format!("patronlauncher-pclient-{}", Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    fn fake_install(root: &Path, mc: &str) {
+        let versions = root.join("minecraft").join("versions");
+        fs::create_dir_all(versions.join(mc)).unwrap();
+        fs::write(versions.join(mc).join(format!("{mc}.jar")), b"x").unwrap();
+        fs::create_dir_all(versions.join(format!("fabric-loader-0.20.1-{mc}"))).unwrap();
+        fs::create_dir_all(performance_dir(root, mc)).unwrap();
+        fs::write(performance_dir(root, mc).join(SODIUM_JAR), b"x").unwrap();
+        fs::create_dir_all(game_dir(root).join("mods")).unwrap();
+        fs::write(game_dir(root).join("mods").join(JAR_NAME), b"x").unwrap();
+    }
+
+    #[test]
+    fn remove_deletes_the_versions_files_when_no_launcher_profile_uses_them() {
+        let root = temp();
+        fake_install(&root, "1.21.4");
+        fake_install(&root, "1.21.8");
+        let kept = remove(&root, "1.21.4").unwrap();
+        assert!(kept.is_empty());
+        let versions = root.join("minecraft").join("versions");
+        assert!(!versions.join("1.21.4").exists());
+        assert!(!versions.join("fabric-loader-0.20.1-1.21.4").exists());
+        assert!(!performance_dir(&root, "1.21.4").exists());
+        assert!(!releases(&root).iter().find(|r| r.minecraft == "1.21.4").unwrap().installed);
+        // Diğer sürümler ve PClient'ın ortak dosyaları yerinde kalır.
+        assert!(versions.join("1.21.8").join("1.21.8.jar").is_file());
+        assert!(game_dir(&root).join("mods").join(JAR_NAME).is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn remove_keeps_files_a_launcher_profile_still_uses() {
+        let root = temp();
+        fake_install(&root, "1.21.4");
+        let mut state = crate::model::State::default();
+        state.profiles.push(crate::model::Profile {
+            appearance: Default::default(),
+            kind: Default::default(),
+            id: Uuid::new_v4(),
+            name: "Survival".into(),
+            version: "1.21.4".into(),
+            loader: crate::model::Loader::Vanilla,
+            loader_version: None,
+        });
+        state.save(&root).unwrap();
+        let kept = remove(&root, "1.21.4").unwrap();
+        assert_eq!(kept, vec!["Survival".to_string()]);
+        assert!(root.join("minecraft").join("versions").join("1.21.4").join("1.21.4.jar").is_file());
+        assert!(!performance_dir(&root, "1.21.4").exists(), "PClient'a özel dosyalar yine silinir");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -2,6 +2,7 @@ import { Toggle } from "./components/Controls";
 import {
   createContext,
   useContext,
+  startTransition,
   useState,
   useEffect,
   useRef,
@@ -699,7 +700,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       y: origin?.y ?? innerHeight / 2,
       id: Date.now(),
     });
-    setTimeout(() => update({ ui_mode: to }), 760);
+    // Perde ekranı kapladığında arayüz değişir; React'in yeni arayüzü parça parça çizmesine izin verilir ki
+    // perde animasyonu takılmasın.
+    setTimeout(() => startTransition(() => update({ ui_mode: to })), 760);
     setTimeout(() => {
       setPortal(null);
       switching.current = false;

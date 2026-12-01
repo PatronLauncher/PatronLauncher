@@ -26,6 +26,7 @@ import { versionArt } from "../versionArt";
 import Icon from "./Icon";
 import VersionSetup from "./VersionSetup";
 import VersionFx from "./VersionFx";
+import VersionTitle from "./VersionTitle";
 import "../styles/versions.css";
 type Art = { title: string; image: string; desc: string };
 const art = artManifest as Record<string, Art>;
@@ -255,6 +256,7 @@ export default function VersionsPage({
               <div className="v-poster">
                 <Artwork family={f.id} />
                 <VersionFx version={f.id} />
+                <VersionTitle version={f.id} size={f.id.length > 5 ? 17 : 25} />
                 {f.versions.some((v) =>
                   installed.some((i) => i.mc === v.id),
                 ) && <span className="v-installed">{t("KURULU")}</span>}
@@ -292,6 +294,7 @@ export default function VersionsPage({
             <div className="v-preview">
               <Artwork key={version.id} family={family.id} version={version.id} />
               <VersionFx version={family.id} />
+              <VersionTitle key={"t" + version.id} version={version.id} size={44} />
             </div>
             <div className="v-panel-content" key={version.id}>
               <h2>Minecraft {family.id}</h2>
