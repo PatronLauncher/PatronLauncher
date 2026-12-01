@@ -67,7 +67,7 @@ fn main() {
             "check_java",
             "install_java",
             "launch_game",
-            "pclient_play", "pclient_install", "pclient_versions", "pclient_performance", "pclient_performance_notice", "pclient_performance_hide", "pclient_select_version", "player_skin",
+            "pclient_play", "pclient_install", "pclient_versions", "pclient_performance", "pclient_performance_notice", "pclient_performance_hide", "pclient_select_version", "pclient_remove", "player_skin",
             "cancel_operation",
             "backup_profile",
             "restore_profile",
