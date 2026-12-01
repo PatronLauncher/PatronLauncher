@@ -166,11 +166,17 @@ public final class Game121 implements Game {
 		//$ if (mc().level != null) net.minecraft.client.gui.screens.PauseScreen.disconnectFromWorld(mc(), net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
 		//#else
 		//$ // Duraklatma ekranındaki "Bağlantıyı kes" düğmesiyle aynı adımlar.
+		//$ // disconnect() yalnızca "kaydediliyor" ekranını açar; sonraki ekranı (ana menü / sunucu listesi) çağıran seçer.
 		//$ if (mc().level == null) return;
 		//$ boolean local = mc().isLocalServer();
+		//$ var server = mc().getCurrentServer();
 		//$ mc().level.disconnect();
 		//$ if (local) mc().disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
 		//$ else mc().disconnect();
+		//$ var title = new net.minecraft.client.gui.screens.TitleScreen();
+		//$ if (local) mc().setScreen(title);
+		//$ else if (server != null && server.isRealm()) mc().setScreen(new com.mojang.realmsclient.RealmsMainScreen(title));
+		//$ else mc().setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(title));
 		//#endif
 	}
 

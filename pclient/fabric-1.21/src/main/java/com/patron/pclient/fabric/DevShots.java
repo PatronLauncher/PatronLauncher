@@ -318,6 +318,10 @@ public final class DevShots {
 			}
 			return;
 		}
+		if (quitAt >= 0) {
+			afterQuit(mc, t);
+			return;
+		}
 		if (mc.level == null || mc.player == null) {
 			if (t > 20 * 120) mc.stop();
 			return;
@@ -387,8 +391,22 @@ public final class DevShots {
 		if (w == 162) mc.pauseGame(false);
 		if (w == 170) PClientFabric.LOG.info("devshot ingame pause -> {}", name(mc.screen));
 		if (w == 175) grab("16-pause-ingame.png", msg -> PClientFabric.LOG.info("devshot 16-pause-ingame.png"));
-		if (w == 190) mc.stop();
+		// Çıkış testi: duraklatma ekranındaki çık düğmesinin çağırdığı işlev; ardından dünya kapanmış ve ana menü açık olmalı.
+		if (w == 180) {
+			quitAt = t;
+			com.patron.pclient.platform.Platform.game().disconnect();
+		}
 	}
+
+	/** Çıkış testinin sonucu (dünya kapanınca inWorld bu yöne düşer). */
+	private static void afterQuit(Minecraft mc, int t) {
+		int q = t - quitAt;
+		if (q == 60) PClientFabric.LOG.info("devcheck çıkış -> ekran {} dünya {}", name(mc.screen), mc.level == null ? "kapalı" : "açık");
+		if (q == 62) grab("17-after-quit.png", msg -> PClientFabric.LOG.info("devshot 17-after-quit.png"));
+		if (q == 70) mc.stop();
+	}
+
+	private static int quitAt = -1;
 
 	private static int worldAt = -1;
 
