@@ -10,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -51,7 +50,7 @@ public final class PacketGuard {
 		ByteBuf buf = Unpooled.buffer();
 		try {
 			var codec = (StreamCodec<ByteBuf, Packet<?>>) (StreamCodec<?, ?>) info.codec();
-			codec.encode(buf, new ClientboundPlayerPositionPacket(0, new PositionMoveRotation(Vec3.ZERO, Vec3.ZERO, 0f, 0f), Set.of()));
+			codec.encode(buf, Mc.samplePosition(0));
 			positionSize = buf.readableBytes();
 			positionId = VarInt.read(buf);
 		} catch (RuntimeException e) {

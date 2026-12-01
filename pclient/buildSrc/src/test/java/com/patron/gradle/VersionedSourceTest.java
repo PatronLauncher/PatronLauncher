@@ -72,6 +72,8 @@ class VersionedSourceTest {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> run("//#if MC >= 1.21\nx();", "1.21.1"));
 		assertTrue(e.getMessage().contains("1"), e.getMessage());
 		assertThrows(IllegalArgumentException.class, () -> run("//#endif", "1.21.1"));
+		assertThrows(IllegalArgumentException.class, () -> run("//#if MC >= 1.21\n//#else\n//#elif MC >= 1.20\n//#endif", "1.21.1"));
+		assertThrows(IllegalArgumentException.class, () -> run("//#if MC >= 1.21\n//#else\n//#else\n//#endif", "1.21.1"));
 		assertThrows(IllegalArgumentException.class, () -> run("//#if MINECRAFT >= 1.21\n//#endif", "1.21.1"));
 	}
 

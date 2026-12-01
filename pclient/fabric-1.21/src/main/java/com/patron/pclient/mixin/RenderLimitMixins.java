@@ -101,24 +101,40 @@ public final class RenderLimitMixins {
 	/** Kafanın üstündeki isim etiketi: PClient kullanan oyuncuların adının önüne logo. */
 	@Mixin(EntityRenderer.class)
 	public abstract static class NameTag {
+		//#if MC >= 1.21.2
 		@Inject(method = "getNameTag(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/network/chat/Component;", at = @At("RETURN"), cancellable = true)
 		private void pclient$badge(Entity entity, CallbackInfoReturnable<net.minecraft.network.chat.Component> cir) {
 			cir.setReturnValue(com.patron.pclient.modules.PClientBadge.nameTag(entity, cir.getReturnValue()));
 		}
+		//#else
+		//$ // 1.21.2 öncesi etiket metni doğrudan renderNameTag'e verilir.
+		//$ @ModifyVariable(method = "renderNameTag", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+		//$ private net.minecraft.network.chat.Component pclient$badge(net.minecraft.network.chat.Component name, Entity entity) {
+		//$ 	return com.patron.pclient.modules.PClientBadge.nameTag(entity, name);
+		//$ }
+		//#endif
 	}
 
 	@Mixin(LivingEntityRenderer.class)
 	public abstract static class Names {
+		//#if MC >= 1.21.2
 		@Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
 		private void pclient$ownName(LivingEntity entity, double distanceSq, CallbackInfoReturnable<Boolean> cir) {
+		//#else
+		//$ @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+		//$ private void pclient$ownName(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
+		//#endif
 			if (InterfaceModules.OwnName.shows(entity)) cir.setReturnValue(true);
 		}
 	}
 
 	@Mixin(LevelRenderer.class)
 	public abstract static class Outline {
+		// Kenar rengi parametresi 1.21.2'de geldi; öncesinde çizgi her zaman siyahtır.
+		//#if MC >= 1.21.2
 		@ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		private int pclient$color(int color) { return InterfaceModules.BlockOutline.color(color); }
+		//#endif
 
 		// Çizgi kalınlığı parametresi 1.21.9'da geldi; öncesinde yalnızca renk değişir.
 		//#if MC >= 1.21.9

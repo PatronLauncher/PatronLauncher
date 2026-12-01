@@ -407,8 +407,7 @@ public final class DevShots {
 		var real = io.netty.buffer.Unpooled.buffer();
 		@SuppressWarnings("unchecked")
 		var codec = (net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, net.minecraft.network.protocol.Packet<?>>) (net.minecraft.network.codec.StreamCodec<?, ?>) info.codec();
-		codec.encode(real, new net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket(7,
-			new net.minecraft.world.entity.PositionMoveRotation(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO, 0f, 0f), java.util.Set.of()));
+		codec.encode(real, Mc.samplePosition(7));
 		int size = real.readableBytes();
 		int id = real.getByte(0);
 		for (int length : new int[] {11, 12}) {

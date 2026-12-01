@@ -82,8 +82,11 @@ public abstract class HudMixin {
 		if (InterfaceModules.ScreenEffects.hidePortal()) ci.cancel();
 	}
 
+	// Bulantı 1.21.2 öncesinde arayüz katmanı değil kamera sarsıntısıdır; gizleme yalnızca yeni sürümlerde.
+	//#if MC >= 1.21.2
 	@Inject(method = "renderConfusionOverlay", at = @At("HEAD"), cancellable = true)
 	private void pclient$nausea(GuiGraphics graphics, float strength, CallbackInfo ci) {
 		if (InterfaceModules.ScreenEffects.hideNausea()) ci.cancel();
 	}
+	//#endif
 }

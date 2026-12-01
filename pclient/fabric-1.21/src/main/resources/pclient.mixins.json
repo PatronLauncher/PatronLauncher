@@ -8,7 +8,11 @@
 //#endif
 		"CameraMixin",
 		"ChatComponentMixin",
+//#if MC >= 1.21.2
 		"FramerateLimitTrackerMixin",
+//#else
+		//$ "MinecraftFramerateMixin",
+//#endif
 		"GameRendererAccessor",
 		"GameRendererMixin",
 		"GuiMixin",

@@ -100,7 +100,20 @@ public final class Gfx121 implements Gfx {
 	@Override public void translate(float x, float y) { Pose2D.translate(g, x, y); }
 	@Override public void scale(float x, float y) { Pose2D.scale(g, x, y); }
 	@Override public void rotate(float radians) { Pose2D.rotate(g, radians); }
-	@Override public void scissor(int x1, int y1, int x2, int y2) { g.enableScissor(x1, y1, x2, y2); }
+	@Override public void scissor(int x1, int y1, int x2, int y2) { scissor(g, x1, y1, x2, y2); }
+
+	/** Kırpma alanı çizim dönüşümüyle birlikte (1.21.2 öncesi oyun dönüşümü kendisi uygulamaz). */
+	public static void scissor(GuiGraphics g, int x1, int y1, int x2, int y2) {
+		//#if MC >= 1.21.2
+		g.enableScissor(x1, y1, x2, y2);
+		//#else
+		//$ var m = g.pose().last().pose();
+		//$ var a = m.transformPosition(new org.joml.Vector3f(x1, y1, 0f));
+		//$ var b = m.transformPosition(new org.joml.Vector3f(x2, y2, 0f));
+		//$ g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)),
+		//$ 	(int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
+		//#endif
+	}
 	@Override public void endScissor() { g.disableScissor(); }
 
 	@Override public void blit(Texture t, int x, int y, float u, float v, int w, int h, int regionW, int regionH, int texW, int texH) {
@@ -115,6 +128,8 @@ public final class Gfx121 implements Gfx {
 		//#elif MC >= 1.21.2
 		//$ g.blit(net.minecraft.client.renderer.RenderType::guiTextured, id, x, y, u, v, w, h, regionW, regionH, texW, texH);
 		//#else
+		//$ // 1.21.2 öncesi doku hemen çizilir, dolgular toplu: sıra bozulmasın diye bekleyenler önce gönderilir.
+		//$ g.flush();
 		//$ g.blit(id, x, y, w, h, u, v, regionW, regionH, texW, texH);
 		//#endif
 	}
@@ -126,12 +141,13 @@ public final class Gfx121 implements Gfx {
 	}
 
 	@Override public void effectIcon(String effectId, int x, int y, int size) {
-		var holder = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(net.minecraft.resources.Identifier.parse(effectId));
+		var holder = Mc.effect(net.minecraft.resources.Identifier.parse(effectId));
 		//#if MC >= 1.21.6
 		if (holder.isPresent()) g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Gui.getMobEffectSprite(holder.get()), x, y, size, size);
 		//#elif MC >= 1.21.2
 		//$ if (holder.isPresent()) g.blitSprite(net.minecraft.client.renderer.RenderType::guiTextured, Minecraft.getInstance().getMobEffectTextures().get(holder.get()), x, y, size, size);
 		//#else
+		//$ g.flush();
 		//$ if (holder.isPresent()) g.blit(x, y, 0, size, size, Minecraft.getInstance().getMobEffectTextures().get(holder.get()));
 		//#endif
 		submitted();

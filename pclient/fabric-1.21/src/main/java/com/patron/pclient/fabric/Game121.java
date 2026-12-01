@@ -162,7 +162,6 @@ public final class Game121 implements Game {
 	@Override public void disconnect() {
 		//#if MC >= 1.21.9
 		if (mc().level != null) mc().disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
-		//#else
 		//#elif MC >= 1.21.6
 		//$ if (mc().level != null) net.minecraft.client.gui.screens.PauseScreen.disconnectFromWorld(mc(), net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
 		//#else
@@ -195,7 +194,7 @@ public final class Game121 implements Game {
 	/** Dünya yokken eşya bileşenleri hazır değildir; çağıran simgeye düşer. */
 	@Override public Object itemStack(String id) {
 		if (mc().level == null) return null;
-		return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
+		return new ItemStack(Mc.item(Identifier.parse(id)));
 	}
 
 	@Override public String gameModeName(String mode) { return GameType.byName(mode).getLongDisplayName().getString(); }
@@ -254,8 +253,10 @@ public final class Game121 implements Game {
 		LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
 			//#if MC >= 1.21.11
 			new net.minecraft.world.level.gamerules.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
-			//#else
+			//#elif MC >= 1.21.2
 			//$ new net.minecraft.world.level.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+			//#else
+			//$ new net.minecraft.world.level.GameRules(), WorldDataConfiguration.DEFAULT);
 			//#endif
 		long seed = WorldOptions.parseSeed(w.seed).orElse(WorldOptions.randomSeed());
 		WorldOptions options = new WorldOptions(seed, w.structures, w.bonusChest && !hardcore);
@@ -385,14 +386,14 @@ public final class Game121 implements Game {
 	@Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch().set(on); }
 
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
-		var holder = BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(id)).orElseThrow();
+		var holder = Mc.effect(Identifier.parse(id)).orElseThrow();
 		return Player121.effect(new net.minecraft.world.effect.MobEffectInstance(holder, durationTicks, amplifier));
 	}
 
 	/** Dünya yüklenmeden eşya oluşturulamaz (bileşenler bağlı değil). */
 	@Override public ItemInfo item(String id) {
 		if (mc().level == null) return null;
-		return Player121.item(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id))));
+		return Player121.item(new ItemStack(Mc.item(Identifier.parse(id))));
 	}
 
 	private final List<net.minecraft.world.entity.item.PrimedTnt> nearbyTnt = new ArrayList<>();
@@ -450,7 +451,7 @@ public final class Game121 implements Game {
 	private static void viewProjection(org.joml.Matrix4f out) {
 		var renderer = mc().gameRenderer;
 		var cam = renderer.getMainCamera();
-		float fov = ((com.patron.pclient.mixin.GameRendererAccessor) renderer).pclient$fov(cam, 0f, true);
+		float fov = (float) ((com.patron.pclient.mixin.GameRendererAccessor) renderer).pclient$fov(cam, 0f, true);
 		out.set(renderer.getProjectionMatrix(fov)).rotate(cam.rotation().conjugate(new org.joml.Quaternionf()));
 	}
 
@@ -544,9 +545,16 @@ public final class Game121 implements Game {
 		o.framerateLimit().set(s.maxFps());
 		o.enableVsync().set(s.vsync());
 		o.cloudStatus().set(s.fastClouds() ? net.minecraft.client.CloudStatus.FAST : net.minecraft.client.CloudStatus.FANCY);
+		//#if MC >= 1.21.2
 		o.particles().set(s.reducedParticles() ? net.minecraft.server.level.ParticleStatus.DECREASED : net.minecraft.server.level.ParticleStatus.ALL);
+		//#else
+		//$ o.particles().set(s.reducedParticles() ? net.minecraft.client.ParticleStatus.DECREASED : net.minecraft.client.ParticleStatus.ALL);
+		//#endif
 		o.entityShadows().set(s.entityShadows());
+		// Hareketsizlikte kare hızı sınırı ayarı 1.21.2'de geldi.
+		//#if MC >= 1.21.2
 		o.inactivityFpsLimit().set(s.throttleOnlyWhenMinimized() ? net.minecraft.client.InactivityFpsLimit.MINIMIZED : net.minecraft.client.InactivityFpsLimit.AFK);
+		//#endif
 		o.save();
 	}
 }

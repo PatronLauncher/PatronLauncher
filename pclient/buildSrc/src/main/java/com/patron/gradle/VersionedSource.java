@@ -82,6 +82,7 @@ public final class VersionedSource {
 		final int line;
 		boolean taken;
 		boolean active;
+		boolean sawElse;
 
 		Block(boolean outer, int line) {
 			this.outer = outer;
@@ -106,12 +107,13 @@ public final class VersionedSource {
 				b.taken = b.active;
 				stack.push(b);
 			} else if (t.startsWith(ELIF)) {
-				Block b = top(stack, no, "#elif");
+				Block b = afterElse(top(stack, no, "#elif"), no, "#elif");
 				boolean c = condition(t.substring(ELIF.length()), mc, no);
 				b.active = b.outer && !b.taken && c;
 				b.taken |= b.active;
 			} else if (t.equals(ELSE)) {
-				Block b = top(stack, no, "#else");
+				Block b = afterElse(top(stack, no, "#else"), no, "#else");
+				b.sawElse = true;
 				b.active = b.outer && !b.taken;
 				b.taken = true;
 			} else if (t.equals(ENDIF)) {
@@ -136,6 +138,11 @@ public final class VersionedSource {
 	private static Block top(Deque<Block> stack, int no, String what) {
 		if (stack.isEmpty()) throw new IllegalArgumentException("satır " + no + ": #if olmadan " + what);
 		return stack.peek();
+	}
+
+	private static Block afterElse(Block b, int no, String what) {
+		if (b.sawElse) throw new IllegalArgumentException("satır " + no + ": #else'ten sonra " + what);
+		return b;
 	}
 
 	private static String unhide(String line) {

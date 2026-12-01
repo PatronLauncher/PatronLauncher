@@ -233,7 +233,7 @@ public final class InterfaceModules {
 			var pixels = texture.getPixels();
 			if (pixels == null) return;
 			for (int y = 0; y < RED_ROWS; y++)
-				for (int x = 0; x < SIZE; x++) pixels.setPixel(x, y, argb);
+				for (int x = 0; x < SIZE; x++) com.patron.pclient.fabric.Mc.setArgb(pixels, x, y, argb);
 			texture.upload();
 			applied = argb;
 		}

@@ -79,8 +79,10 @@ public final class HostScreen extends Screen {
 		if (minecraft.level == null && !MenuThemes.draw(Gfx121.of(g), width, height)) renderPanorama(g, delta);
 		//#if MC >= 1.21.6
 		if (PClientConfig.get().blur) renderBlurredBackground(g);
-		//#else
+		//#elif MC >= 1.21.2
 		//$ if (PClientConfig.get().blur) renderBlurredBackground();
+		//#else
+		//$ if (PClientConfig.get().blur) renderBlurredBackground(delta);
 		//#endif
 		g.fillGradient(0, 0, width, height, 0x8C04050A, 0xC804050A);
 	}

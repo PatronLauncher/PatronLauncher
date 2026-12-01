@@ -37,7 +37,7 @@ public final class Textures121 implements Textures {
 		int[] row = new int[w];
 		for (int y = 0; y < h; y++) {
 			source.getRGB(0, y, w, 1, row, 0, w);
-			for (int x = 0; x < w; x++) pixels.setPixel(x, y, row[x]);
+			for (int x = 0; x < w; x++) Mc.setArgb(pixels, x, y, row[x]);
 		}
 		return pixels;
 	}

@@ -18,8 +18,13 @@ public abstract class GameRendererMixin {
 	}
 
 	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	//#if MC >= 1.21.2
 	private void pclient$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
 		// El/eşya katmanı getFov(…, false) ile çizilir; yakınlaştırma yalnızca dünyaya uygulanır (26.3'teki calculateFov gibi).
 		if (useFovSetting) cir.setReturnValue(com.patron.pclient.platform.Hooks.zoomFov(cir.getReturnValueF()));
+	//#else
+	//$ private void pclient$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Double> cir) {
+	//$ 	if (useFovSetting) cir.setReturnValue((double) com.patron.pclient.platform.Hooks.zoomFov((float) cir.getReturnValueD()));
+	//#endif
 	}
 }

@@ -1,3 +1,4 @@
+//#if MC >= 1.21.2
 package com.patron.pclient.mixin;
 
 import com.mojang.blaze3d.platform.FramerateLimitTracker;
@@ -42,3 +43,4 @@ public abstract class FramerateLimitTrackerMixin {
 			cir.setReturnValue(Math.min(cir.getReturnValueI(), c.backgroundFps));
 	}
 }
+//#endif

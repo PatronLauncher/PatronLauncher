@@ -1,6 +1,7 @@
 package com.patron.pclient.modules;
 
 import com.patron.pclient.fabric.Gfx121;
+import com.patron.pclient.fabric.Mc;
 import com.patron.pclient.fabric.Pose2D;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.gui.Theme;
@@ -86,7 +87,7 @@ public final class MinimapModule extends HudModule {
 			pos.set(bx, y, bz);
 			BlockState s = level.getBlockState(pos);
 			MapColor color = s.getMapColor(level, pos);
-			if (color == MapColor.NONE && y > level.getMinY()) {
+			if (color == MapColor.NONE && y > Mc.minY(level)) {
 				pos.setY(--y);
 				s = level.getBlockState(pos);
 				color = s.getMapColor(level, pos);
@@ -100,7 +101,7 @@ public final class MinimapModule extends HudModule {
 				b = y > prevHeight[i] ? MapColor.Brightness.HIGH : y < prevHeight[i] ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
 			}
 			prevHeight[i] = y;
-			int argb = color == MapColor.NONE ? 0xFF101216 : color.calculateARGBColor(b) | 0xFF000000;
+			int argb = color == MapColor.NONE ? 0xFF101216 : Mc.mapColor(color, b) | 0xFF000000;
 			back[j * TEX + i] = argb;
 		}
 	}
@@ -108,7 +109,7 @@ public final class MinimapModule extends HudModule {
 	/** Tavanlı boyutlar (Nether): oyuncunun biraz üstünden aşağı inip ilk dolu bloğu bulur. */
 	private int scanDown(ClientLevel level, int x, int startY, int z) {
 		boolean air = false;
-		for (int y = startY, end = Math.max(level.getMinY(), startY - 40); y > end; y--) {
+		for (int y = startY, end = Math.max(Mc.minY(level), startY - 40); y > end; y--) {
 			BlockState s = level.getBlockState(pos.set(x, y, z));
 			if (s.isAir()) air = true;
 			else if (air) return y;
@@ -119,7 +120,7 @@ public final class MinimapModule extends HudModule {
 	private void publish() {
 		var img = texture.getPixels();
 		if (img == null) return;
-		for (int j = 0; j < TEX; j++) for (int i = 0; i < TEX; i++) img.setPixel(i, j, back[j * TEX + i]);
+		for (int j = 0; j < TEX; j++) for (int i = 0; i < TEX; i++) Mc.setArgb(img, i, j, back[j * TEX + i]);
 		texture.upload();
 		shownX = passX;
 		shownZ = passZ;
@@ -158,7 +159,7 @@ public final class MinimapModule extends HudModule {
 		float yaw = live ? p.getYRot() : 200f;
 		double angle = rotate.on() ? Math.toRadians(-yaw - 180) : 0;
 		float px = s / (float) VISIBLE;
-		g.enableScissor(0, 0, s, s);
+		Gfx121.scissor(g, 0, 0, s, s);
 		g.fill(0, 0, s, s, 0xFF101216);
 		if (live && ready) {
 			double ox = (p.getX() - (shownX + 0.5)) / shownScale, oz = (p.getZ() - (shownZ + 0.5)) / shownScale;
