@@ -1,6 +1,10 @@
 package com.patron.pclient.fabric;
 
+//#if MC >= 1.21.9
 import net.minecraft.util.Util;
+//#else
+//$ import net.minecraft.Util;
+//#endif
 import com.patron.pclient.platform.KeyCodes;
 import com.patron.pclient.platform.Game;
 import com.patron.pclient.platform.EffectInfo;
@@ -34,7 +38,11 @@ import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
+//#if MC >= 1.21.9
 import net.minecraft.util.FileUtil;
+//#else
+//$ import net.minecraft.FileUtil;
+//#endif
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -67,7 +75,11 @@ public final class Game121 implements Game {
 	@Override public int fps() { return mc().getFps(); }
 	@Override public boolean isKeyDown(int key) {
 		int glfw = KeyCodes.toGlfw(key);
+		//#if MC >= 1.21.9
 		return glfw >= 0 && InputConstants.isKeyDown(mc().getWindow(), glfw);
+		//#else
+		//$ return glfw >= 0 && InputConstants.isKeyDown(mc().getWindow().getWindow(), glfw);
+		//#endif
 	}
 	@Override public String keyName(int key) { return InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(key)).getDisplayName().getString(); }
 	@Override public void execute(Runnable task) { mc().execute(task); }
@@ -107,7 +119,11 @@ public final class Game121 implements Game {
 
 	@Override public String dimension() {
 		var level = mc().level;
+		//#if MC >= 1.21.11
 		return level == null ? "" : level.dimension().identifier().toString();
+		//#else
+		//$ return level == null ? "" : level.dimension().location().toString();
+		//#endif
 	}
 
 	@Override public double[] playerPos() {
@@ -132,7 +148,11 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void disconnect() {
+		//#if MC >= 1.21.9
 		if (mc().level != null) mc().disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+		//#else
+		//$ if (mc().level != null) net.minecraft.client.gui.screens.PauseScreen.disconnectFromWorld(mc(), net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+		//#endif
 	}
 
 	@Override public void connect(String address, ScreenRef parent) {
@@ -212,11 +232,15 @@ public final class Game121 implements Game {
 		GameType type = w.mode.equals("creative") ? GameType.CREATIVE : GameType.SURVIVAL;
 		Difficulty diff = hardcore ? Difficulty.HARD : Difficulty.byName(w.difficulty);
 		LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
+			//#if MC >= 1.21.11
 			new net.minecraft.world.level.gamerules.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+			//#else
+			//$ new net.minecraft.world.level.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+			//#endif
 		long seed = WorldOptions.parseSeed(w.seed).orElse(WorldOptions.randomSeed());
 		WorldOptions options = new WorldOptions(seed, w.structures, w.bonusChest && !hardcore);
 		ResourceKey<WorldPreset> preset = PRESETS.get(w.type);
-		PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, preset.identifier());
+		PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, preset);
 		mc().createWorldOpenFlows().createFreshLevel(id, settings, options,
 			registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value().createWorldDimensions(), Screens121.unwrap(parent));
 		return true;
@@ -263,11 +287,21 @@ public final class Game121 implements Game {
 
 	@Override public void showWindow() {
 		var window = mc().getWindow();
-		org.lwjgl.glfw.GLFW.glfwShowWindow(window.handle());
-		org.lwjgl.glfw.GLFW.glfwFocusWindow(window.handle());
+		//#if MC >= 1.21.9
+		long handle = window.handle();
+		//#else
+		//$ long handle = window.getWindow();
+		//#endif
+		org.lwjgl.glfw.GLFW.glfwShowWindow(handle);
+		org.lwjgl.glfw.GLFW.glfwFocusWindow(handle);
 		// Gizli pencere pencereli açılır; tam ekran isteniyorsa şimdi uygulanır.
 		if (mc().options.fullscreen().get() && !window.isFullscreen()) window.toggleFullScreen();
+		//#if MC >= 1.21.9
 		mc().getSoundManager().refreshCategoryVolume(net.minecraft.sounds.SoundSource.MASTER);
+		//#else
+		//$ var master = net.minecraft.sounds.SoundSource.MASTER;
+		//$ mc().getSoundManager().updateSourceVolume(master, mc().options.getSoundSourceVolume(master));
+		//#endif
 	}
 
 	@Override public PlayerView player() {
@@ -420,6 +454,7 @@ public final class Game121 implements Game {
 		if (mc().player != null) mc().player.displayClientMessage(net.minecraft.network.chat.Component.literal(text), true);
 	}
 
+	//#if MC >= 1.21.9
 	private static Identifier debugEntry(String entry) {
 		return entry.equals("entity_hitboxes") ? net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES
 			: net.minecraft.client.gui.components.debug.DebugScreenEntries.CHUNK_BORDERS;
@@ -441,6 +476,27 @@ public final class Game121 implements Game {
 		var entries = mc().debugEntries;
 		if (entries != null) entries.setStatus(debugEntry(entry), (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) status);
 	}
+	//#else
+	//$ /** 1.21.8 ve öncesi: çarpışma kutuları ve yığın sınırları birer açık/kapalı anahtardır. */
+	//$ private static boolean debugOn(String entry) {
+	//$ 	if (entry.equals("entity_hitboxes")) return mc().getEntityRenderDispatcher().shouldRenderHitBoxes();
+	//$ 	// Yığın sınırı durumu okunamaz; iki kez çevrilip ilk sonuç alınır (durum değişmez).
+	//$ 	boolean flipped = mc().debugRenderer.switchRenderChunkborder();
+	//$ 	mc().debugRenderer.switchRenderChunkborder();
+	//$ 	return !flipped;
+	//$ }
+	//$
+	//$ private static void setDebug(String entry, boolean on) {
+	//$ 	if (entry.equals("entity_hitboxes")) mc().getEntityRenderDispatcher().setRenderHitBoxes(on);
+	//$ 	else if (debugOn(entry) != on) mc().debugRenderer.switchRenderChunkborder();
+	//$ }
+	//$
+	//$ @Override public Object debugStatus(String entry) { return mc().level == null ? null : debugOn(entry); }
+	//$
+	//$ @Override public void forceDebug(String entry) { if (!debugOn(entry)) setDebug(entry, true); }
+	//$
+	//$ @Override public void setDebugStatus(String entry, Object status) { setDebug(entry, (Boolean) status); }
+	//#endif
 
 	@Override public void clearWeather() {
 		var level = mc().level;
@@ -458,7 +514,11 @@ public final class Game121 implements Game {
 	@Override public void applyVideoSettings(com.patron.pclient.platform.VideoSettings s) {
 		var o = mc().options;
 		// Önce "Şık" ön ayarı (doku süzme, mipmap vb.), sonra öneriler; Minecraft ön ayarı kendiliğinden "Özel" yapar.
+		//#if MC >= 1.21.9
 		if (s.fancyGraphics()) o.graphicsPreset().set(net.minecraft.client.GraphicsPreset.FANCY);
+		//#else
+		//$ if (s.fancyGraphics()) o.graphicsMode().set(net.minecraft.client.GraphicsStatus.FANCY);
+		//#endif
 		o.renderDistance().set(s.renderDistance());
 		o.simulationDistance().set(s.simulationDistance());
 		o.framerateLimit().set(s.maxFps());

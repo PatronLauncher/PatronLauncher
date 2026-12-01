@@ -36,8 +36,13 @@ final class SessionSwap {
 	/** Ağ gerektiren hazırlık arka planda yapılır; oyun durumu yalnızca oyun iş parçacığında değişir. */
 	private static Prepared prepare(String name, String uuid, String token, String xuid, boolean local) {
 		Minecraft mc = Minecraft.getInstance();
+		//#if MC >= 1.21.9
 		User user = new User(name, parseUuid(uuid), token,
 			xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId());
+		//#else
+		//$ User user = new User(name, parseUuid(uuid), token,
+		//$ 	xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId(), User.Type.MSA);
+		//#endif
 		UserApiService api = UserApiService.OFFLINE;
 		if (!local) {
 			try {
@@ -59,7 +64,11 @@ final class SessionSwap {
 		a.pclient$setUser(user);
 		a.pclient$setUserApiService(api);
 		a.pclient$setProfileFuture(CompletableFuture.supplyAsync(
+			//#if MC >= 1.21.9
 			() -> mc.services().sessionService().fetchProfile(user.getProfileId(), true), Async.io()));
+			//#else
+			//$ () -> mc.getMinecraftSessionService().fetchProfile(user.getProfileId(), true), Async.io()));
+			//#endif
 		a.pclient$setUserPropertiesFuture(CompletableFuture.supplyAsync(() -> {
 			try {
 				return api.fetchProperties();

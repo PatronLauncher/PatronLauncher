@@ -47,9 +47,14 @@ public final class Textures121 implements Textures {
 			Tex old = dynamic.remove(key);
 			if (old != null) Minecraft.getInstance().getTextureManager().release(old.id());
 			Identifier id = Identifier.fromNamespaceAndPath("pclient", "platform/" + counter++);
+			//#if MC >= 1.21.9
 			DynamicTexture texture = new DynamicTexture(() -> "PClient " + key, pixels) {
 				{ sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }
 			};
+			//#else
+			//$ DynamicTexture texture = new DynamicTexture(() -> "PClient " + key, pixels);
+			//$ texture.setFilter(true, false);
+			//#endif
 			Minecraft.getInstance().getTextureManager().register(id, texture);
 			Tex tex = new Tex(id, w, h);
 			dynamic.put(key, tex);

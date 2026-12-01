@@ -15,6 +15,7 @@ import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 
 /**
@@ -31,6 +32,10 @@ public abstract class PreprocessTask extends DefaultTask {
 
 	@Input
 	public abstract Property<String> getDefaultMinecraft();
+
+	/** Bu sürüm için .java dosyalarında tam sözcük olarak değişen adlar (ör. Identifier → ResourceLocation). */
+	@Input
+	public abstract MapProperty<String, String> getRenames();
 
 	@OutputDirectory
 	public abstract DirectoryProperty getOutput();
@@ -59,7 +64,7 @@ public abstract class PreprocessTask extends DefaultTask {
 			String text = Files.readString(f, StandardCharsets.UTF_8);
 			try {
 				for (String p : VersionedSource.lint(text, defaultMc)) problems.add(rel + ": " + p);
-				Files.writeString(target, VersionedSource.process(text, mc), StandardCharsets.UTF_8);
+				Files.writeString(target, (name.endsWith(".java") ? VersionedSource.replace(VersionedSource.process(text, mc), getRenames().get()) : VersionedSource.process(text, mc)), StandardCharsets.UTF_8);
 			} catch (IllegalArgumentException e) {
 				problems.add(rel + ": " + e.getMessage());
 			}

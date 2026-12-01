@@ -27,6 +27,8 @@ def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.Preproc
 	minecraft = mc
 	defaultMinecraft = defaultMc
 	output = versioned
+	// Mojang adları: ResourceLocation 1.21.11'de Identifier oldu.
+	renames = com.patron.gradle.VersionedSource.compare(mc, '1.21.11') < 0 ? [Identifier: 'ResourceLocation'] : [:]
 }
 sourceSets.main.java.srcDirs = [versioned.map { new File(it.asFile, 'java') }]
 sourceSets.main.resources.srcDirs = [versioned.map { new File(it.asFile, 'resources') }]

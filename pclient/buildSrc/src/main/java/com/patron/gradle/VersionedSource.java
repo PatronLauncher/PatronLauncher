@@ -4,6 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Minecraft sürümüne göre kaynak satırı seçen küçük ön işlemci. Aynı uyarlama kaynağı birden çok Minecraft sürümü için
@@ -42,6 +45,18 @@ public final class VersionedSource {
 			if (p != q) return Integer.compare(p, q);
 		}
 		return 0;
+	}
+
+	/**
+	 * Sürüme göre ad değişiklikleri (ör. 1.21.11'deki Identifier, öncesinde ResourceLocation): yalnızca tam sözcükler
+	 * değişir, böylece identifier() gibi yöntemler ve başka adların parçaları etkilenmez.
+	 */
+	public static String replace(String source, Map<String, String> words) {
+		String out = source;
+		for (Map.Entry<String, String> w : words.entrySet()) {
+			out = out.replaceAll("\\b" + Pattern.quote(w.getKey()) + "\\b", Matcher.quoteReplacement(w.getValue()));
+		}
+		return out;
 	}
 
 	/** Kaynağı verilen Minecraft sürümü için işler. */

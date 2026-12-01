@@ -13,13 +13,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectRendererMixin {
 	@Inject(method = "renderFire", at = @At("HEAD"))
+	//#if MC >= 1.21.9
 	private static void pclient$lowerFire(PoseStack pose, MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#else
+	//$ private static void pclient$lowerFire(PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
+	//#endif
 		pose.pushPose();
 		pose.translate(0f, -com.patron.pclient.platform.Hooks.fireShift(), 0f);
 	}
 
 	@Inject(method = "renderFire", at = @At("TAIL"))
+	//#if MC >= 1.21.9
 	private static void pclient$restoreFire(PoseStack pose, MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#else
+	//$ private static void pclient$restoreFire(PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
+	//#endif
 		pose.popPose();
 	}
 }

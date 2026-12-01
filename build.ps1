@@ -42,27 +42,35 @@ try {
         Invoke-Native 'npm.cmd' @('ci')
         if ($LASTEXITCODE -ne 0) { throw "npm ci başarısız: $LASTEXITCODE" }
     }
-    # PClient launcher'a gömülür (pclient/: core + sürüm katmanları fabric = 26.3, fabric-1.21 = 1.21.11). Gradle 9.8+ ve JDK 25 varsa mod yeniden
+    # PClient launcher'a gömülür (pclient/: core + sürüm katmanları fabric = 26.3, fabric-1.21 = 1.21.x/1.20.x, -Pmc ile). Gradle 9.8+ ve JDK 25 varsa mod yeniden
     # derlenip kopyalanır; yoksa son derlenmiş jar (src-tauri/resources/pclient) kullanılır.
     $pclientRoot = Join-Path $projectRoot 'pclient'
     $pclientJar = Join-Path $appRoot 'src-tauri/resources/pclient/PClient.jar'
     $gradle = @($env:PATRON_GRADLE, (Join-Path $env:LOCALAPPDATA 'PatronDev/gradle/gradle-9.8.2/bin/gradle.bat')) |
         Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
     $jdk = 'C:\Program Files\Java\jdk-25.0.4'
+    # fabric-1.21 katmanından derlenen hazır sürümler (pclient.rs RELEASES içindeki ready sürümlerle aynı olmalı).
+    $pclient121 = @('1.21.11')
     if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
         # JAVA_HOME geçerli bir JDK'yı göstermiyorsa (ör. sonu \bin) yalnızca bu işlem için düzeltilir.
         $validHome = $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/javac.exe') -PathType Leaf)
         if (-not $validHome -and (Test-Path -LiteralPath $jdk -PathType Container)) { $env:JAVA_HOME = $jdk }
         Push-Location -LiteralPath $pclientRoot
         try {
-            Invoke-Native $gradle @(':core:test', ':fabric:build', ':fabric-1.21:build', '--console=plain', '-q')
+            Invoke-Native $gradle @('-p', 'buildSrc', 'test', '--console=plain', '-q')
+            if ($LASTEXITCODE -ne 0) { throw "PClient derleme araçları testi başarısız: $LASTEXITCODE" }
+            Invoke-Native $gradle @(':core:test', ':fabric:build', '--console=plain', '-q')
             if ($LASTEXITCODE -ne 0) { throw "PClient derlemesi başarısız: $LASTEXITCODE" }
+            foreach ($mc in $pclient121) {
+                Invoke-Native $gradle @(':fabric-1.21:build', "-Pmc=$mc", '--console=plain', '-q')
+                if ($LASTEXITCODE -ne 0) { throw "PClient $mc derlemesi başarısız: $LASTEXITCODE" }
+            }
         } finally { Pop-Location }
-        # Her Minecraft sürümünün kendi jar'ı: 26.3 → resources/pclient/PClient.jar, 1.21.11 → resources/pclient/1.21.11/.
-        $jars = @(
-            @{ Libs = 'fabric/build/libs'; Target = $pclientJar },
-            @{ Libs = 'fabric-1.21/build/libs'; Target = (Join-Path $appRoot 'src-tauri/resources/pclient/1.21.11/PClient.jar') }
-        )
+        # Her Minecraft sürümünün kendi jar'ı: 26.3 → resources/pclient/PClient.jar, 1.21.x → resources/pclient/<sürüm>/.
+        $jars = @(@{ Libs = 'fabric/build/libs'; Target = $pclientJar })
+        foreach ($mc in $pclient121) {
+            $jars += @{ Libs = "fabric-1.21/build/$mc/libs"; Target = (Join-Path $appRoot "src-tauri/resources/pclient/$mc/PClient.jar") }
+        }
         foreach ($jar in $jars) {
             $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot $jar.Libs) -Filter 'PClient-*.jar' |
                 Where-Object { $_.Name -notmatch '-sources\.jar$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1

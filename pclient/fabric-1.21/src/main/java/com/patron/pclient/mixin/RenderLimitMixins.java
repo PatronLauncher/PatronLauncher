@@ -13,12 +13,16 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+//#if MC >= 1.21.9
 import net.minecraft.client.renderer.SubmitNodeCollector;
+//#endif
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+//#if MC >= 1.21.9
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -46,10 +50,22 @@ public final class RenderLimitMixins {
 
 	@Mixin(BlockEntityRenderDispatcher.class)
 	public abstract static class BlockEntities {
+		//#if MC >= 1.21.9
 		@Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
 		private void pclient$limit(BlockEntity blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay overlay, CallbackInfoReturnable<Object> cir) {
-			if (com.patron.pclient.platform.Hooks.fpsBoost() && com.patron.pclient.platform.Hooks.skipBlockEntity(blockEntity instanceof net.minecraft.world.level.block.entity.BeaconBlockEntity,
-				blockEntity.getBlockPos().getX(), blockEntity.getBlockPos().getY(), blockEntity.getBlockPos().getZ())) cir.setReturnValue(null);
+			if (skip(blockEntity)) cir.setReturnValue(null);
+		}
+		//#else
+		//$ @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+		//$ private void pclient$limit(BlockEntity blockEntity, float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, CallbackInfo ci) {
+		//$ 	if (skip(blockEntity)) ci.cancel();
+		//$ }
+		//#endif
+
+		@Unique
+		private static boolean skip(BlockEntity blockEntity) {
+			return com.patron.pclient.platform.Hooks.fpsBoost() && com.patron.pclient.platform.Hooks.skipBlockEntity(blockEntity instanceof net.minecraft.world.level.block.entity.BeaconBlockEntity,
+				blockEntity.getBlockPos().getX(), blockEntity.getBlockPos().getY(), blockEntity.getBlockPos().getZ());
 		}
 	}
 
@@ -112,13 +128,23 @@ public final class RenderLimitMixins {
 	public abstract static class Hands {
 		@Unique private boolean pclient$pushed;
 
+		//#if MC >= 1.21.9
 		@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 		private void pclient$begin(float partialTick, PoseStack pose, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo ci) {
+		//#else
+		//$ @Inject(method = "renderHandsWithItems", at = @At("HEAD"))
+		//$ private void pclient$begin(float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
+		//#endif
 			pclient$pushed = InterfaceModules.HandView.begin(pose);
 		}
 
+		//#if MC >= 1.21.9
 		@Inject(method = "renderHandsWithItems", at = @At("RETURN"))
 		private void pclient$end(float partialTick, PoseStack pose, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo ci) {
+		//#else
+		//$ @Inject(method = "renderHandsWithItems", at = @At("RETURN"))
+		//$ private void pclient$end(float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
+		//#endif
 			if (pclient$pushed) pose.popPose();
 			pclient$pushed = false;
 		}

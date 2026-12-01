@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class VersionedSourceTest {
@@ -82,5 +83,13 @@ class VersionedSourceTest {
 		assertEquals(1, VersionedSource.lint(activeCommented, "1.21.11").size());
 		String inactivePlain = "//#if MC < 1.21.9\noldCall();\n//#endif";
 		assertEquals(1, VersionedSource.lint(inactivePlain, "1.21.11").size());
+	}
+
+	@Test
+	void replacesWholeWordsOnly() {
+		Map<String, String> swap = Map.of("Identifier", "ResourceLocation");
+		String src = "import net.minecraft.resources.Identifier;\nIdentifier id = Identifier.parse(p); preset.identifier(); MyIdentifierX x;";
+		assertEquals("import net.minecraft.resources.ResourceLocation;\nResourceLocation id = ResourceLocation.parse(p); preset.identifier(); MyIdentifierX x;",
+			VersionedSource.replace(src, swap));
 	}
 }

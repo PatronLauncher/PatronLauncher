@@ -31,6 +31,7 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.21.11", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.8", loader: FABRIC_LOADER, ready: false },
     Release { minecraft: "1.21.4", loader: FABRIC_LOADER, ready: false },
+    Release { minecraft: "1.21.1", loader: FABRIC_LOADER, ready: false },
     Release { minecraft: "1.20.1", loader: FABRIC_LOADER, ready: false },
 ];
 pub const PROFILE_NAME: &str = "PClient";

@@ -364,7 +364,11 @@ public final class DevShots {
 		}
 		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.getMainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 30-music-overlay.png"));
 		if (w == 149 && mc.screen != null) {
+			//#if MC >= 1.21.9
 			mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0));
+			//#else
+			//$ mc.screen.keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_J, 0, 0);
+			//#endif
 			PClientFabric.LOG.info("devshot music key again -> {}", name(mc.screen));
 		}
 		if (w == 152) {
@@ -457,8 +461,12 @@ public final class DevShots {
 		if (t == 27 && SHOTS.get(i).name.equals("01-home")) {
 			var s = mc.screen;
 			double x = s.width / 2.0, y = s.height / 2.0 - 18 + 34 + 11;
+			//#if MC >= 1.21.9
 			s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y,
 				new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+			//#else
+			//$ s.mouseClicked(x, y, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+			//#endif
 			PClientFabric.LOG.info("devshot click -> {}", name(mc.screen));
 		}
 		// Arama kutusu: modüller açılınca metin girişi başlamış olmalı (26.3 SDL).
@@ -468,7 +476,11 @@ public final class DevShots {
 		}
 		// ESC testi: ayarlardan ESC ile çıkınca PClient ana menüsü gelmeli.
 		if (t == 28 && SHOTS.get(i).name.equals("03-settings")) {
+			//#if MC >= 1.21.9
 			mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
+			//#else
+			//$ mc.screen.keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0);
+			//#endif
 			PClientFabric.LOG.info("devshot esc -> {}", name(mc.screen));
 		}
 		if (t == 26 && SHOTS.get(i).name.startsWith("1") && SHOTS.get(i).name.contains("vanilla"))

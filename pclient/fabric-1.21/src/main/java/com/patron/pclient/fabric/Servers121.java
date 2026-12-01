@@ -15,7 +15,9 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.network.chat.Component;
+//#if MC >= 1.21.9
 import net.minecraft.server.network.EventLoopGroupHolder;
+//#endif
 
 /** Minecraft 1.21.11 sunucu kayıtları: ServerData sarmalayıcısı, kayıtlı liste (servers.dat) ve ping'leyici. */
 final class Servers121 {
@@ -94,9 +96,13 @@ final class Servers121 {
 			d.status = Component.empty();
 			PING_POOL.submit(() -> {
 				try {
-					pinger.pingServer(d, () -> {}, () -> d.setState(d.protocol == SharedConstants.getProtocolVersion()
-						? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE),
-						EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+					Runnable done = () -> d.setState(d.protocol == SharedConstants.getProtocolVersion()
+						? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
+					//#if MC >= 1.21.9
+					pinger.pingServer(d, () -> {}, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+					//#else
+					//$ pinger.pingServer(d, () -> {}, done);
+					//#endif
 				} catch (UnknownHostException e) {
 					d.setState(ServerData.State.UNREACHABLE);
 					d.motd = Component.literal(L.t("servers.unknownHost"));

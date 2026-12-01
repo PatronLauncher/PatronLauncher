@@ -8,7 +8,13 @@
 	"license": "AGPL-3.0-only",
 	"icon": "assets/pclient/icon.png",
 	"environment": "client",
-	"entrypoints": { "preLaunch": ["com.patron.pclient.fabric.PClientPreLaunch"], "sodium:config_api_user": ["com.patron.pclient.fabric.SodiumOptions"], "client": ["com.patron.pclient.fabric.PClientFabric"] },
+	"entrypoints": {
+		"preLaunch": ["com.patron.pclient.fabric.PClientPreLaunch"],
+//#if MC >= 1.21.9
+		"sodium:config_api_user": ["com.patron.pclient.fabric.SodiumOptions"],
+//#endif
+		"client": ["com.patron.pclient.fabric.PClientFabric"]
+	},
 	"mixins": ["pclient.mixins.json"],
 	"depends": { "fabricloader": ">=0.20.1", "minecraft": "${minecraft}", "java": ">=${java}", "${resourceLoader}": "*" }
 }

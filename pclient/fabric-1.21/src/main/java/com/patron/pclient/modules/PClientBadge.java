@@ -13,7 +13,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
+//#if MC >= 1.21.9
 import net.minecraft.network.chat.FontDescription;
+//#endif
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -29,7 +31,11 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class PClientBadge extends Module {
 	private static final Style GLYPH = Style.EMPTY
+		//#if MC >= 1.21.9
 		.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("pclient", "badge")))
+		//#else
+		//$ .withFont(Identifier.fromNamespaceAndPath("pclient", "badge"))
+		//#endif
 		.withColor(ChatFormatting.WHITE);
 	private static final int SYNC_TICKS = 20 * 30, MAX_HEAD = 64;
 
@@ -48,7 +54,7 @@ public final class PClientBadge extends Module {
 		}
 		if (ticks++ % SYNC_TICKS != 0) return;
 		List<UUID> players = new ArrayList<>();
-		for (PlayerInfo info : net.getOnlinePlayers()) players.add(info.getProfile().id());
+		for (PlayerInfo info : net.getOnlinePlayers()) players.add(id(info));
 		Presence.sync(mc.player.getUUID(), players);
 	}
 
@@ -59,10 +65,18 @@ public final class PClientBadge extends Module {
 		return player != null && id.equals(player.getUUID()) || Presence.isOnline(id);
 	}
 
+	//#if MC >= 1.21.9
+	private static UUID id(PlayerInfo info) { return info.getProfile().id(); }
+	private static String name(PlayerInfo info) { return info.getProfile().name(); }
+	//#else
+	//$ private static UUID id(PlayerInfo info) { return info.getProfile().getId(); }
+	//$ private static String name(PlayerInfo info) { return info.getProfile().getName(); }
+	//#endif
+
 	private static MutableComponent glyph() { return Component.literal("").setStyle(GLYPH); }
 
 	public static Component tab(PlayerInfo info, Component name) {
-		if (!active() || !isUser(info.getProfile().id())) return name;
+		if (!active() || !isUser(id(info))) return name;
 		return Component.empty().append(glyph()).append(" ").append(name);
 	}
 
@@ -79,8 +93,8 @@ public final class PClientBadge extends Module {
 		if (head.isEmpty()) return message;
 		int at = -1;
 		for (PlayerInfo info : net.getOnlinePlayers()) {
-			if (!isUser(info.getProfile().id())) continue;
-			int found = nameIndex(head, info.getProfile().name());
+			if (!isUser(id(info))) continue;
+			int found = nameIndex(head, name(info));
 			if (found >= 0 && (at < 0 || found < at)) at = found;
 		}
 		return at < 0 ? message : insertAt(message, at);

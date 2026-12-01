@@ -8,9 +8,11 @@ import com.patron.pclient.platform.KeyCodes;
 import com.patron.pclient.platform.Keys;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+//#if MC >= 1.21.9
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//#endif
 import net.minecraft.network.chat.Component;
 
 /**
@@ -95,6 +97,7 @@ public final class HostScreen extends Screen {
 		g.pose().popMatrix();
 	}
 
+	//#if MC >= 1.21.9
 	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
 		return screen.mouseClicked(e.x() / scale, e.y() / scale, KeyCodes.mouseFromGlfw(e.button())) || super.mouseClicked(e, doubleClick);
 	}
@@ -107,10 +110,25 @@ public final class HostScreen extends Screen {
 		return screen.mouseDragged(e.x() / scale, e.y() / scale, KeyCodes.mouseFromGlfw(e.button()), dx / scale, dy / scale) || super.mouseDragged(e, dx, dy);
 	}
 
+	//#else
+	//$ @Override public boolean mouseClicked(double x, double y, int button) {
+	//$ 	return screen.mouseClicked(x / scale, y / scale, KeyCodes.mouseFromGlfw(button)) || super.mouseClicked(x, y, button);
+	//$ }
+	//$
+	//$ @Override public boolean mouseReleased(double x, double y, int button) {
+	//$ 	return screen.mouseReleased(x / scale, y / scale, KeyCodes.mouseFromGlfw(button)) || super.mouseReleased(x, y, button);
+	//$ }
+	//$
+	//$ @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+	//$ 	return screen.mouseDragged(x / scale, y / scale, KeyCodes.mouseFromGlfw(button), dx / scale, dy / scale) || super.mouseDragged(x, y, button, dx, dy);
+	//$ }
+	//#endif
+
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
 		return screen.mouseScrolled(x / scale, y / scale, h, v) || super.mouseScrolled(x, y, h, v);
 	}
 
+	//#if MC >= 1.21.9
 	private static int mods(KeyEvent e) {
 		return (e.hasControlDown() ? Keys.MOD_CONTROL : 0) | (e.hasShiftDown() ? Keys.MOD_SHIFT : 0);
 	}
@@ -124,6 +142,20 @@ public final class HostScreen extends Screen {
 		String s = e.codepointAsString();
 		return !s.isEmpty() && screen.charTyped(s.codePointAt(0), 0) || super.charTyped(e);
 	}
+	//#else
+	//$ /** GLFW değiştirici bitleri: Shift = 1, Ctrl = 2. */
+	//$ private static int mods(int modifiers) {
+	//$ 	return ((modifiers & 2) != 0 ? Keys.MOD_CONTROL : 0) | ((modifiers & 1) != 0 ? Keys.MOD_SHIFT : 0);
+	//$ }
+	//$
+	//$ @Override public boolean keyPressed(int key, int scancode, int modifiers) {
+	//$ 	return screen.keyPressed(KeyCodes.fromGlfw(key), 0, mods(modifiers)) || super.keyPressed(key, scancode, modifiers);
+	//$ }
+	//$
+	//$ @Override public boolean charTyped(char c, int modifiers) {
+	//$ 	return screen.charTyped(c, 0) || super.charTyped(c, modifiers);
+	//$ }
+	//#endif
 
 	@Override public void removed() { screen.removed(); }
 

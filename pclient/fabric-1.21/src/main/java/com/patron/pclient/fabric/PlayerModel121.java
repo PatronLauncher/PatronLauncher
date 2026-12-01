@@ -5,8 +5,10 @@ import com.patron.pclient.platform.Keys;
 import com.patron.pclient.platform.PlayerModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
+//#if MC >= 1.21.9
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+//#endif
 
 /** Ana menüdeki 3D oyuncu modeli: oyunun PlayerSkinWidget'ı; sürükleme vanilla ekranlardaki gibi iletilir. */
 final class PlayerModel121 implements PlayerModel {
@@ -15,13 +17,23 @@ final class PlayerModel121 implements PlayerModel {
 
 	PlayerModel121() {
 		Minecraft mc = Minecraft.getInstance();
+		//#if MC >= 1.21.9
 		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(mc.getGameProfile(), false));
+		//#else
+		//$ widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().lookupInsecure(mc.getGameProfile()));
+		//#endif
 	}
 
-	/** Çekirdeğin düğme kodu (SDL: sol 1) 1.21.11 bileşenine GLFW koduyla (sol 0) verilir. */
-	private static MouseButtonEvent event(double x, double y, int button) {
-		return new MouseButtonEvent(x, y, new MouseButtonInfo(com.patron.pclient.platform.KeyCodes.mouseToGlfw(button), 0));
+	/** Çekirdeğin düğme kodu (SDL: sol 1) oyunun bileşenine GLFW koduyla (sol 0) verilir. */
+	private static int glfw(int button) {
+		return com.patron.pclient.platform.KeyCodes.mouseToGlfw(button);
 	}
+
+	//#if MC >= 1.21.9
+	private static MouseButtonEvent event(double x, double y, int button) {
+		return new MouseButtonEvent(x, y, new MouseButtonInfo(glfw(button), 0));
+	}
+	//#endif
 
 	/** Ekranın sabit ölçeği (çekirdek koordinatı × k = arayüz koordinatı); fare olayları da bununla çevrilir. */
 	private float k = 1f;
@@ -41,18 +53,30 @@ final class PlayerModel121 implements PlayerModel {
 	}
 
 	@Override public boolean mouseClicked(double x, double y, int button) {
+		//#if MC >= 1.21.9
 		boolean hit = widget.mouseClicked(event(x * k, y * k, button), false);
+		//#else
+		//$ boolean hit = widget.mouseClicked(x * k, y * k, glfw(button));
+		//#endif
 		if (hit && button == Keys.MOUSE_LEFT) dragging = true;
 		return hit;
 	}
 
 	@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+		//#if MC >= 1.21.9
 		return dragging && button == Keys.MOUSE_LEFT && widget.mouseDragged(event(x * k, y * k, button), dx * k, dy * k);
+		//#else
+		//$ return dragging && button == Keys.MOUSE_LEFT && widget.mouseDragged(x * k, y * k, glfw(button), dx * k, dy * k);
+		//#endif
 	}
 
 	@Override public boolean mouseReleased(double x, double y, int button) {
 		if (button != Keys.MOUSE_LEFT || !dragging) return false;
 		dragging = false;
+		//#if MC >= 1.21.9
 		return widget.mouseReleased(event(x * k, y * k, button));
+		//#else
+		//$ return widget.mouseReleased(x * k, y * k, glfw(button));
+		//#endif
 	}
 }
