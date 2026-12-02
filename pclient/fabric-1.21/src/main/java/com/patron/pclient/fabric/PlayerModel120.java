@@ -17,8 +17,8 @@
 //$  * modeli skin dokusuyla 3D çizilir ve sürükleyerek döndürülür (yatayda serbest, dikeyde sınırlı).
 //$  */
 //$ final class PlayerModel120 implements PlayerModel {
-//$ 	/** Önden, hafif yukarıdan iki ışık. */
-//$ 	private static final org.joml.Vector3f LIGHT_0 = new org.joml.Vector3f(0.3f, 0.5f, 1f).normalize(), LIGHT_1 = new org.joml.Vector3f(-0.3f, 0.5f, 1f).normalize();
+//$ 	/** Tek yön, iki ışık: Unshaded her normali bu yöne çevirdiğinden her yüz tam aydınlanır. */
+//$ 	private static final org.joml.Vector3f LIGHT_0 = new org.joml.Vector3f(0f, 0f, 1f), LIGHT_1 = new org.joml.Vector3f(0f, 0f, 1f);
 //$ 	/** Son oluşturulan model (yalnızca DevShots döndürme testi için). */
 //$ 	static PlayerModel120 last;
 //$
@@ -32,9 +32,8 @@
 //$ 	private boolean dragging;
 //$
 //$ 	/**
-//$ 	 * Işıklar izleyicinin önünden gelir (görünüm uzayında sabit): model hangi açıya dönerse dönsün izleyiciye bakan
-//$ 	 * yüz aydınlıktır. Envanter ışıkları ve modelle dönen ışıklar bazı açılarda modeli karartıyordu (dört açıda
-//$ 	 * ölçüldü: 0, 90, 180, 270 derece).
+//$ 	 * Gölgesiz görünüm: ışıklar ve (Unshaded ile) her yüzün normali aynı yöne bakar; model her açıda düz ve parlak
+//$ 	 * görünür. Yönlü ışıkta açıya göre yüzler kararıyordu (0, 90, 180, 270 derecede ölçüldü).
 //$ 	 */
 //$ 	private static void lights() {
 //$ 		com.mojang.blaze3d.systems.RenderSystem.setShaderLights(LIGHT_0, LIGHT_1);
@@ -83,7 +82,7 @@
 //$ 		pose.pushPose();
 //$ 		pose.scale(1f, 1f, -1f);
 //$ 		pose.translate(0, -1.5, 0);
-//$ 		var buffer = raw.bufferSource().getBuffer(model.renderType(skin));
+//$ 		var buffer = new Unshaded(raw.bufferSource().getBuffer(model.renderType(skin)));
 //$ 		model.renderToBuffer(pose, buffer, 15728880, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
 //$ 		pose.popPose();
 //$ 		raw.flush();
@@ -91,6 +90,26 @@
 //$ 		com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 //$ 		Lighting.setupFor3DItems();
 //$ 		pose.popPose();
+//$ 	}
+//$
+//$ 	/**
+//$ 	 * Gölgesiz çizim: her yüzün normali ışığa çevrilir, böylece model hangi açıdan bakılırsa bakılsın her yüzü
+//$ 	 * tam parlaklıkta görünür (ışık yönüne göre değişen gölge yok).
+//$ 	 */
+//$ 	private static final class Unshaded implements com.mojang.blaze3d.vertex.VertexConsumer {
+//$ 		private final com.mojang.blaze3d.vertex.VertexConsumer out;
+//$
+//$ 		Unshaded(com.mojang.blaze3d.vertex.VertexConsumer out) { this.out = out; }
+//$
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer vertex(double x, double y, double z) { out.vertex(x, y, z); return this; }
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) { out.color(r, g, b, a); return this; }
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer uv(float u, float v) { out.uv(u, v); return this; }
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer overlayCoords(int u, int v) { out.overlayCoords(u, v); return this; }
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer uv2(int u, int v) { out.uv2(u, v); return this; }
+//$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer normal(float x, float y, float z) { out.normal(LIGHT_0.x(), LIGHT_0.y(), LIGHT_0.z()); return this; }
+//$ 		@Override public void endVertex() { out.endVertex(); }
+//$ 		@Override public void defaultColor(int r, int g, int b, int a) { out.defaultColor(r, g, b, a); }
+//$ 		@Override public void unsetDefaultColor() { out.unsetDefaultColor(); }
 //$ 	}
 //$
 //$ 	@Override public boolean mouseClicked(double mx, double my, int button) {
