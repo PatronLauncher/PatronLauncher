@@ -17,6 +17,15 @@
 //$  * modeli skin dokusuyla 3D çizilir ve sürükleyerek döndürülür (yatayda serbest, dikeyde sınırlı).
 //$  */
 //$ final class PlayerModel120 implements PlayerModel {
+//$ 	/** Envanterdeki oyuncu ışıkları (Lighting.setupForEntityInInventory ile aynı yönler). */
+//$ 	private static final org.joml.Vector3f LIGHT_0 = new org.joml.Vector3f(0.2f, -1f, -1f).normalize(), LIGHT_1 = new org.joml.Vector3f(-0.2f, -1f, 0f).normalize();
+//$ 	/** Son oluşturulan model (yalnızca DevShots döndürme testi için). */
+//$ 	static PlayerModel120 last;
+//$
+//$ 	PlayerModel120() { last = this; }
+//$
+//$ 	void devRotate(float y) { rotationY = y; }
+//$
 //$ 	private net.minecraft.client.model.PlayerModel<?> wide, slim;
 //$ 	private float rotationX = -5f, rotationY = 30f;
 //$ 	private int x, y, w, h;
@@ -59,7 +68,10 @@
 //$ 		pose.mulPose(Axis.XP.rotationDegrees(rotationX));
 //$ 		pose.translate(0, 1.0625, 0);
 //$ 		pose.mulPose(Axis.YP.rotationDegrees(rotationY));
-//$ 		Lighting.setupForEntityInInventory();
+//$ 		// Işıklar modelle birlikte döner: hangi açıdan bakılırsa bakılsın model önden görüldüğü gibi aydınlanır
+//$ 		// (sabit ışıkta döndürülen yüz gölgede kalıyordu).
+//$ 		var turn = new org.joml.Quaternionf().rotateX((float) Math.toRadians(rotationX)).rotateY((float) Math.toRadians(rotationY));
+//$ 		com.mojang.blaze3d.systems.RenderSystem.setShaderLights(turn.transform(new org.joml.Vector3f(LIGHT_0)), turn.transform(new org.joml.Vector3f(LIGHT_1)));
 //$ 		pose.pushPose();
 //$ 		pose.scale(1f, 1f, -1f);
 //$ 		pose.translate(0, -1.5, 0);

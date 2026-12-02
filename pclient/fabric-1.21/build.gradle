@@ -81,6 +81,8 @@ loom {
 			programArgs "--width", "1280", "--height", "720"
 			// Geliştirme: gradle runClient -Pdevshots=<klasör> ekran görüntülerini otomatik alır.
 			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
+			// -Pdevwarm: launcher'ın hazır bekleyen (gizli) oyununu taklit eder; DevShots "SHOW" gönderip açılış işaretini dener.
+			if (project.hasProperty('devwarm')) vmArg "-Dpclient.warm=true"
 		}
 	}
 }

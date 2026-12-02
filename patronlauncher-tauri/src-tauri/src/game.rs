@@ -711,7 +711,17 @@ fn log_reader(
     ready: Option<(Notify, Arc<std::sync::atomic::AtomicBool>)>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        for line in BufReader::new(stream).lines().map_while(|line| line.ok()) {
+        // Satırlar bayt olarak okunur: Java 17 çıktıyı Windows kod sayfasıyla yazabilir ve UTF-8 olmayan tek bir
+        // satır okumayı durdurmamalı (aksi halde açılış işareti kaçar, boru dolunca oyun da takılabilir).
+        let mut input = BufReader::new(stream);
+        let mut bytes = Vec::new();
+        loop {
+            bytes.clear();
+            match std::io::BufRead::read_until(&mut input, b'\n', &mut bytes) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            let line = String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']).to_string();
             if let Some((notify, seen)) = &ready
                 && line.contains(READY_MARKER)
                 && !seen.swap(true, std::sync::atomic::Ordering::Relaxed)
@@ -753,6 +763,26 @@ pub fn java_status(root: &Path, custom: &str, version: &Version) -> Result<runti
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Java 17 (Minecraft 1.20.x) Türkçe Windows'ta çıktıyı Windows-1254 ile yazar; UTF-8 olmayan bir satırda
+    /// okuyucu durursa ardından gelen açılış işareti hiç görülmez ve "Oyun açılıyor" bildirimi kapanmaz.
+    #[test]
+    fn output_reader_survives_non_utf8_lines() {
+        let dir = std::env::temp_dir().join(format!("patronlauncher-log-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("game.log");
+        let file = Arc::new(Mutex::new(fs::File::create(&path).unwrap()));
+        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+        let sink = seen.clone();
+        let notify: Notify = Arc::new(move |s: String| sink.lock().unwrap().push(s));
+        let output: &[u8] = b"PClient 1.2.0 haz\xfdr (63 mod\xfcl)\n[INFO]: PCLIENT_READY PClient 1.2.0 a\xe7\xfdld\xfd\n";
+        let reader = log_reader(std::io::Cursor::new(output.to_vec()), file, "0".into(), Some((notify, Arc::default())));
+        reader.join().unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1, "açılış işareti görülmeli");
+        let written = fs::read_to_string(&path).unwrap();
+        assert!(written.contains("PClient 1.2.0 haz") && written.contains("PCLIENT_READY"), "{written}");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn fabric_launch_disables_fabric_gui() {

@@ -40,7 +40,14 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
   // Kaldırma onayı bekleyen sürüm ve kaldırma sonrası bilgi.
   const [removing, setRemoving] = useState<Release | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeText] = useState("");
+  // Bilgi satırı birkaç saniye sonra ya da yeni bir işlemde kendiliğinden kaybolur.
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const setNotice = (text: string) => {
+    setNoticeText(text);
+    window.clearTimeout(noticeTimer.current);
+    if (text) noticeTimer.current = window.setTimeout(() => setNoticeText(""), 6000);
+  };
   // Yeni seçilen kart kısa bir "seçildi" animasyonu oynatır.
   const [picked, setPicked] = useState("");
   const pickTimer = useRef<number | undefined>(undefined);
@@ -50,7 +57,10 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
       .catch((e) => setError(String(e)));
   useEffect(() => {
     void load();
-    return () => window.clearTimeout(pickTimer.current);
+    return () => {
+      window.clearTimeout(pickTimer.current);
+      window.clearTimeout(noticeTimer.current);
+    };
   }, []);
   // Kurulum bitince "Kurulu" durumu yenilenir.
   useEffect(() => {
@@ -63,6 +73,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
       .then((list) => {
         setReleases(list);
         setError("");
+        setNotice("");
         setPicked(minecraft);
         window.clearTimeout(pickTimer.current);
         pickTimer.current = window.setTimeout(() => setPicked(""), 900);
@@ -71,6 +82,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
   const setPerformance = async (r: Release, install: boolean) => {
     setWorking(r.minecraft);
     setError("");
+    setNotice("");
     try {
       setReleases(await invoke<Release[]>("pclient_performance", { version: r.minecraft, install }));
     } catch (e) {
@@ -101,6 +113,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
     }
   };
   const install = async (r: Release) => {
+    setNotice("");
     if (!r.selected) await select(r.minecraft);
     if (!(await ensurePerformanceChoice())) return;
     announceLaunch("install");
@@ -149,7 +162,8 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
       )}
       <div className="pc-edition-grid">
         {ready.map((r, i) => {
-          const perf = r.performance === "installed";
+          // Performans modları sürümün kendisiyle birlikte anlamlı: kurulmamış sürümde anahtar kapalı ve pasif.
+          const perf = r.installed && r.performance === "installed";
           return (
             <article
               key={r.minecraft}
@@ -176,8 +190,8 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                 className={"pc-edition-perf" + (perf ? " on" : "")}
                 role="switch"
                 aria-checked={perf}
-                disabled={!free || working === r.minecraft}
-                title={t("Sodium, Lithium gibi FPS artıran modlar")}
+                disabled={!free || !r.installed || working === r.minecraft}
+                title={r.installed ? t("Sodium, Lithium gibi FPS artıran modlar") : t("Önce sürümü kur")}
                 onClick={(e) => inside(e, () => void setPerformance(r, !perf))}
               >
                 <PcIcon name="bolt" />

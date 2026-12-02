@@ -412,6 +412,25 @@ public final class DevShots {
 
 	private static int worldAt = -1;
 
+	private static int warmTicks;
+
+	/** Hazır oyun testi: gizli açılan oyuna launcher gibi "SHOW" gönderir; ardından açılış işareti günlükte olmalı. */
+	private static void warmCheck(Minecraft mc) {
+		int t = ++warmTicks;
+		if (t == 200) {
+			//#if MC >= 1.21.9
+			long handle = mc.getWindow().handle();
+			//#else
+			//$ long handle = mc.getWindow().getWindow();
+			//#endif
+			PClientFabric.LOG.info("devcheck warm gizli={} ekran={} pencere görünür={}", com.patron.pclient.platform.WarmStart.hidden(), name(mc.screen),
+				org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(handle, org.lwjgl.glfw.GLFW.GLFW_VISIBLE));
+			com.patron.pclient.platform.WarmStart.handle("SHOW");
+		}
+		if (t == 260) PClientFabric.LOG.info("devcheck warm gösterildi gizli={} ekran={}", com.patron.pclient.platform.WarmStart.hidden(), name(mc.screen));
+		if (t == 270) mc.stop();
+	}
+
 	/** Günlükte ekranın adı; barındırılan çekirdek ekranlar kendi adıyla yazılır (referans günlükleriyle karşılaştırma için). */
 	private static String name(Screen s) {
 		if (s == null) return "null";
@@ -457,6 +476,10 @@ public final class DevShots {
 	public static void tick() {
 		if (DIR == null) return;
 		Minecraft mc = Minecraft.getInstance();
+		if (Boolean.getBoolean(com.patron.pclient.platform.WarmStart.PROPERTY)) {
+			warmCheck(mc);
+			return;
+		}
 		// Pencere arka plana düşerse oyun duraklamasın (oyun içi çekimler duraklatma menüsüne dönüşüyordu).
 		mc.options.pauseOnLostFocus = false;
 		if (tick < 0) {
@@ -545,6 +568,10 @@ public final class DevShots {
 				PClientFabric.LOG.error("devshot hesap menüsü", e);
 			}
 		}
+		//#if MC < 1.20.2
+		//$ // Döndürülmüş modelde gölge kalmamalı (ışık modelle döner).
+		//$ if (t == 20 && SHOTS.get(i).name.equals("52-title-profile") && PlayerModel120.last != null) PlayerModel120.last.devRotate(150f);
+		//#endif
 		if (t == 25) {
 			PClientFabric.LOG.info("devshot user -> {}", mc.getUser().getName());
 			String name = SHOTS.get(i).name + ".png";

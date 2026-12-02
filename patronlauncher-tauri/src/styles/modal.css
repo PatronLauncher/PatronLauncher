@@ -1,0 +1,71 @@
+/* Açılır pencereler (Modal): arka plan yumuşakça kararır, pencere hafif büyüyerek kayar ve vurgu renginde kısa bir
+   parıltı verir; üst kenardan bir ışık geçer, içerik sırayla belirir. Kapanırken küçülerek kaybolur. */
+dialog.ui-modal {
+  animation: ui-modal-in 0.46s cubic-bezier(0.2, 1.15, 0.32, 1) both, ui-modal-glow 1.1s ease-out both;
+}
+/* Üst kenardan geçen ışık (temanın arka planına dokunmadan ayrı katman). */
+dialog.ui-modal::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 85%, #fff), transparent);
+  pointer-events: none;
+  transform: translateX(-110%);
+  animation: ui-modal-sheen 1.2s 0.15s ease-in-out both;
+}
+dialog.ui-modal::backdrop {
+  backdrop-filter: blur(6px);
+  animation: ui-modal-backdrop 0.32s ease both;
+}
+dialog.ui-modal > * {
+  animation: ui-modal-item 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+dialog.ui-modal > :nth-child(1) { animation-delay: 0.05s; }
+dialog.ui-modal > :nth-child(2) { animation-delay: 0.1s; }
+dialog.ui-modal > :nth-child(3) { animation-delay: 0.15s; }
+dialog.ui-modal > :nth-child(n + 4) { animation-delay: 0.2s; }
+dialog.ui-modal.closing {
+  animation: ui-modal-out 0.2s ease-in both;
+}
+dialog.ui-modal.closing::backdrop {
+  animation: ui-modal-backdrop-out 0.2s ease-in both;
+}
+/* Ayarlar çekmecesi kendi kayma animasyonunu kullanır. */
+.appearance-drawer-host dialog.ui-modal::before { display: none; }
+.appearance-drawer-host dialog.ui-modal > * { animation: none; }
+@keyframes ui-modal-in {
+  from { opacity: 0; transform: translateY(22px) scale(0.93); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-modal-glow {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 0%, transparent), 0 10px 30px rgba(0, 0, 0, 0.2); }
+  35% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 65%, transparent), 0 0 60px color-mix(in srgb, var(--c) 35%, transparent), 0 26px 70px rgba(0, 0, 0, 0.5); }
+  100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 18%, transparent), 0 0 30px color-mix(in srgb, var(--c) 10%, transparent), 0 26px 70px rgba(0, 0, 0, 0.5); }
+}
+@keyframes ui-modal-sheen {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(240%); }
+}
+@keyframes ui-modal-item {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-modal-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-modal-out {
+  to { opacity: 0; transform: translateY(10px) scale(0.95); }
+}
+@keyframes ui-modal-backdrop-out {
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.ui-modal,
+  dialog.ui-modal > *,
+  dialog.ui-modal::backdrop,
+  dialog.ui-modal::before { animation: none !important; }
+}
