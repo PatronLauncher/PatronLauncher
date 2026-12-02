@@ -17,8 +17,8 @@
 //$  * modeli skin dokusuyla 3D çizilir ve sürükleyerek döndürülür (yatayda serbest, dikeyde sınırlı).
 //$  */
 //$ final class PlayerModel120 implements PlayerModel {
-//$ 	/** Envanterdeki oyuncu ışıkları (Lighting.setupForEntityInInventory ile aynı yönler). */
-//$ 	private static final org.joml.Vector3f LIGHT_0 = new org.joml.Vector3f(0.2f, -1f, -1f).normalize(), LIGHT_1 = new org.joml.Vector3f(-0.2f, -1f, 0f).normalize();
+//$ 	/** Önden, hafif yukarıdan iki ışık. */
+//$ 	private static final org.joml.Vector3f LIGHT_0 = new org.joml.Vector3f(0.3f, 0.5f, 1f).normalize(), LIGHT_1 = new org.joml.Vector3f(-0.3f, 0.5f, 1f).normalize();
 //$ 	/** Son oluşturulan model (yalnızca DevShots döndürme testi için). */
 //$ 	static PlayerModel120 last;
 //$
@@ -30,6 +30,15 @@
 //$ 	private float rotationX = -5f, rotationY = 30f;
 //$ 	private int x, y, w, h;
 //$ 	private boolean dragging;
+//$
+//$ 	/**
+//$ 	 * Işıklar izleyicinin önünden gelir (görünüm uzayında sabit): model hangi açıya dönerse dönsün izleyiciye bakan
+//$ 	 * yüz aydınlıktır. Envanter ışıkları ve modelle dönen ışıklar bazı açılarda modeli karartıyordu (dört açıda
+//$ 	 * ölçüldü: 0, 90, 180, 270 derece).
+//$ 	 */
+//$ 	private static void lights() {
+//$ 		com.mojang.blaze3d.systems.RenderSystem.setShaderLights(LIGHT_0, LIGHT_1);
+//$ 	}
 //$
 //$ 	private net.minecraft.client.model.PlayerModel<?> model(boolean slimArms) {
 //$ 		var models = Minecraft.getInstance().getEntityModels();
@@ -70,8 +79,7 @@
 //$ 		pose.mulPose(Axis.YP.rotationDegrees(rotationY));
 //$ 		// Işıklar modelle birlikte döner: hangi açıdan bakılırsa bakılsın model önden görüldüğü gibi aydınlanır
 //$ 		// (sabit ışıkta döndürülen yüz gölgede kalıyordu).
-//$ 		var turn = new org.joml.Quaternionf().rotateX((float) Math.toRadians(rotationX)).rotateY((float) Math.toRadians(rotationY));
-//$ 		com.mojang.blaze3d.systems.RenderSystem.setShaderLights(turn.transform(new org.joml.Vector3f(LIGHT_0)), turn.transform(new org.joml.Vector3f(LIGHT_1)));
+//$ 		lights();
 //$ 		pose.pushPose();
 //$ 		pose.scale(1f, 1f, -1f);
 //$ 		pose.translate(0, -1.5, 0);
@@ -79,6 +87,8 @@
 //$ 		model.renderToBuffer(pose, buffer, 15728880, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
 //$ 		pose.popPose();
 //$ 		raw.flush();
+//$ 		// Model ekranın önünde (z=100) çizilir; derinlik temizlenmezse sonra çizilen ipucu yazısı modelin arkasında kalır.
+//$ 		com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 //$ 		Lighting.setupFor3DItems();
 //$ 		pose.popPose();
 //$ 	}

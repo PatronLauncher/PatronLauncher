@@ -1471,6 +1471,14 @@ pub struct PClientRemoved {
 pub async fn pclient_remove(version: String) -> Result<PClientRemoved, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = crate::model::data_root();
+        // Arka planda hazır bekleyen oyun bu sürümün dosyalarını açık tutar (Windows silmeye izin vermez, ilk
+        // deneme başarısız oluyordu): önce kapatılır ve kapanması beklenir.
+        let warm_here = crate::warm::current_key().is_some_and(|key| key.minecraft == version);
+        if warm_here || crate::warm::preparing() {
+            crate::warm::interrupt();
+            crate::warm::discard_and_wait();
+            crate::warm::wait_idle(std::time::Duration::from_secs(10), &std::sync::atomic::AtomicBool::new(false));
+        }
         let kept_for = crate::pclient::remove(&root, &version)?;
         Ok::<_, anyhow::Error>(PClientRemoved { releases: crate::pclient::releases(&root), kept_for })
     })

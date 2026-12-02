@@ -1,6 +1,8 @@
 /* Açılır pencereler (Modal): arka plan yumuşakça kararır, pencere hafif büyüyerek kayar ve vurgu renginde kısa bir
    parıltı verir; üst kenardan bir ışık geçer, içerik sırayla belirir. Kapanırken küçülerek kaybolur. */
 dialog.ui-modal {
+  /* Üst kenardaki ışık katmanı pencereden taşar; yatay kaydırma çubuğu oluşmasın. */
+  overflow-x: hidden;
   animation: ui-modal-in 0.46s cubic-bezier(0.2, 1.15, 0.32, 1) both, ui-modal-glow 1.1s ease-out both;
 }
 /* Üst kenardan geçen ışık (temanın arka planına dokunmadan ayrı katman). */

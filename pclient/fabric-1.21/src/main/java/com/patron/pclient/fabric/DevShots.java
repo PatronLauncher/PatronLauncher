@@ -570,7 +570,11 @@ public final class DevShots {
 		}
 		//#if MC < 1.20.2
 		//$ // Döndürülmüş modelde gölge kalmamalı (ışık modelle döner).
-		//$ if (t == 20 && SHOTS.get(i).name.equals("52-title-profile") && PlayerModel120.last != null) PlayerModel120.last.devRotate(150f);
+		//$ if (SHOTS.get(i).name.equals("52-title-profile") && PlayerModel120.last != null) {
+		//$ 	// Model dört açıda da aydınlık olmalı (0, 90, 180, 270 derece).
+		//$ 	if (t == 4 || t == 9 || t == 14 || t == 19) PlayerModel120.last.devRotate((t - 4) / 5 * 90f);
+		//$ 	if (t == 7 || t == 12 || t == 17 || t == 22) grab("52-rot" + ((t - 7) / 5 * 90) + ".png", msg -> {});
+		//$ }
 		//#endif
 		if (t == 25) {
 			PClientFabric.LOG.info("devshot user -> {}", mc.getUser().getName());
