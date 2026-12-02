@@ -1,0 +1,93 @@
+//#if MC < 1.20.2
+//$ package com.patron.pclient.fabric;
+//$
+//$ import com.mojang.authlib.minecraft.MinecraftProfileTexture;
+//$ import com.mojang.blaze3d.platform.Lighting;
+//$ import com.mojang.math.Axis;
+//$ import com.patron.pclient.platform.Gfx;
+//$ import com.patron.pclient.platform.Keys;
+//$ import com.patron.pclient.platform.PlayerModel;
+//$ import net.minecraft.client.Minecraft;
+//$ import net.minecraft.client.model.geom.ModelLayers;
+//$ import net.minecraft.client.renderer.texture.OverlayTexture;
+//$ import net.minecraft.client.resources.DefaultPlayerSkin;
+//$
+//$ /**
+//$  * 1.20.2 öncesi ana menü oyuncu modeli. Oyunun PlayerSkinWidget'ı henüz yoktu; aynı çizim burada yapılır: oyuncu
+//$  * modeli skin dokusuyla 3D çizilir ve sürükleyerek döndürülür (yatayda serbest, dikeyde sınırlı).
+//$  */
+//$ final class PlayerModel120 implements PlayerModel {
+//$ 	private net.minecraft.client.model.PlayerModel<?> wide, slim;
+//$ 	private float rotationX = -5f, rotationY = 30f;
+//$ 	private int x, y, w, h;
+//$ 	private boolean dragging;
+//$
+//$ 	private net.minecraft.client.model.PlayerModel<?> model(boolean slimArms) {
+//$ 		var models = Minecraft.getInstance().getEntityModels();
+//$ 		if (slimArms) {
+//$ 			if (slim == null) slim = new net.minecraft.client.model.PlayerModel<>(models.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+//$ 			return slim;
+//$ 		}
+//$ 		if (wide == null) wide = new net.minecraft.client.model.PlayerModel<>(models.bakeLayer(ModelLayers.PLAYER), false);
+//$ 		return wide;
+//$ 	}
+//$
+//$ 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
+//$ 		this.x = x;
+//$ 		this.y = y;
+//$ 		this.w = w;
+//$ 		this.h = h;
+//$ 		if (w <= 0 || h <= 0) return;
+//$ 		Minecraft mc = Minecraft.getInstance();
+//$ 		var profile = mc.getUser().getGameProfile();
+//$ 		var skin = mc.getSkinManager().getInsecureSkinLocation(profile);
+//$ 		var info = mc.getSkinManager().getInsecureSkinInformation(profile).get(MinecraftProfileTexture.Type.SKIN);
+//$ 		boolean slimArms = info != null ? "slim".equals(info.getMetadata("model")) : "slim".equals(DefaultPlayerSkin.getSkinModelName(profile.getId()));
+//$ 		var model = model(slimArms);
+//$ 		model.setAllVisible(true);
+//$ 		model.young = false;
+//$ 		var raw = Gfx121.raw(g);
+//$ 		raw.flush();
+//$ 		var pose = raw.pose();
+//$ 		pose.pushPose();
+//$ 		// PlayerSkinWidget (1.20.2) ile aynı yerleşim: ayak alanın altında, boy alanın yüksekliği kadar.
+//$ 		pose.translate(x + w / 2.0, y + h, 100.0);
+//$ 		float scale = h / 2.125f;
+//$ 		pose.scale(scale, scale, scale);
+//$ 		pose.translate(0, -0.0625, 0);
+//$ 		pose.translate(0, -1.0625, 0);
+//$ 		pose.mulPose(Axis.XP.rotationDegrees(rotationX));
+//$ 		pose.translate(0, 1.0625, 0);
+//$ 		pose.mulPose(Axis.YP.rotationDegrees(rotationY));
+//$ 		Lighting.setupForEntityInInventory();
+//$ 		pose.pushPose();
+//$ 		pose.scale(1f, 1f, -1f);
+//$ 		pose.translate(0, -1.5, 0);
+//$ 		var buffer = raw.bufferSource().getBuffer(model.renderType(skin));
+//$ 		model.renderToBuffer(pose, buffer, 15728880, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
+//$ 		pose.popPose();
+//$ 		raw.flush();
+//$ 		Lighting.setupFor3DItems();
+//$ 		pose.popPose();
+//$ 	}
+//$
+//$ 	@Override public boolean mouseClicked(double mx, double my, int button) {
+//$ 		boolean hit = w > 0 && h > 0 && mx >= x && mx < x + w && my >= y && my < y + h;
+//$ 		if (hit && button == Keys.MOUSE_LEFT) dragging = true;
+//$ 		return hit;
+//$ 	}
+//$
+//$ 	@Override public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+//$ 		if (!dragging || button != Keys.MOUSE_LEFT) return false;
+//$ 		rotationX = Math.max(-50f, Math.min(50f, rotationX - (float) dy * 2.5f));
+//$ 		rotationY += (float) dx * 2.5f;
+//$ 		return true;
+//$ 	}
+//$
+//$ 	@Override public boolean mouseReleased(double mx, double my, int button) {
+//$ 		if (button != Keys.MOUSE_LEFT || !dragging) return false;
+//$ 		dragging = false;
+//$ 		return true;
+//$ 	}
+//$ }
+//#endif

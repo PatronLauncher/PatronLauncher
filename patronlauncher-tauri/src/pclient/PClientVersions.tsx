@@ -185,17 +185,18 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                 <i aria-hidden="true" />
               </button>
               <footer>
-                {!r.selected ? (
+                {/* Kurulu olmayan sürüm tek adımda seçilip kurulur; kurulu olan seçilir, seçili olan onarılır. */}
+                {!r.installed ? (
+                  <button className="pc-edition-pick install" disabled={!free} onClick={(e) => inside(e, () => void install(r))}>
+                    <PcIcon name="download" /> {t("Bu sürümü kur")}
+                  </button>
+                ) : !r.selected ? (
                   <button className="pc-edition-pick" disabled={!free} onClick={(e) => inside(e, () => pick(r))}>
                     {t("Bu sürümü seç")}
                   </button>
                 ) : (
-                  <button
-                    className={r.installed ? "pc-edition-pick ghost" : "pc-server-join"}
-                    disabled={!free}
-                    onClick={(e) => inside(e, () => void install(r))}
-                  >
-                    {r.installed ? t("Onar / güncelle") : t("Kur")}
+                  <button className="pc-edition-pick ghost" disabled={!free} onClick={(e) => inside(e, () => void install(r))}>
+                    {t("Onar / güncelle")}
                   </button>
                 )}
                 {r.installed && (

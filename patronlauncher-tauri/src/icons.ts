@@ -18,6 +18,7 @@ export const paths = {
   memory:
     "<rect x='3' y='7' width='18' height='10' rx='2'/><path d='M7 7v10M11 7v10M15 7v10M6 17v3M18 17v3M6 4v3M18 4v3'/>",
   java: "<path d='M5 10h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M9 3c-1 1.5 1 2 0 4M13 3c-1 1.5 1 2 0 4'/>",
+  check: "<path d='M5 12.5l4.5 4.5L19 7.5'/>",
   rocket:
     "<path d='M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11l4 4M14.5 4.5C17 2 21 3 21 3s1 4-1.5 6.5L13 16l-5-5zM8 11H4l3-4h5M13 16v4l4-3v-5'/>",
   globe:

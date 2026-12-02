@@ -30,4 +30,20 @@
 @keyframes java-spin{to{transform:rotate(360deg)}}
 @keyframes java-shine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 @keyframes java-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
-@media (prefers-reduced-motion:reduce){.java-prompt,.java-prompt *,.java-prompt::backdrop{animation:none!important}}
+/* Ayarlar'daki Java bölümü: pencereyle aynı görünüm, yan yana simge ve metin. */
+.java-card{position:relative;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start;margin-top:12px;padding:22px 22px 16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));border-radius:18px;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--c) 16%,var(--panel)) 0%,var(--panel) 60%)}
+.java-card.missing{border-color:color-mix(in srgb,var(--c) 60%,transparent);box-shadow:0 0 40px color-mix(in srgb,var(--c) 18%,transparent)}
+.java-card-glow{position:absolute;inset:-60% auto auto -20%;width:70%;height:120%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 30%,transparent),transparent);opacity:.5;pointer-events:none;animation:java-breathe 3.2s ease-in-out infinite}
+.java-card .java-prompt-icon{width:68px;height:68px;margin:4px 0 0}
+.java-card .java-prompt-icon .i{width:34px;height:34px}
+.java-card.ready .java-prompt-icon{color:var(--green);background:color-mix(in srgb,var(--green) 14%,var(--panel2));animation:none}
+.java-card.ready .java-prompt-kicker{color:var(--green)}
+.java-card-body{position:relative;min-width:0}
+.java-card h3{margin:0 0 6px;font-size:20px;line-height:1.2}
+.java-card .java-prompt-text{margin:0 0 14px;max-width:none}
+.java-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+.java-card-actions .java-prompt-main{min-width:220px}
+.java-card .btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.java-card .java-prompt-foot{margin-top:10px}
+@media (max-width:640px){.java-card{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.java-prompt,.java-prompt *,.java-prompt::backdrop,.java-card,.java-card *{animation:none!important}}

@@ -190,10 +190,9 @@ public final class InterfaceModules {
 			return out != null ? out : message;
 		}
 
+		/** Kendi mesajı (adı gönderen kısmında) anılma sayılmaz; kural çekirdekte (ChatNames). */
 		private boolean mentionsMe(String text) {
-			String me = Minecraft.getInstance().getUser().getName();
-			if (me == null || me.isEmpty() || text.startsWith("<" + me + ">")) return false;
-			return text.toLowerCase(Locale.ROOT).contains(me.toLowerCase(Locale.ROOT));
+			return com.patron.pclient.util.ChatNames.mentions(text, Minecraft.getInstance().getUser().getName());
 		}
 	}
 

@@ -362,7 +362,7 @@ public final class Game121 implements Game {
 		//#if MC >= 1.20.2
 		return new PlayerModel121();
 		//#else
-		//$ return new PlayerModelFlat();
+		//$ return new PlayerModel120();
 		//#endif
 	}
 

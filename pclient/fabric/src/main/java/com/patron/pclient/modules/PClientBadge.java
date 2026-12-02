@@ -31,7 +31,7 @@ public final class PClientBadge extends Module {
 	private static final Style GLYPH = Style.EMPTY
 		.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("pclient", "badge")))
 		.withColor(ChatFormatting.WHITE);
-	private static final int SYNC_TICKS = 20 * 30, MAX_HEAD = 64;
+	private static final int SYNC_TICKS = 20 * 30;
 
 	private int ticks;
 
@@ -87,25 +87,10 @@ public final class PClientBadge extends Module {
 	}
 
 	/** Gönderen kısmı: "[Rütbe] Ad: mesaj", "<Ad> mesaj", "Ad » mesaj". Ayraç yoksa sohbet mesajı sayılmaz. */
-	public static String head(String text) {
-		int limit = Math.min(text.length(), MAX_HEAD);
-		for (int i = 0; i < limit; i++) {
-			char c = text.charAt(i);
-			boolean clock = c == ':' && i + 1 < text.length() && Character.isDigit(text.charAt(i + 1));
-			if (!clock && (c == ':' || c == '»' || c == '>' || c == '➤' || c == '➥' || c == '▶')) return text.substring(0, i + 1);
-		}
-		return "";
-	}
+	public static String head(String text) { return com.patron.pclient.util.ChatNames.head(text); }
 
-	public static int nameIndex(String head, String name) {
-		for (int i = head.indexOf(name); i >= 0; i = head.indexOf(name, i + 1)) {
-			int end = i + name.length();
-			if ((i == 0 || !nameChar(head.charAt(i - 1))) && (end == head.length() || !nameChar(head.charAt(end)))) return i;
-		}
-		return -1;
-	}
+	public static int nameIndex(String head, String name) { return com.patron.pclient.util.ChatNames.nameIndex(head, name); }
 
-	private static boolean nameChar(char c) { return c == '_' || Character.isLetterOrDigit(c); }
 
 	/** Renkleri ve tıklama olaylarını koruyarak logoyu verilen karakterin önüne ekler. */
 	public static Component insertAt(Component message, int at) {

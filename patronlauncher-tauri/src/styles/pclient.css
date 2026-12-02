@@ -2500,6 +2500,17 @@ main.pc-main.is-home {
   transition: filter 0.15s, background 0.2s;
 }
 .pc-edition-pick:hover:not(:disabled) { filter: brightness(1.25); }
+/* Kurulu olmayan sürüm: kırmızı, simgeli "kur" düğmesi. */
+.pc-edition-pick.install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--pc-red) 70%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc-red) 85%, #000), color-mix(in srgb, var(--pc-red) 55%, #000));
+  color: #fff;
+}
+.pc-edition-pick.install .pc-i { width: 15px; height: 15px; }
 .pc-edition-pick.ghost { border-color: var(--line); background: rgba(255, 255, 255, 0.04); color: var(--muted); }
 .pc-edition-pick.ghost:hover:not(:disabled) { color: var(--text); }
 .pc-edition-pick:disabled { opacity: 0.45; cursor: default; }

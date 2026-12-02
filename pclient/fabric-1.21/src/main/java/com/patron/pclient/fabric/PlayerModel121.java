@@ -1,5 +1,5 @@
 //#if MC >= 1.20.2
-// PlayerSkinWidget 1.20.2'de geldi; öncesinde PlayerModelFlat.
+// PlayerSkinWidget 1.20.2'de geldi; öncesinde PlayerModel120 aynı çizimi kendisi yapar.
 package com.patron.pclient.fabric;
 
 import com.patron.pclient.platform.Gfx;

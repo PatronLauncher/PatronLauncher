@@ -8,7 +8,7 @@ import Icon from "./Icon";
 export const ORACLE_JAVA_URL = "https://www.oracle.com/java/technologies/downloads/";
 
 /** "Java 25 indiriliyor: 120 / 206 dosya" → yüzde. */
-function percent(status: string): number | null {
+export function javaPercent(status: string): number | null {
   const m = status.match(/(\d+) \/ (\d+) dosya/);
   return m && Number(m[2]) > 0 ? Math.round((Number(m[1]) / Number(m[2])) * 100) : null;
 }
@@ -21,7 +21,7 @@ export default function JavaPrompt({ s, run, close }: { s: Snapshot; run: Run; c
   const ref = useRef<HTMLDialogElement>(null);
   const missing = s.java_status?.kind === "missing" ? s.java_status : null;
   const installing = s.busy && /^Java|Mojang|Eclipse/.test(s.status);
-  const progress = installing ? percent(s.status) : null;
+  const progress = installing ? javaPercent(s.status) : null;
   useEffect(() => {
     ref.current?.showModal();
   }, []);
