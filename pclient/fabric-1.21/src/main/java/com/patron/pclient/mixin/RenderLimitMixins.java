@@ -88,7 +88,12 @@ public final class RenderLimitMixins {
 	@Mixin(PlayerTabOverlay.class)
 	public abstract static class TabList {
 		@Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true)
+		//#if MC >= 1.20
 		private void pclient$ping(GuiGraphics g, int width, int x, int y, PlayerInfo info, CallbackInfo ci) {
+		//#else
+		//$ private void pclient$ping(com.mojang.blaze3d.vertex.PoseStack pose, int width, int x, int y, PlayerInfo info, CallbackInfo ci) {
+		//$ 	GuiGraphics g = GuiGraphics.of(pose);
+		//#endif
 			if (InterfaceModules.TabPing.draw(g, width, x, y, info)) ci.cancel();
 		}
 

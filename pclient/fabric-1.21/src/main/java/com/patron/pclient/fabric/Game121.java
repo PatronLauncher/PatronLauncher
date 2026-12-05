@@ -93,11 +93,15 @@ public final class Game121 implements Game {
 		//$ return glfw >= 0 && InputConstants.isKeyDown(mc().getWindow().getWindow(), glfw);
 		//#endif
 	}
-	@Override public String keyName(int key) { return InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(key)).getDisplayName().getString(); }
+	@Override public String keyName(int key) {
+		String name = InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(key)).getDisplayName().getString();
+		// Eski sürümler harf tuşlarını küçük harfle adlandırır ("w"); her sürümde aynı görünsün.
+		return name.length() == 1 ? name.toUpperCase(java.util.Locale.ROOT) : name;
+	}
 	@Override public void execute(Runnable task) { mc().execute(task); }
 	@Override public void openUri(String uri) { Util.getPlatform().openUri(URI.create(uri)); }
 	@Override public void openPath(Path path) {
-		//#if MC >= 1.20.3
+		//#if MC >= 1.20.5
 		Util.getPlatform().openPath(path);
 		//#else
 		//$ Util.getPlatform().openFile(path.toFile());
@@ -177,9 +181,9 @@ public final class Game121 implements Game {
 		//$ boolean local = mc().isLocalServer();
 		//$ mc().level.disconnect();
 		//#endif
-		//#if MC >= 1.20.3 && MC < 1.21.6
+		//#if MC >= 1.20.5 && MC < 1.21.6
 		//$ var saving = new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel"));
-		//#elif MC < 1.20.3
+		//#elif MC < 1.20.5
 		//$ var saving = new net.minecraft.client.gui.screens.GenericDirtMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel"));
 		//#endif
 		//#if MC >= 1.20.2 && MC < 1.21.6
@@ -210,8 +214,10 @@ public final class Game121 implements Game {
 	private static void startConnecting(net.minecraft.client.gui.screens.Screen parent, ServerAddress address, ServerData data) {
 		//#if MC >= 1.20.5
 		ConnectScreen.startConnecting(parent, mc(), address, data, false, null);
-		//#else
+		//#elif MC >= 1.20
 		//$ ConnectScreen.startConnecting(parent, mc(), address, data, false);
+		//#else
+		//$ ConnectScreen.startConnecting(parent, mc(), address, data);
 		//#endif
 	}
 
@@ -253,7 +259,7 @@ public final class Game121 implements Game {
 				List<WorldInfo> out = new ArrayList<>();
 				for (LevelSummary w : sorted) {
 					var icon = w.getIcon();
-					//#if MC >= 1.20.3
+					//#if MC >= 1.20.5
 					boolean cheats = w.hasCommands(), playable = w.primaryActionActive() && !w.isLocked(), deletable = w.canDelete();
 					//#else
 					//$ boolean cheats = w.hasCheats(), playable = !w.isDisabled() && !w.isLocked(), deletable = !w.isLocked();
@@ -272,8 +278,10 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void openWorld(String id, ScreenRef parent) {
-		//#if MC >= 1.20.3
+		//#if MC >= 1.20.5
 		mc().createWorldOpenFlows().openWorld(id, () -> mc().setScreen(Screens121.unwrap(parent)));
+		//#elif MC >= 1.20.3
+		//$ mc().createWorldOpenFlows().checkForBackupAndLoad(id, () -> mc().setScreen(Screens121.unwrap(parent)));
 		//#else
 		//$ mc().createWorldOpenFlows().loadLevel(Screens121.unwrap(parent), id);
 		//#endif

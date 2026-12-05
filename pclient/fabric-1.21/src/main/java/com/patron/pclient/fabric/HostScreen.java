@@ -110,7 +110,12 @@ public final class HostScreen extends Screen {
 		//#endif
 	}
 
+	//#if MC >= 1.20
 	@Override public void render(GuiGraphics g, int mx, int my, float delta) {
+	//#else
+	//$ @Override public void render(com.mojang.blaze3d.vertex.PoseStack pose, int mx, int my, float delta) {
+	//$ 	GuiGraphics g = GuiGraphics.of(pose);
+	//#endif
 		//#if MC < 1.21.6
 		//$ // 1.21.6 öncesi arka planı oyun değil Screen.render çizer; super.render çağrılmadığı için burada.
 		//$ drawBackground(g, delta);

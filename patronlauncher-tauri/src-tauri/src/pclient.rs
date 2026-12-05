@@ -32,7 +32,9 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.21.8", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.4", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.1", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "1.20.4", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.20.1", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "1.19.4", loader: FABRIC_LOADER, ready: true },
 ];
 pub const PROFILE_NAME: &str = "PClient";
 /// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
@@ -46,7 +48,9 @@ const JAR_1_21_11: &[u8] = include_bytes!("../resources/pclient/1.21.11/PClient.
 const JAR_1_21_8: &[u8] = include_bytes!("../resources/pclient/1.21.8/PClient.jar");
 const JAR_1_21_4: &[u8] = include_bytes!("../resources/pclient/1.21.4/PClient.jar");
 const JAR_1_21_1: &[u8] = include_bytes!("../resources/pclient/1.21.1/PClient.jar");
+const JAR_1_20_4: &[u8] = include_bytes!("../resources/pclient/1.20.4/PClient.jar");
 const JAR_1_20_1: &[u8] = include_bytes!("../resources/pclient/1.20.1/PClient.jar");
+const JAR_1_19_4: &[u8] = include_bytes!("../resources/pclient/1.19.4/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
 
 /// Minecraft sürümü için derlenmiş PClient; o sürüm için PClient yoksa None.
@@ -57,7 +61,9 @@ fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
         "1.21.8" => Some(JAR_1_21_8),
         "1.21.4" => Some(JAR_1_21_4),
         "1.21.1" => Some(JAR_1_21_1),
+        "1.20.4" => Some(JAR_1_20_4),
         "1.20.1" => Some(JAR_1_20_1),
+        "1.19.4" => Some(JAR_1_19_4),
         _ => None,
     }
 }
@@ -846,7 +852,9 @@ mod tests {
         assert_eq!(minecraft_range(jar_for("1.21.8").unwrap()), "~1.21.8");
         assert_eq!(minecraft_range(jar_for("1.21.4").unwrap()), "~1.21.4");
         assert_eq!(minecraft_range(jar_for("1.21.1").unwrap()), "~1.21.1");
+        assert_eq!(minecraft_range(jar_for("1.20.4").unwrap()), "~1.20.4");
         assert_eq!(minecraft_range(jar_for("1.20.1").unwrap()), "~1.20.1");
+        assert_eq!(minecraft_range(jar_for("1.19.4").unwrap()), "~1.19.4");
         assert!(jar_for("26.2").is_none());
         for r in RELEASES {
             assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);

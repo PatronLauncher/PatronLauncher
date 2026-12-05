@@ -16,13 +16,23 @@
 //$ 	@Unique private boolean pclient$scaled;
 //$
 //$ 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
+//#if MC >= 1.20
 //$ 	private void pclient$start(GuiGraphics graphics, CallbackInfo ci) {
+//#else
+//$ 	private void pclient$start(com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
+//$ 		GuiGraphics graphics = GuiGraphics.of(pose);
+//#endif
 //$ 		if (InterfaceModules.BossBar.hidden()) ci.cancel();
 //$ 		else pclient$scaled = InterfaceModules.BossBar.begin(graphics);
 //$ 	}
 //$
 //$ 	@Inject(method = "render", at = @At("RETURN"))
+//#if MC >= 1.20
 //$ 	private void pclient$end(GuiGraphics graphics, CallbackInfo ci) {
+//#else
+//$ 	private void pclient$end(com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
+//$ 		GuiGraphics graphics = GuiGraphics.of(pose);
+//#endif
 //$ 		if (pclient$scaled) com.patron.pclient.fabric.Pose2D.pop(graphics);
 //$ 		pclient$scaled = false;
 //$ 	}

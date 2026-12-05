@@ -49,7 +49,7 @@ final class Servers121 {
 			data.ip = address;
 		}
 
-		//#if MC >= 1.20.3
+		//#if MC >= 1.20.5
 		@Override public State state() { return State.valueOf(data.state().name()); }
 		@Override public void resetPing() { data.setState(ServerData.State.INITIAL); }
 		//#else
@@ -101,7 +101,7 @@ final class Servers121 {
 
 		@Override public void ping(ServerEntry entry) {
 			ServerData d = data(entry);
-			//#if MC >= 1.20.3
+			//#if MC >= 1.20.5
 			if (d.state() != ServerData.State.INITIAL) return;
 			d.setState(ServerData.State.PINGING);
 			//#else
@@ -113,13 +113,13 @@ final class Servers121 {
 			d.status = Component.empty();
 			PING_POOL.submit(() -> {
 				try {
-					//#if MC >= 1.20.3
+					//#if MC >= 1.20.5
 					Runnable done = () -> d.setState(d.protocol == SharedConstants.getProtocolVersion()
 						? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
 					//#endif
 					//#if MC >= 1.21.9
 					pinger.pingServer(d, () -> {}, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
-					//#elif MC >= 1.20.3
+					//#elif MC >= 1.20.5
 					//$ pinger.pingServer(d, () -> {}, done);
 					//#else
 					//$ pinger.pingServer(d, () -> {});
@@ -135,7 +135,7 @@ final class Servers121 {
 		}
 
 		private static void unreachable(ServerData d) {
-			//#if MC >= 1.20.3
+			//#if MC >= 1.20.5
 			d.setState(ServerData.State.UNREACHABLE);
 			//#else
 			//$ d.ping = -1L;
