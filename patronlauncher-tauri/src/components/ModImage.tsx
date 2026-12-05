@@ -20,7 +20,7 @@ export function allowedImage(src: string) {
         (u.hostname === "github.com" &&
           u.pathname.split("/").includes("assets")) ||
         (u.hostname === "patronlauncher.net" &&
-          u.pathname.startsWith("/api/servers/banner-")))
+          (u.pathname.startsWith("/api/servers/banner-") || u.pathname === "/api/social/gif/media")))
     );
   } catch {
     return false;

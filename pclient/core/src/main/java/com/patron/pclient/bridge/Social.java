@@ -92,17 +92,53 @@ public final class Social {
 
 		@Override public String toString() { return "Person[" + "id=" + id + ", " + "username=" + username + ", " + "display=" + display + ", " + "presence=" + presence + ", " + "blocked=" + blocked + ", " + "muted=" + muted + "]"; }
 	}
+	/** Yanıtlanan mesajın kısa alıntısı (silindiyse metin boş gelir). */
+	public static final class Quote {
+		private final long id;
+		private final String from;
+		private final String body;
+		private final boolean deleted;
+
+		public Quote(long id, String from, String body, boolean deleted) {
+			this.id = id;
+			this.from = from;
+			this.body = body;
+			this.deleted = deleted;
+		}
+
+		public long id() { return id; }
+
+		public String from() { return from; }
+
+		public String body() { return body; }
+
+		public boolean deleted() { return deleted; }
+
+		public boolean mine() { return "me".equals(from); }
+	}
+
 	public static final class Message {
 		private final long id;
 		private final String from;
 		private final String body;
 		private final long at;
+		private final boolean deleted;
+		private final Quote reply;
+		/** GIF mesajında görselin adresi (sitenin GIF vekili üzerinden); değilse null. */
+		private final String gifUrl;
 
 		public Message(long id, String from, String body, long at) {
+			this(id, from, body, at, false, null, null);
+		}
+
+		public Message(long id, String from, String body, long at, boolean deleted, Quote reply, String gifUrl) {
 			this.id = id;
 			this.from = from;
 			this.body = body;
 			this.at = at;
+			this.deleted = deleted;
+			this.reply = reply;
+			this.gifUrl = gifUrl;
 		}
 
 		public long id() { return id; }
@@ -112,6 +148,15 @@ public final class Social {
 		public String body() { return body; }
 
 		public long at() { return at; }
+
+		public boolean deleted() { return deleted; }
+
+		public Quote reply() { return reply; }
+
+		public String gifUrl() { return gifUrl; }
+
+		/** Silinmiş hali: metin ve GIF boşalır, alıntı kalır. */
+		public Message asDeleted() { return new Message(id, from, "", at, true, reply, null); }
 
 		@Override public boolean equals(Object o) {
 			if (this == o) return true;
@@ -171,6 +216,12 @@ public final class Social {
 	private static volatile boolean canSend, iBlocked, signedIn = true, live, started;
 	private static volatile String dmPolicy = "friends", presencePolicy = "friends", friendPolicy = "everyone";
 	private static volatile long seq;
+	/** Yanıtlanan mesaj (yazma kutusunun üstünde gösterilir); yoksa null. */
+	private static volatile Message replyTo;
+	/** Görülmemiş sistem bildirimleri (uyarı, mesaj yasağı, şikâyet sonucu). */
+	private static volatile List<Notice> notices = Lists.of();
+	/** Süren mesaj yasağının bitişi (saniye); yoksa 0. */
+	private static volatile long mutedUntil;
 	/** Arkadaşlar ekranı açıkken gelen mesajlar sohbete ayrıca yazılmaz. */
 	public static volatile boolean screenOpen;
 
@@ -182,6 +233,12 @@ public final class Social {
 	public static List<Person> blocked() { return blocked; }
 	public static List<Chat> chats() { return chats; }
 	public static List<Message> messages() { return messages; }
+	public static Message replyTo() { return replyTo; }
+	public static void reply(Message m) { replyTo = m == null || m.deleted() ? null : m; }
+	public static List<Notice> notices() { return notices; }
+	public static long mutedUntil() { return mutedUntil; }
+	/** Panelden verilen mesaj yasağı sürüyor mu. */
+	public static boolean muted() { return mutedUntil * 1000 > System.currentTimeMillis(); }
 	public static String active() { return active; }
 	public static String activeDisplay() { return activeDisplay; }
 	public static boolean canSend() { return canSend; }
@@ -240,7 +297,7 @@ public final class Social {
 	private static String errorText(Throwable t) {
 		String m = Bridge.message(t);
 		if (m == null) return L.t("account.launcher");
-		for (String code : new String[] { "NOT_FOUND", "SELF", "BLOCKED", "ALREADY_FRIENDS", "REQUESTS_CLOSED", "DM_CLOSED", "RATE_LIMITED" })
+		for (String code : new String[] { "NOT_FOUND", "SELF", "BLOCKED", "ALREADY_FRIENDS", "REQUESTS_CLOSED", "DM_CLOSED", "RATE_LIMITED", "ALREADY", "DELETED", "MUTED" })
 			if (m.contains(code)) return L.t("friends.err." + code);
 		return L.t("friends.err.generic");
 	}
@@ -255,6 +312,8 @@ public final class Social {
 		}
 		return new Presence(p.has("online") && p.get("online").getAsBoolean(), null, null);
 	}
+
+	private static String orEmpty(String s) { return s == null ? "" : s; }
 
 	private static boolean bool(JsonObject o, String key) {
 		JsonElement e = o.get(key);
@@ -292,7 +351,8 @@ public final class Social {
 				String preview = "";
 				if (last != null && !last.isJsonNull()) {
 					JsonObject l = last.getAsJsonObject();
-					preview = ("me".equals(str(l, "from")) ? L.t("friends.you") + ": " : "") + str(l, "body");
+					String body = bool(l, "deleted") ? L.t("friends.deleted") : l.has("gif") && !l.get("gif").isJsonNull() ? "GIF" : orEmpty(str(l, "body"));
+					preview = ("me".equals(str(l, "from")) ? L.t("friends.you") + ": " : "") + body;
 				}
 				out.add(new Chat(str(c, "username"), str(c, "displayUsername"), preview, c.get("unread").getAsInt(), bool(c, "muted")));
 			}
@@ -313,6 +373,8 @@ public final class Social {
 		refreshFriends();
 		refreshChats();
 		refreshPrivacy();
+		refreshNotices();
+		refreshGifsEnabled();
 	}
 
 	/** Sohbetten çıkıp konuşma listesine döner. */
@@ -320,12 +382,14 @@ public final class Social {
 		active = null;
 		activeDisplay = null;
 		messages = Lists.of();
+		replyTo = null;
 	}
 
 	public static void open(String username) {
 		active = username;
 		activeDisplay = username;
 		messages = Lists.of();
+		replyTo = null;
 		call("GET", "/api/social/messages?with=" + username, null).thenAccept(json -> {
 			JsonObject o = json.getAsJsonObject();
 			List<Message> out = new ArrayList<>();
@@ -348,7 +412,16 @@ public final class Social {
 	}
 
 	private static Message message(JsonObject m) {
-		return new Message(m.get("id").getAsLong(), str(m, "from"), str(m, "body"), m.get("at").getAsLong());
+		Quote reply = null;
+		JsonElement r = m.get("reply");
+		if (r != null && r.isJsonObject()) {
+			JsonObject q = r.getAsJsonObject();
+			reply = new Quote(q.get("id").getAsLong(), str(q, "from"), orEmpty(str(q, "body")), bool(q, "deleted"));
+		}
+		String gif = null;
+		JsonElement g = m.get("gif");
+		if (g != null && g.isJsonObject()) gif = str(g.getAsJsonObject(), "src");
+		return new Message(m.get("id").getAsLong(), str(m, "from"), orEmpty(str(m, "body")), m.get("at").getAsLong(), bool(m, "deleted"), reply, gif);
 	}
 
 	public static void send(String body) {
@@ -357,11 +430,213 @@ public final class Social {
 		JsonObject b = new JsonObject();
 		b.addProperty("to", to);
 		b.addProperty("body", body);
+		Message quoted = replyTo;
+		if (quoted != null) b.addProperty("replyTo", quoted.id());
+		replyTo = null;
+		post(to, b);
+	}
+
+	// --- GIF (sitenin vekili: arama ve görseller sitemizden geçer, oyuncunun adresi sağlayıcıya gitmez) ---
+
+	public static final class Gif {
+		private final String url, preview;
+		private final int w, h;
+
+		public Gif(String url, String preview, int w, int h) {
+			this.url = url;
+			this.preview = preview;
+			this.w = w;
+			this.h = h;
+		}
+
+		/** Sağlayıcının adresi (gönderirken siteye verilir; site doğrular). */
+		public String url() { return url; }
+
+		/** Önizleme: sitenin vekil adresi. */
+		public String preview() { return preview; }
+
+		public int w() { return w; }
+
+		public int h() { return h; }
+	}
+
+	private static volatile List<Gif> gifs = Lists.of();
+	private static volatile boolean gifsEnabled, gifsLoading;
+	private static volatile int gifSeq;
+
+	public static List<Gif> gifs() { return gifs; }
+	public static boolean gifsEnabled() { return gifsEnabled; }
+	public static boolean gifsLoading() { return gifsLoading; }
+
+	/** Sitede GIF açık mı (anahtar tanımlı mı); sağlayıcıya istek gitmez. */
+	public static void refreshGifsEnabled() {
+		call("GET", "/api/social/gif?probe=1", null).thenAccept(json -> gifsEnabled = bool(json.getAsJsonObject(), "enabled")).exceptionally(t -> null);
+	}
+
+	/** Boş arama popüler GIF'leri getirir. */
+	public static void searchGifs(String q) {
+		int seq = ++gifSeq;
+		gifsLoading = true;
+		gifs = Lists.of();
+		String lang = L.t("friends.gifLocale");
+		String path = "/api/social/gif?locale=" + ("en".equals(lang) ? "en" : "tr") + "&q=" + urlEncode(q == null ? "" : q);
+		call("GET", path, null).thenAccept(json -> {
+			if (seq != gifSeq) return;
+			gifs = parseGifs(json.getAsJsonObject());
+			gifsLoading = false;
+		}).exceptionally(t -> {
+			if (seq == gifSeq) gifsLoading = false;
+			return null;
+		});
+	}
+
+	private static String urlEncode(String s) {
+		try {
+			return java.net.URLEncoder.encode(s, "UTF-8");
+		} catch (java.io.UnsupportedEncodingException e) {
+			return "";
+		}
+	}
+
+	static List<Gif> parseGifs(JsonObject o) {
+		List<Gif> out = new ArrayList<>();
+		JsonElement arr = o.get("items");
+		if (arr != null && arr.isJsonArray()) for (JsonElement e : arr.getAsJsonArray()) {
+			JsonObject g = e.getAsJsonObject();
+			String url = str(g, "url"), preview = str(g, "preview");
+			if (url == null || preview == null) continue;
+			out.add(new Gif(url, preview, g.has("w") ? g.get("w").getAsInt() : 1, g.has("h") ? g.get("h").getAsInt() : 1));
+		}
+		return Lists.copyOf(out);
+	}
+
+	/** Seçilen GIF'i açık sohbete gönderir (yanıtlanan mesaj varsa onunla). */
+	public static void sendGif(Gif gif) {
+		String to = active;
+		if (to == null || gif == null) return;
+		JsonObject b = new JsonObject();
+		b.addProperty("to", to);
+		JsonObject g = new JsonObject();
+		g.addProperty("url", gif.url());
+		g.addProperty("w", gif.w());
+		g.addProperty("h", gif.h());
+		b.add("gif", g);
+		Message quoted = replyTo;
+		if (quoted != null) b.addProperty("replyTo", quoted.id());
+		replyTo = null;
+		post(to, b);
+	}
+
+	private static void post(String to, JsonObject b) {
 		call("POST", "/api/social/messages", b).thenAccept(json -> addMessage(to, message(json.getAsJsonObject().getAsJsonObject("message"))))
 			.exceptionally(t -> {
 				note = errorText(t);
+				String m = Bridge.message(t);
+				if (m != null && m.contains("MUTED")) refreshNotices();
 				return null;
 			});
+	}
+
+	/** Kendi mesajını iki taraftan da siler (metin kalıcı olarak boşaltılır). */
+	public static void unsend(long id) {
+		JsonObject b = new JsonObject();
+		b.addProperty("id", id);
+		call("POST", "/api/social/unsend", b).thenRun(() -> markDeleted(id)).exceptionally(t -> {
+			note = errorText(t);
+			return null;
+		});
+	}
+
+	/**
+	 * Mesajı yetkililere bildirir. Yalnızca bu mesaj ve çevresindeki en fazla 10+10 mesaj (aynı iki kişi) o anki haliyle
+	 * gider; mesaj kutusunun geri kalanı paylaşılmaz.
+	 */
+	public static void report(long id, String reason, String text) {
+		JsonObject b = new JsonObject();
+		b.addProperty("messageId", id);
+		b.addProperty("reason", reason);
+		if (!Strings.isBlank(text)) b.addProperty("note", text.trim());
+		call("POST", "/api/social/report", b).thenRun(() -> note = L.t("friends.reportDone")).exceptionally(t -> {
+			note = errorText(t);
+			return null;
+		});
+	}
+
+	public static void copyText(String text) {
+		Platform.game().execute(() -> Platform.game().setClipboard(text));
+		note = L.t("friends.textCopied");
+	}
+
+	private static synchronized void markDeleted(long id) {
+		List<Message> next = new ArrayList<>(messages.size());
+		boolean changed = false;
+		for (Message m : messages) {
+			if (m.id() == id && !m.deleted()) {
+				next.add(m.asDeleted());
+				changed = true;
+			} else if (m.reply() != null && m.reply().id() == id && !m.reply().deleted()) {
+				Quote q = m.reply();
+				next.add(new Message(m.id(), m.from(), m.body(), m.at(), m.deleted(), new Quote(q.id(), q.from(), "", true), m.gifUrl()));
+				changed = true;
+			} else next.add(m);
+		}
+		if (changed) messages = Lists.copyOf(next);
+		Message r = replyTo;
+		if (r != null && r.id() == id) replyTo = null;
+	}
+
+	// --- Sistem bildirimleri ---
+
+	public static final class Notice {
+		private final String id;
+		private final String kind;
+		private final String body;
+		private final long until;
+
+		public Notice(String id, String kind, String body, long until) {
+			this.id = id;
+			this.kind = kind;
+			this.body = body;
+			this.until = until;
+		}
+
+		public String id() { return id; }
+
+		/** warn | mute | report_done */
+		public String kind() { return kind; }
+
+		public String body() { return body; }
+
+		public long until() { return until; }
+	}
+
+	public static void refreshNotices() {
+		call("GET", "/api/social/notices", null).thenAccept(json -> {
+			JsonObject o = json.getAsJsonObject();
+			JsonElement mu = o.get("mutedUntil");
+			mutedUntil = mu == null || mu.isJsonNull() ? 0 : mu.getAsLong();
+			List<Notice> out = new ArrayList<>();
+			JsonElement arr = o.get("notices");
+			if (arr != null && arr.isJsonArray()) for (JsonElement e : arr.getAsJsonArray()) {
+				JsonObject n = e.getAsJsonObject();
+				JsonElement u = n.get("until");
+				out.add(new Notice(str(n, "id"), str(n, "kind"), str(n, "body"), u == null || u.isJsonNull() ? 0 : u.getAsLong()));
+			}
+			notices = Lists.copyOf(out);
+			if (muted()) replyTo = null;
+		}).exceptionally(t -> null);
+	}
+
+	/** Bildirimi görüldü sayar ve listeden kaldırır. */
+	public static void dismissNotice(String id) {
+		List<Notice> next = new ArrayList<>(notices);
+		next.removeIf(n -> n.id().equals(id));
+		notices = Lists.copyOf(next);
+		JsonObject b = new JsonObject();
+		JsonArray ids = new JsonArray();
+		ids.add(new com.google.gson.JsonPrimitive(id));
+		b.add("ids", ids);
+		call("POST", "/api/social/notices", b).exceptionally(t -> null);
 	}
 
 	private static synchronized void addMessage(String with, Message m) {
@@ -494,6 +769,14 @@ public final class Social {
 				if (!m.mine() && !screenOpen && !muted) notifyChat(with, m.body());
 			} break;
 			case "read": refreshChats(); break;
+			case "message-deleted": {
+				String with = str(ev, "with");
+				JsonElement id = ev.get("id");
+				if (id == null || id.isJsonNull()) return;
+				if (with != null && with.equals(active)) markDeleted(id.getAsLong());
+				refreshChats();
+			} break;
+			case "notice": refreshNotices(); break;
 			case "friends": case "presence": {
 				refreshFriends();
 				if ("friends".equals(type) && active != null) open(active);

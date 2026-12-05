@@ -34,7 +34,10 @@ pub fn allowed(src: &str) -> bool {
                     | "user-images.githubusercontent.com",
                 ) => true,
                 // Sunucu banner'ları: yalnızca sitenin onaylı banner adresi.
-                Some("patronlauncher.net") => u.path().starts_with("/api/servers/banner-"),
+                // Sunucu banner'ları ve sohbet GIF'leri: yalnızca sitenin kendi adresleri (GIF'ler sitenin vekilinden).
+                Some("patronlauncher.net") => {
+                    u.path().starts_with("/api/servers/banner-") || u.path() == "/api/social/gif/media"
+                }
                 Some("github.com") => u
                     .path_segments()
                     .is_some_and(|mut s| s.any(|x| x == "assets")),
@@ -175,6 +178,9 @@ mod tests {
         }
         assert!(allowed("https://github.com/user/repo/assets/1234"));
         assert!(allowed("https://i.imgur.com/a.gif"));
+        assert!(allowed("https://patronlauncher.net/api/social/gif/media?u=https%3A%2F%2Fstatic.klipy.com%2Fa.gif"));
+        assert!(!allowed("https://patronlauncher.net/api/social/gif/medias"));
+        assert!(!allowed("https://patronlauncher.net/api/account"));
         assert!(validate("image/png", b"<svg onload='bad()'/>").is_err());
         let mut c = std::io::Cursor::new(Vec::new());
         image::DynamicImage::new_rgba8(2, 2)

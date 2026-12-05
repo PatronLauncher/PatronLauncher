@@ -60,8 +60,63 @@ select.so-field option { background: #141720; }
 .so-msg p { margin: 0; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, 0.07); white-space: pre-wrap; overflow-wrap: anywhere; }
 .so-msg.me p { border-radius: 14px 14px 4px 14px; background: var(--so-red); color: #fff; }
 .so-msg time { margin: 3px 4px 0; color: var(--so-muted); font-size: 11px; }
+.so-bubble { display: flex; align-items: center; gap: 2px; max-width: 100%; }
+.so-msg.me .so-bubble { flex-direction: row-reverse; }
+.so-bubble > p { min-width: 0; }
+.so-msg-more { width: 26px; height: 26px; opacity: 0; transition: opacity 0.12s; }
+.so-msg:hover .so-msg-more, .so-msg:focus-within .so-msg-more { opacity: 1; }
+.so-msg.gone p { font-style: italic; color: var(--so-muted); background: transparent; border: 1px dashed var(--so-line); }
+.so-quote { display: block; max-width: 100%; margin: 0 0 3px; padding: 3px 8px; border: 0; border-left: 2px solid var(--so-red); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--so-muted); font: inherit; font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.so-quote b { color: #eef0f5; font-weight: 600; }
+.so-quote.gone { font-style: italic; }
+.so-replybar { display: flex; align-items: center; gap: 8px; margin: 0 10px; padding: 4px 4px 4px 10px; border-left: 2px solid var(--so-red); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--so-muted); font-size: 12.5px; }
+.so-replybar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 12px 8px; padding: 10px 12px; border: 1px solid var(--so-line); border-radius: 12px; background: rgba(255, 255, 255, 0.04); font-size: 13px; animation: so-in 0.2s ease-out; }
+.so-notice > span { flex: 1; min-width: 0; }
+.so-notice b { display: block; font-weight: 600; }
+.so-notice small { display: block; margin-top: 2px; color: var(--so-muted); overflow-wrap: anywhere; }
+.so-notice.warn { border-color: rgba(250, 82, 101, 0.45); background: rgba(250, 82, 101, 0.08); color: #ffd0d6; }
+.so-notice.mute { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+.so-report blockquote.so-quote { margin: 14px 0 0; cursor: default; }
+.so-reasons { display: grid; gap: 2px; margin: 12px 0 10px; }
+.so-reasons label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
+.so-reasons label:hover, .so-reasons label.on { background: rgba(255, 255, 255, 0.06); }
+.so-reasons input { accent-color: var(--so-red); }
+.so-report textarea { width: 100%; resize: none; }
+.so-report-err { color: #ff8a98 !important; }
 .so-composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px; border-top: 1px solid var(--so-line); }
 .so-composer textarea { resize: none; max-height: 140px; }
+.so-composer { position: relative; }
+.so-draft { position: relative; flex: 1; min-width: 0; display: flex; }
+.so-draft textarea { flex: 1; padding-right: 76px; }
+.so-pick { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 2px; }
+.so-pick-btn { display: grid; place-items: center; height: 28px; min-width: 28px; padding: 0 5px; border-radius: 8px; color: var(--so-muted); transition: background .15s, color .15s; }
+.so-pick-btn:hover, .so-pick-btn[aria-expanded="true"] { background: rgba(255,255,255,.08); color: var(--so-text, #fff); }
+.so-pick-btn.gif { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; }
+.so-picker { position: absolute; right: 10px; bottom: calc(100% - 4px); z-index: 30; display: flex; flex-direction: column; width: min(340px, calc(100% - 20px)); height: min(340px, 60vh);
+  border: 1px solid var(--so-line); border-radius: 14px; background: rgba(18,20,28,.98); box-shadow: 0 20px 50px rgba(0,0,0,.55); overflow: hidden; animation: so-pop .16s cubic-bezier(.2,.8,.2,1); transform-origin: bottom right; }
+@keyframes so-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.so-picker-tabs { display: flex; gap: 4px; padding: 7px 7px 0; }
+.so-picker-tabs button { padding: 5px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--so-muted); }
+.so-picker-tabs button[aria-selected="true"] { background: rgba(255,255,255,.08); color: var(--so-text, #fff); }
+.so-picker-pane { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; padding: 7px; }
+.so-emoji-cats { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.so-emoji-cats button { flex: none; width: 30px; height: 30px; border-radius: 8px; font-size: 17px; opacity: .6; transition: opacity .12s, background .12s; }
+.so-emoji-cats button:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.so-emoji-grid { flex: 1; min-height: 0; overflow-y: auto; }
+.so-emoji-grid h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 5px 4px; background: rgba(18,20,28,.98); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--so-muted); }
+.so-emo-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+.so-emo-row button { aspect-ratio: 1; width: 100%; padding: 0; border-radius: 8px; font-size: 20px; line-height: 1; transition: background .1s, transform .1s; }
+.so-emo-row button:hover { background: rgba(255,255,255,.08); transform: scale(1.12); }
+.so-gif-grid { flex: 1; min-height: 0; overflow-y: auto; display: flex; gap: 5px; align-items: flex-start; }
+.so-gif-grid > p { flex: 1; padding: 30px 8px; text-align: center; }
+.so-gif-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.so-gif-col button { display: block; width: 100%; padding: 0; border-radius: 8px; overflow: hidden; background: rgba(255,255,255,.05); transition: box-shadow .12s, transform .12s; }
+.so-gif-col button:hover { transform: scale(1.02); box-shadow: 0 0 0 2px var(--so-red); }
+.so-gif-col .mod-proxy-image, .so-gif .mod-proxy-image { display: block; width: 100%; height: 100%; }
+.so-gif-col img, .so-gif img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.so-gif-credit { margin: 0; text-align: right; font-size: 10px; letter-spacing: .04em; color: var(--so-muted); }
+.so-gif { display: block; width: min(240px, 100%); max-height: 220px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.05); }
 .so-cannot { margin: 0; padding: 12px 16px; border-top: 1px solid var(--so-line); }
 /* Simgeler, etiketler, engellenen satırlar */
 .so-ico { flex: none; display: block; }

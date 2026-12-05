@@ -7,11 +7,26 @@ import { usePatronAccount } from "../patronAccount";
 import PatronAccountCard from "./PatronAccountCard";
 import "../styles/social.css";
 import { NameLine, type UserLook } from "../looks";
+import ModImage from "./ModImage";
+import ChatPicker, { type GifPick } from "./ChatPicker";
 
 type Presence = { online: boolean; playing: { version: string | null; server: string | null; since: number } | null } | null;
 type Person = { id: string; username: string; displayUsername: string; look?: UserLook };
 type Friend = Person & { since: number; presence: Presence; blocked: boolean; muted: boolean };
-type Msg = { id: number; from: string; body: string; at: number };
+type Quote = { id: number; from: string; body: string; deleted: boolean };
+type Msg = { id: number; from: string; body: string; at: number; deleted?: boolean; reply?: Quote | null; gif?: { src: string; w: number; h: number } };
+type Notice = { id: string; kind: "warn" | "mute" | "report_done"; body: string | null; until: number | null; createdAt: number };
+/** Bildirme nedenleri (site ile aynı sıra). */
+const REASONS: [string, string][] = [
+  ["spam", msg("Spam veya reklam")],
+  ["harassment", msg("Taciz veya zorbalık")],
+  ["hate", msg("Nefret söylemi")],
+  ["sexual", msg("Cinsel içerik")],
+  ["scam", msg("Dolandırıcılık")],
+  ["threat", msg("Tehdit veya şiddet")],
+  ["personal", msg("Kişisel bilgi paylaşımı")],
+  ["other", msg("Başka bir şey")],
+];
 type Conv = Person & { last: Msg | null; unread: number; muted: boolean };
 type Privacy = { dmPolicy: string; presencePolicy: string; friendPolicy: string };
 
@@ -27,6 +42,9 @@ const ERR: Record<string, string> = {
   REQUESTS_CLOSED: msg("Bu oyuncu arkadaşlık isteği kabul etmiyor."),
   DM_CLOSED: msg("Bu oyuncu senden mesaj kabul etmiyor."),
   RATE_LIMITED: msg("Biraz yavaşla ve yeniden dene."),
+  ALREADY: msg("Bu mesajı zaten bildirdin."),
+  DELETED: msg("Bu mesaj silinmiş."),
+  MUTED: msg("Mesajlaşman ekip tarafından geçici olarak kapatıldı."),
 };
 const errText = (e: unknown) => {
   const code = String(e).replace(/^Error:\s*/, "");
@@ -59,6 +77,11 @@ const PATHS: Record<string, string> = {
   userPlus: "M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6",
   check: "M5 12.5l4.2 4.2L19 7",
   join: "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H3",
+  reply: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 6 6v5",
+  flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM12 8v4M12 16h.01",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
 };
 function Ico({ name, size = 16 }: { name: string; size?: number }) {
   return (
@@ -196,6 +219,73 @@ function ConfirmDialog({ ask, close }: { ask: Ask; close: () => void }) {
   );
 }
 
+/** Mesajı bildirme penceresi: neden, isteğe bağlı not ve ekibin ne göreceğine dair açık bilgi. */
+function ReportDialog({ m, name, close, done }: { m: Msg; name: string; close: () => void; done: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const submit = async () => {
+    if (!reason) return setErr(t("Bir neden seç."));
+    if (reason === "other" && note.trim().length < 5) return setErr(t("“Başka bir şey” için kısa bir açıklama yaz."));
+    setBusy(true);
+    try {
+      await api("POST", "/api/social/report", { messageId: m.id, reason, note: note.trim() || undefined });
+      close();
+      done();
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <dialog
+      ref={ref}
+      className="so-dialog so-report"
+      aria-labelledby="so-report-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <span className="so-dialog-icon">
+        <Ico name="flag" size={22} />
+      </span>
+      <h2 id="so-report-title">{t("Mesajı bildir")}</h2>
+      <p>{t("Ekibimiz yalnızca bu mesajı ve çevresindeki en çok 10 mesajı görür; sohbetinin geri kalanı paylaşılmaz. Bildirimler 90 gün sonra silinir.")}</p>
+      <blockquote className="so-quote">
+        <b>{name}</b> {m.body}
+      </blockquote>
+      <div className="so-reasons" role="radiogroup" aria-label={t("Neden")}>
+        {REASONS.map(([k, label]) => (
+          <label key={k} className={reason === k ? "on" : ""}>
+            <input type="radio" name="reason" value={k} checked={reason === k} onChange={() => setReason(k)} />
+            <span>{t(label)}</span>
+          </label>
+        ))}
+      </div>
+      <textarea className="so-field" rows={2} maxLength={300} value={note} placeholder={t("Not (isteğe bağlı)")} onChange={(e) => setNote(e.target.value)} />
+      {err && <p className="so-report-err" role="alert">{err}</p>}
+      <div className="so-dialog-actions">
+        <button className="so-btn" onClick={close}>
+          {t("Vazgeç")}
+        </button>
+        <button className="so-btn danger" disabled={busy} onClick={() => void submit()}>
+          {t("Bildir")}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 /** Kayan vurgulu seçim (Herkes / Arkadaşlar / Kimse). */
 function Segmented({ value, options, onChange, label }: { value: string; options: [string, string][]; onChange: (v: string) => void; label: string }) {
   const i = Math.max(0, options.findIndex(([v]) => v === value));
@@ -251,6 +341,15 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
   const [iBlocked, setIBlocked] = useState(false);
   const [header, setHeader] = useState<Person | null>(null);
   const [draft, setDraft] = useState("");
+  /** Emoji / GIF seçici (açık sekme) ve sitede GIF'in açık olup olmadığı. */
+  const [picker, setPicker] = useState<"emoji" | "gif" | null>(null);
+  const [gifsOn, setGifsOn] = useState(false);
+  const draftBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    api<{ enabled?: boolean }>("GET", "/api/social/gif?probe=1")
+      .then((r) => setGifsOn(r.enabled === true))
+      .catch(() => setGifsOn(false));
+  }, []);
   const [addName, setAddName] = useState("");
   const [note, setNote] = useState("");
   const [privacy, setPrivacy] = useState<Privacy | null>(null);
@@ -260,6 +359,11 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
   const [unreachable, setUnreachable] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; person: Person } | null>(null);
+  const [msgMenu, setMsgMenu] = useState<{ at: { x: number; y: number }; m: Msg } | null>(null);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [reporting, setReporting] = useState<Msg | null>(null);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [mutedUntil, setMutedUntil] = useState<number | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const activeRef = useRef<string | null>(null);
   activeRef.current = active;
@@ -285,8 +389,18 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
       /* son liste kalır */
     }
   }, []);
+  const loadNotices = useCallback(async () => {
+    try {
+      const r = await api<{ notices: Notice[]; mutedUntil: number | null }>("GET", "/api/social/notices");
+      setNotices(r.notices);
+      setMutedUntil(r.mutedUntil);
+    } catch {
+      /* son durum kalır */
+    }
+  }, []);
   const openChat = useCallback(async (username: string) => {
     setActive(username);
+    setReplyTo(null);
     try {
       const r = await api<{ with: Omit<Person, "id">; messages: Msg[]; canSend: boolean; iBlocked?: boolean }>("GET", `/api/social/messages?with=${encodeURIComponent(username)}`);
       setHeader({ ...r.with, id: "" });
@@ -305,9 +419,10 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
   const loadAll = useCallback(() => {
     void loadFriends();
     void loadChats();
+    void loadNotices();
     void api<Privacy>("GET", "/api/social/privacy").then(setPrivacy).catch(() => {});
     void invoke<{ connected: boolean }>("social_status").then((s) => setLive(s.connected)).catch(() => {});
-  }, [loadFriends, loadChats]);
+  }, [loadFriends, loadChats, loadNotices]);
   useEffect(() => {
     if (signedIn) loadAll();
   }, [signedIn, loadAll]);
@@ -343,6 +458,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
         if (ev.online) {
           void loadFriends();
           void loadChats();
+          void loadNotices();
         }
       } else if (ev.type === "message") {
         const w = ev.with as string;
@@ -352,7 +468,18 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
           if (m.from !== "me") void api("POST", "/api/social/read", { with: w });
         }
         void loadChats();
-      } else if (ev.type === "read") void loadChats();
+      } else if (ev.type === "message-deleted") {
+        const id = ev.id as number;
+        if (ev.with === activeRef.current)
+          setMessages((old) =>
+            old.map((x) =>
+              x.id === id ? { ...x, deleted: true, body: "" } : x.reply?.id === id ? { ...x, reply: { ...x.reply, deleted: true, body: "" } } : x,
+            ),
+          );
+        setReplyTo((r) => (r?.id === id ? null : r));
+        void loadChats();
+      } else if (ev.type === "notice") void loadNotices();
+      else if (ev.type === "read") void loadChats();
       else if (ev.type === "friends") {
         void loadFriends();
         // Engel ya da çıkarma açık sohbetin yazma durumunu değiştirebilir.
@@ -370,7 +497,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
       alive = false;
       off?.();
     };
-  }, [loadFriends, loadChats, openChat]);
+  }, [loadFriends, loadChats, openChat, loadNotices]);
 
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
@@ -472,13 +599,74 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
     const body = draft.trim();
     if (!body || !active) return;
     setDraft("");
+    const quoting = replyTo;
+    setReplyTo(null);
     try {
-      const r = await api<{ message: Msg }>("POST", "/api/social/messages", { to: active, body });
+      const r = await api<{ message: Msg }>("POST", "/api/social/messages", { to: active, body, ...(quoting ? { replyTo: quoting.id } : {}) });
       setMessages((old) => (old.some((x) => x.id === r.message.id) ? old : [...old, r.message]));
     } catch (e) {
       setDraft(body);
-      setNote(errText(e));
+      setReplyTo(quoting);
+      if (String(e).includes("MUTED")) void loadNotices();
+      else setNote(errText(e));
     }
+  };
+  const sendGif = async (g: GifPick) => {
+    if (!active) return;
+    setPicker(null);
+    const quoting = replyTo;
+    setReplyTo(null);
+    try {
+      const r = await api<{ message: Msg }>("POST", "/api/social/messages", { to: active, gif: { url: g.url, w: g.w, h: g.h }, ...(quoting ? { replyTo: quoting.id } : {}) });
+      setMessages((old) => (old.some((x) => x.id === r.message.id) ? old : [...old, r.message]));
+    } catch (e) {
+      setReplyTo(quoting);
+      if (String(e).includes("MUTED")) void loadNotices();
+      else setNote(errText(e));
+    }
+  };
+  const insertEmoji = (e: string) => {
+    const box = draftBox.current;
+    const start = box?.selectionStart ?? draft.length, end = box?.selectionEnd ?? start;
+    setDraft((d) => d.slice(0, start) + e + d.slice(end));
+    requestAnimationFrame(() => {
+      if (!box) return;
+      box.focus();
+      box.selectionStart = box.selectionEnd = start + e.length;
+    });
+  };
+  const closePicker = useCallback(() => setPicker(null), []);
+  const isMuted = mutedUntil !== null && mutedUntil * 1000 > Date.now();
+  const whenFmt = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
+  const otherName = header ? header.displayUsername || header.username : "";
+  const unsend = (m: Msg) =>
+    setAsk({
+      icon: "trash",
+      title: t("Mesaj silinsin mi?"),
+      text: t("Mesaj iki taraftan da kalkar. Bu geri alınamaz."),
+      ok: t("Mesajı sil"),
+      run: () =>
+        void api("POST", "/api/social/unsend", { id: m.id })
+          .then(() => {
+            setMessages((old) => old.map((x) => (x.id === m.id ? { ...x, deleted: true, body: "", gif: undefined } : x.reply?.id === m.id ? { ...x, reply: { ...x.reply, deleted: true, body: "" } } : x)));
+            void loadChats();
+          })
+          .catch((e) => setNote(errText(e))),
+    });
+  /** Mesaj seçenekleri: Yanıtla, Kopyala, Bildir (karşı tarafın) ya da Sil (kendi mesajın). */
+  const messageMenu = (m: Msg): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (canSend && !isMuted) items.push({ icon: "reply", label: t("Yanıtla"), run: () => setReplyTo(m) });
+    if (m.body) items.push({ icon: "copy", label: t("Metni kopyala"), run: () => void navigator.clipboard?.writeText(m.body).then(() => setNote(t("Mesaj kopyalandı"))) });
+    items.push("sep");
+    if (m.from === "me") items.push({ icon: "trash", label: t("Mesajı sil"), danger: true, run: () => unsend(m) });
+    else items.push({ icon: "flag", label: t("Bildir"), danger: true, run: () => setReporting(m) });
+    return items;
+  };
+  const closeMsgMenu = useCallback(() => setMsgMenu(null), []);
+  const seen = (n: Notice) => {
+    setNotices((old) => old.filter((x) => x.id !== n.id));
+    void api("POST", "/api/social/notices", { ids: [n.id] }).catch(() => {});
   };
 
   const savePrivacy = async (key: keyof Privacy, value: string) => {
@@ -538,6 +726,24 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
             {note}
           </p>
         )}
+        {notices.map((n) => (
+          <div key={n.id} className={`so-notice ${n.kind}`} role="status">
+            <Ico name={n.kind === "report_done" ? "check" : n.kind === "mute" ? "clock" : "shield"} size={18} />
+            <span>
+              <b>
+                {n.kind === "warn"
+                  ? t("PatronLauncher ekibinden uyarı")
+                  : n.kind === "mute"
+                    ? t("Mesajlaşman {time} tarihine dek kapatıldı.", { time: whenFmt.format(new Date((n.until ?? 0) * 1000)) })
+                    : t("Bildirdiğin bir mesaj ekibimiz tarafından incelendi. Teşekkürler!")}
+              </b>
+              {n.body && n.kind !== "report_done" && <small>{n.body}</small>}
+            </span>
+            <button className="so-btn" onClick={() => seen(n)}>
+              {t("Tamam")}
+            </button>
+          </div>
+        ))}
         {unreachable && (
           <div className="so-offline" role="alert">
             <span>{t("PatronLauncher sitesine ulaşılamadı. İnternet bağlantını kontrol et.")}</span>
@@ -685,7 +891,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                     <Avatar p={c} presence={f && !f.blocked ? f.presence : undefined} dim={f?.blocked} />
                     <span className="so-meta">
                       <NameLine text={c.displayUsername} look={c.look} />
-                      <small>{c.last ? `${c.last.from === "me" ? `${t("Sen")}: ` : ""}${c.last.body}` : ""}</small>
+                      <small>{c.last ? `${c.last.from === "me" ? `${t("Sen")}: ` : ""}${c.last.deleted ? t("Bu mesaj silindi") : c.last.gif ? "GIF" : c.last.body}` : ""}</small>
                     </span>
                     {c.muted && (
                       <span className="so-tag muted" title={t("Sessizde")}>
@@ -722,13 +928,66 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
           </header>
           <ol ref={box} className="so-messages">
             {messages.map((m) => (
-              <li key={m.id} className={`so-msg ${m.from === "me" ? "me" : ""}`}>
-                <p>{m.body}</p>
+              <li
+                key={m.id}
+                data-id={m.id}
+                className={`so-msg ${m.from === "me" ? "me" : ""}${m.deleted ? " gone" : ""}`}
+                onContextMenu={(e) => {
+                  if (m.deleted) return;
+                  e.preventDefault();
+                  setMsgMenu({ at: { x: e.clientX, y: e.clientY }, m });
+                }}
+              >
+                {m.reply && (
+                  <button
+                    className={`so-quote${m.reply.deleted ? " gone" : ""}`}
+                    onClick={() => box.current?.querySelector(`[data-id="${m.reply!.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })}
+                  >
+                    <b>{m.reply.from === "me" ? t("Sen") : otherName}</b> {m.reply.deleted ? t("Bu mesaj silindi") : m.reply.body}
+                  </button>
+                )}
+                <div className="so-bubble">
+                  {m.gif && !m.deleted ? (
+                    <span className="so-gif" style={{ aspectRatio: `${m.gif.w} / ${m.gif.h}` }}>
+                      <ModImage src={m.gif.src} alt="GIF" silent />
+                    </span>
+                  ) : (
+                    <p>{m.deleted ? t("Bu mesaj silindi") : m.body}</p>
+                  )}
+                  {!m.deleted && (
+                    <button
+                      className="so-icon so-msg-more"
+                      title={t("Diğer seçenekler")}
+                      aria-label={t("Diğer seçenekler")}
+                      aria-haspopup="menu"
+                      onClick={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setMsgMenu({ at: { x: r.left, y: r.bottom + 2 }, m });
+                      }}
+                    >
+                      <Ico name="more" />
+                    </button>
+                  )}
+                </div>
                 <time>{time.format(new Date(m.at * 1000))}</time>
               </li>
             ))}
           </ol>
+          {active && canSend && isMuted && (
+            <p className="so-muted so-cannot">{t("Mesajlaşman {time} tarihine dek kapatıldı.", { time: whenFmt.format(new Date((mutedUntil ?? 0) * 1000)) })}</p>
+          )}
+          {active && replyTo && canSend && !isMuted && (
+            <div className="so-replybar">
+              <span>
+                {t("{name} yanıtlanıyor", { name: replyTo.from === "me" ? t("Sen") : otherName })} — {replyTo.gif ? "GIF" : replyTo.body}
+              </span>
+              <button className="so-icon" title={t("Yanıtı iptal et")} aria-label={t("Yanıtı iptal et")} onClick={() => setReplyTo(null)}>
+                ✕
+              </button>
+            </div>
+          )}
           {active &&
+            !(canSend && isMuted) &&
             (canSend ? (
               <form
                 className="so-composer"
@@ -737,7 +996,10 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                   void send();
                 }}
               >
+                {picker && <ChatPicker tab={picker} setTab={setPicker} gifs={gifsOn} onEmoji={insertEmoji} onGif={(g) => void sendGif(g)} close={closePicker} />}
+                <div className="so-draft">
                 <textarea
+                  ref={draftBox}
                   className="so-field"
                   rows={1}
                   maxLength={2000}
@@ -745,12 +1007,28 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                   placeholder={t("Bir mesaj yaz…")}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.key === "Escape" && replyTo) {
+                      e.preventDefault();
+                      setReplyTo(null);
+                      return;
+                    }
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       void send();
                     }
                   }}
                 />
+                <span className="so-pick">
+                  {gifsOn && (
+                    <button type="button" data-pick className="so-pick-btn gif" aria-expanded={picker === "gif"} title={t("GIF gönder")} aria-label={t("GIF gönder")} onClick={() => setPicker((p) => (p === "gif" ? null : "gif"))}>
+                      GIF
+                    </button>
+                  )}
+                  <button type="button" data-pick className="so-pick-btn" aria-expanded={picker === "emoji"} title={t("Emoji")} aria-label={t("Emoji")} onClick={() => setPicker((p) => (p === "emoji" ? null : "emoji"))}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9 9.5h.01M15 9.5h.01" /></svg>
+                  </button>
+                </span>
+                </div>
                 <button className="so-btn primary">{t("Gönder")}</button>
               </form>
             ) : iBlocked ? (
@@ -766,7 +1044,9 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
         </div>
       </section>
       {menu && <ContextMenu at={menu.at} items={personMenu(menu.person)} close={closeMenu} variant={variant} />}
+      {msgMenu && <ContextMenu at={msgMenu.at} items={messageMenu(msgMenu.m)} close={closeMsgMenu} variant={variant} />}
       {ask && <ConfirmDialog ask={ask} close={() => setAsk(null)} />}
+      {reporting && <ReportDialog m={reporting} name={otherName} close={() => setReporting(null)} done={() => setNote(t("Teşekkürler, bildirimin ekibimize ulaştı."))} />}
     </div>
   );
 }

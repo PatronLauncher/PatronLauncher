@@ -26,6 +26,15 @@ public final class PClientFriendsScreen extends PcScreen {
 	/** Gizlilik kartında "Kaydedildi" işaretinin gösterildiği ayar ve an. */
 	private String savedKey;
 	private long savedAt;
+	/** Bildirilen mesaj (açıkken bildir penceresi çizilir), seçilen sebep ve not. */
+	private Social.Message reporting;
+	private String reportReason;
+	private final PcTextField reportNote = new PcTextField(300, L.t("friends.reportNote"));
+	private static final String[] REASONS = { "spam", "harassment", "hate", "sexual", "scam", "threat", "personal", "other" };
+	/** GIF seçici açık mı, arama kutusu ve sonuçlar. */
+	private boolean gifOpen;
+	private final PcTextField gifField = new PcTextField(60, L.t("friends.gifSearch")).onSubmit(this::searchGifs);
+	private int gifScroll;
 
 	public PClientFriendsScreen(ScreenRef parent) {
 		super("title.friends", parent);
@@ -53,11 +62,32 @@ public final class PClientFriendsScreen extends PcScreen {
 
 	@Override public void removed() {
 		Social.screenOpen = false;
+		reporting = null;
+		gifOpen = false;
+		ChatGifs.clear();
 		super.removed();
 	}
 
+	@Override public boolean keyPressed(int key, int scancode, int mods) {
+		if (key == com.patron.pclient.platform.Keys.ESCAPE && (reporting != null || gifOpen) && !overlayOpen()) {
+			reporting = null;
+			gifOpen = false;
+			focus(null);
+			return true;
+		}
+		if (key == com.patron.pclient.platform.Keys.ESCAPE && Social.replyTo() != null && !overlayOpen() && isFocused(msgField)) {
+			Social.reply(null);
+			return true;
+		}
+		return super.keyPressed(key, scancode, mods);
+	}
+
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
-		if (!overlayOpen() && x >= listX1 && x < listX2 + 6 && y >= listTop && y < listBottomY) {
+		if (gifOpen && reporting == null && !overlayOpen()) {
+			gifScroll = Math.max(0, gifScroll - (int) Math.round(v * 24));
+			return true;
+		}
+		if (!overlayOpen() && reporting == null && x >= listX1 && x < listX2 + 6 && y >= listTop && y < listBottomY) {
 			listScroll = Math.max(0, Math.min(listMax, listScroll - (int) Math.round(v * 22)));
 			return true;
 		}
@@ -92,6 +122,8 @@ public final class PClientFriendsScreen extends PcScreen {
 		int lx1 = fx + 10, lx2 = fx + 10 + Math.min(220, fw / 2 - 20);
 		left(g, lx1, top, lx2, bottom);
 		right(g, lx2 + 10, top, fx + fw - 10, bottom);
+		if (gifOpen && Social.active() != null && reporting == null) gifPicker(g, lx2 + 10, top, fx + fw - 10, bottom);
+		if (reporting != null) reportDialog(g);
 	}
 
 	private void signInPrompt(Gfx g, int top, int bottom) {
@@ -197,6 +229,174 @@ public final class PClientFriendsScreen extends PcScreen {
 		Theme.notchedOutline(g, left, y, right, y + 10, 2, Theme.withAlpha(color, 0x80));
 		Theme.scaledText(g, t, left + 4, y + 2, 0.7f, color, false);
 		return left;
+	}
+
+	// --- Mesaj menüsü (yanıtla, kopyala, bildir, sil) ---
+
+	private List<MenuItem> messageMenu(Social.Message m) {
+		List<MenuItem> items = new ArrayList<>();
+		if (m.deleted()) return items;
+		if (Social.canSend() && !Social.muted()) items.add(new MenuItem("reply", L.t("friends.reply"), () -> {
+			Social.reply(m);
+			focus(msgField);
+		}, false));
+		if (!m.body().isEmpty()) items.add(new MenuItem("copy", L.t("friends.copyMsg"), () -> Social.copyText(m.body()), false));
+		if (!items.isEmpty()) items.add(MenuItem.sep());
+		if (m.mine()) items.add(new MenuItem("trash", L.t("friends.deleteMsg"), () -> askConfirm("trash", L.t("friends.deleteTitle"),
+			L.t("friends.deleteText"), L.t("friends.deleteMsg"), () -> Social.unsend(m.id())), true));
+		else items.add(new MenuItem("flag", L.t("friends.report"), () -> openReport(m), true));
+		return items;
+	}
+
+	private void openReport(Social.Message m) {
+		closeOverlays();
+		gifOpen = false;
+		reporting = m;
+		reportReason = null;
+		reportNote.set("");
+	}
+
+	private boolean reportReady() {
+		if (reportReason == null) return false;
+		return !"other".equals(reportReason) || Strings.strip(reportNote.value()).length() >= 5;
+	}
+
+	private void sendReport() {
+		Social.Message m = reporting;
+		if (m == null || !reportReady()) return;
+		Social.report(m.id(), reportReason, reportNote.value());
+		reporting = null;
+		focus(null);
+	}
+
+	/**
+	 * Bildir penceresi: sebep seçimi ve isteğe bağlı not. Yalnızca bu mesaj ve çevresindeki en fazla 10+10 mesaj
+	 * ekibe gider (pencerede yazar); mesaj kutusunun geri kalanı paylaşılmaz.
+	 */
+	private void reportDialog(Gfx g) {
+		g.nextLayer();
+		g.fill(0, 0, width, height, 0xB404050A);
+		hit(0, 0, width, height, () -> reporting = null, () -> reporting = null);
+		int w = Math.min(320, width - 40);
+		List<String> help = font().split(L.t("friends.reportText"), w - 28);
+		int rows = (REASONS.length + 1) / 2;
+		int h = 14 + 12 + 6 + help.size() * 10 + 8 + rows * 18 + 6 + 20 + 12 + 20 + 14;
+		int x = (width - w) / 2, y = (height - h) / 2;
+		Theme.notched(g, x, y, x + w, y + h, 7, 0xFA101219);
+		Theme.notchedOutline(g, x, y, x + w, y + h, 7, Theme.LINE_STRONG);
+		g.fill(x + 7, y, x + 40, y + 1, 0xFFE5484D);
+		hit(x, y, x + w, y + h, () -> {}, () -> {});
+		PixelIcons.drawCentered(g, "flag", x + 20, y + 19, 1, 0xFFFF7A8A);
+		g.text(L.t("friends.reportTitle"), x + 30, y + 15, Theme.TEXT, false);
+		int ty = y + 32;
+		for (String l : help) {
+			g.text(l, x + 14, ty, Theme.MUTED, false);
+			ty += 10;
+		}
+		ty += 8;
+		int colW = (w - 28 - 6) / 2;
+		for (int i = 0; i < REASONS.length; i++) {
+			final String r = REASONS[i];
+			int cx = x + 14 + (i % 2) * (colW + 6), cy = ty + (i / 2) * 18;
+			boolean on = r.equals(reportReason);
+			boolean hov = hit(cx, cy, cx + colW, cy + 16, () -> reportReason = r);
+			Theme.notched(g, cx, cy, cx + colW, cy + 16, 2, on ? 0x40E5484D : hov ? 0x1EFFFFFF : 0x0CFFFFFF);
+			if (on) Theme.notchedOutline(g, cx, cy, cx + colW, cy + 16, 2, 0xC0E5484D);
+			g.fill(cx + 5, cy + 5, cx + 11, cy + 11, on ? 0xFFFF7A8A : 0x50FFFFFF);
+			g.text(Theme.ellipsize(L.t("friends.reason." + r), colW - 20), cx + 15, cy + 4, on ? Theme.TEXT : 0xFFD7DBE4, false);
+		}
+		ty += rows * 18 + 6;
+		textField(g, x + 14, ty, x + w - 14, ty + 20, reportNote);
+		ty += 32;
+		String cancel = L.t("friends.cancelBtn"), send = L.t("friends.reportSend");
+		int okW = Math.max(80, font().width(send) + 24), cancelW = Math.max(64, font().width(cancel) + 20);
+		boolean ready = reportReady();
+		button(g, x + w - 14 - okW, ty, x + w - 14, ty + 20, L.upper(send), ready ? Style.DANGER : Style.SECONDARY, ready ? this::sendReport : null);
+		button(g, x + w - 14 - okW - 6 - cancelW, ty, x + w - 14 - okW - 6, ty + 20, L.upper(cancel), Style.GHOST, () -> reporting = null);
+		if (!ready && "other".equals(reportReason)) Theme.scaledText(g, L.t("friends.err.NOTE"), x + 14, ty + 7, 0.7f, 0xFFFFB454, false);
+	}
+
+	/** Ekipten gelen ilk görülmemiş bildirim (uyarı, mesaj yasağı ya da "şikâyetin incelendi"); döner: altındaki y. */
+	private int noticeCard(Gfx g, int x1, int y, int x2) {
+		List<Social.Notice> list = Social.notices();
+		if (list.isEmpty()) return y;
+		final Social.Notice n = list.get(0);
+		int color = "warn".equals(n.kind()) ? 0xFFFF7A8A : "mute".equals(n.kind()) ? 0xFFFFB454 : 0xFF3DDC84;
+		String title = "warn".equals(n.kind()) ? L.t("friends.notice.warn")
+			: "mute".equals(n.kind()) ? L.t("friends.notice.mute", when(n.until())) : L.t("friends.notice.report_done");
+		String body = "report_done".equals(n.kind()) || n.body() == null ? null : n.body();
+		int h = body == null ? 22 : 32;
+		Theme.notched(g, x1, y, x2, y + h, 3, Theme.withAlpha(color, 0x1E));
+		Theme.notchedOutline(g, x1, y, x2, y + h, 3, Theme.withAlpha(color, 0x80));
+		PixelIcons.drawCentered(g, "report_done".equals(n.kind()) ? "star" : "mute".equals(n.kind()) ? "clock" : "shield", x1 + 10, y + 11, 1, color);
+		String ok = L.t("friends.notice.ok");
+		int okW = font().width(ok) + 14;
+		button(g, x2 - 4 - okW, y + 3, x2 - 4, y + 19, ok, Style.GHOST, () -> Social.dismissNotice(n.id()));
+		int room = x2 - x1 - 26 - okW - 8;
+		g.text(Theme.ellipsize(title, room), x1 + 20, y + 7, Theme.TEXT, false);
+		if (body != null) Theme.scaledText(g, Theme.ellipsize(body, (int) (room / 0.75f)), x1 + 20, y + 19, 0.75f, Theme.MUTED, false);
+		return y + h + 4;
+	}
+
+	private static String when(long epochSeconds) {
+		return java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+			.format(java.time.Instant.ofEpochSecond(epochSeconds).atZone(java.time.ZoneId.systemDefault()));
+	}
+
+	// --- GIF seçici (sitenin GIF vekili; oyuncunun adresi sağlayıcıya gitmez) ---
+
+	private void searchGifs() {
+		gifScroll = 0;
+		Social.searchGifs(Strings.strip(gifField.value()));
+	}
+
+	private void toggleGifs() {
+		gifOpen = !gifOpen;
+		if (gifOpen) {
+			gifScroll = 0;
+			if (Social.gifs().isEmpty()) Social.searchGifs("");
+			focus(gifField);
+		}
+	}
+
+	private void gifPicker(Gfx g, int x1, int y1, int x2, int y2) {
+		int w = Math.min(230, x2 - x1 - 12), px2 = x2 - 6, px1 = px2 - w, py2 = y2 - 30, py1 = Math.max(y1 + 30, py2 - 200);
+		g.nextLayer();
+		hit(px1, py1, px2, py2, () -> {}, () -> {});
+		Theme.notched(g, px1, py1, px2, py2, 4, 0xF80B0C12);
+		Theme.notchedOutline(g, px1, py1, px2, py2, 4, Theme.LINE_STRONG);
+		textField(g, px1 + 5, py1 + 5, px2 - 5, py1 + 21, gifField, 12, "search");
+		int gx1 = px1 + 5, gx2 = px2 - 5, gy1 = py1 + 25, gy2 = py2 - 12;
+		Theme.scaledText(g, L.t("friends.gifPowered"), px2 - 5 - (int) Math.ceil(font().width(L.t("friends.gifPowered")) * 0.6f), py2 - 9, 0.6f, Theme.FAINT, false);
+		List<Social.Gif> list = Social.gifs();
+		if (list.isEmpty()) {
+			String t = L.t(Social.gifsLoading() ? "friends.connecting" : "friends.gifNone");
+			g.text(t, (gx1 + gx2) / 2 - font().width(t) / 2, (gy1 + gy2) / 2 - 4, Theme.MUTED, false);
+			return;
+		}
+		// İki sütun, oran korunur; yalnızca görünür olanlar yüklenir.
+		int colW = (gx2 - gx1 - 4) / 2;
+		int[] colY = { gy1 - gifScroll, gy1 - gifScroll };
+		g.scissor(gx1, gy1, gx2, gy2);
+		for (final Social.Gif it : list) {
+			int c = colY[0] <= colY[1] ? 0 : 1;
+			int cx = gx1 + c * (colW + 4), h = Math.max(20, Math.min(110, colW * it.h() / Math.max(1, it.w())));
+			int cy = colY[c];
+			colY[c] += h + 4;
+			if (cy + h < gy1 || cy > gy2) continue;
+			boolean hov = hit(cx, Math.max(cy, gy1), cx + colW, Math.min(cy + h, gy2), () -> {
+				gifOpen = false;
+				focus(msgField);
+				Social.sendGif(it);
+			});
+			ChatGifs.Anim a = ChatGifs.get(it.preview());
+			if (a != null) a.draw(g, cx, cy, colW, h);
+			else Theme.notched(g, cx, cy, cx + colW, cy + h, 2, 0x14FFFFFF);
+			if (hov) Theme.notchedOutline(g, cx, cy, cx + colW, cy + h, 2, Theme.accent());
+		}
+		g.endScissor();
+		int content = Math.max(colY[0], colY[1]) + gifScroll - gy1;
+		gifScroll = Math.max(0, Math.min(gifScroll, Math.max(0, content - (gy2 - gy1))));
 	}
 
 	// --- Sol: ekleme, sekmeler, liste ---
@@ -442,7 +642,8 @@ public final class PClientFriendsScreen extends PcScreen {
 		Theme.notchedOutline(g, x1, y1, x2, y2, 4, Theme.LINE);
 		String active = Social.active();
 		if (active == null) {
-			chatList(g, x1, y1, x2, y2);
+			int ny = noticeCard(g, x1 + 4, y1 + 4, x2 - 4);
+			chatList(g, x1, ny == y1 + 4 ? y1 : ny - 6, x2, y2);
 			return;
 		}
 		if (iconButton(g, x1 + 6, y1 + 5, 14, "back", Social::close)) tipNow(L.t("common.back"));
@@ -456,10 +657,27 @@ public final class PClientFriendsScreen extends PcScreen {
 		if (f != null) Theme.scaledText(g, blocked ? L.t("friends.blockedTag") : presenceText(f.presence()), x1 + 46, y1 + 15, 0.75f, blocked ? 0xFFFF7A8A : Theme.MUTED, false);
 		moreButton(g, x2 - 20, y1 + 5, active, name);
 		g.fill(x1 + 1, y1 + 24, x2 - 1, y1 + 25, Theme.LINE);
+		int msgTop = noticeCard(g, x1 + 4, y1 + 28, x2 - 4);
 		int composerTop = y2 - 26;
-		messages(g, x1 + 6, y1 + 28, x2 - 6, composerTop - 4);
-		if (Social.canSend()) {
-			textField(g, x1 + 6, composerTop + 4, x2 - 54, composerTop + 22, msgField);
+		boolean muted = Social.muted(), canWrite = Social.canSend() && !muted;
+		Social.Message replying = canWrite ? Social.replyTo() : null;
+		int msgBottom = composerTop - 4 - (replying != null ? 14 : 0);
+		messages(g, x1 + 6, msgTop, x2 - 6, msgBottom);
+		if (replying != null) replyBar(g, x1 + 6, composerTop - 15, x2 - 6, replying);
+		if (muted) {
+			Theme.scaledText(g, Theme.ellipsize(L.t("friends.err.MUTED", when(Social.mutedUntil())), (int) ((x2 - x1 - 12) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, 0xFFFFB454, false);
+		} else if (Social.canSend()) {
+			boolean gifs = Social.gifsEnabled();
+			int fieldRight = x2 - 54 - (gifs ? 28 : 0);
+			textField(g, x1 + 6, composerTop + 4, fieldRight, composerTop + 22, msgField);
+			if (gifs) {
+				int bx = fieldRight + 3;
+				boolean hov = hit(bx, composerTop + 4, bx + 25, composerTop + 22, this::toggleGifs);
+				Theme.notched(g, bx, composerTop + 4, bx + 25, composerTop + 22, 3, gifOpen ? Theme.withAlpha(Theme.accent(), 0x50) : hov ? 0x1EFFFFFF : 0x12FFFFFF);
+				Theme.notchedOutline(g, bx, composerTop + 4, bx + 25, composerTop + 22, 3, gifOpen || hov ? Theme.LINE_STRONG : Theme.LINE);
+				Theme.scaledText(g, "GIF", bx + 5, composerTop + 10, 0.75f, gifOpen || hov ? Theme.TEXT : Theme.MUTED, false);
+				if (hov) tipNow(L.t("friends.gif"));
+			}
 			button(g, x2 - 50, composerTop + 4, x2 - 6, composerTop + 22, L.up("friends.send"), Style.PRIMARY, this::sendMessage);
 		} else if (Social.iBlocked()) {
 			String unblock = L.t("friends.unblock");
@@ -469,6 +687,17 @@ public final class PClientFriendsScreen extends PcScreen {
 		} else {
 			Theme.scaledText(g, Theme.ellipsize(L.t("friends.cannotSend"), (int) ((x2 - x1 - 12) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, Theme.MUTED, false);
 		}
+	}
+
+	/** Yazma kutusunun üstündeki "Yanıtlanıyor" satırı; ✕ vazgeçer. */
+	private void replyBar(Gfx g, int x1, int y, int x2, Social.Message m) {
+		g.fill(x1, y, x1 + 1, y + 11, Theme.accent());
+		String who = m.mine() ? L.t("friends.you") : Social.activeDisplay();
+		String text = L.t("friends.replyingTo", who) + " — " + (m.gifUrl() != null ? "GIF" : m.body());
+		Theme.scaledText(g, Theme.ellipsize(text, (int) ((x2 - x1 - 22) / 0.75f)), x1 + 5, y + 2, 0.75f, Theme.MUTED, false);
+		boolean hov = hit(x2 - 12, y - 1, x2, y + 11, () -> Social.reply(null));
+		Theme.scaledText(g, "✕", x2 - 9, y + 2, 0.75f, hov ? Theme.TEXT : Theme.MUTED, false);
+		if (hov) tipNow(L.t("friends.cancelReply"));
 	}
 
 	private void chatList(Gfx g, int x1, int y1, int x2, int y2) {
@@ -505,25 +734,81 @@ public final class PClientFriendsScreen extends PcScreen {
 		}
 	}
 
-	/** Mesajlar alttan yukarı çizilir; en yeniler görünür. Kendi mesajların sağda, vurgu renginde. */
+	/**
+	 * Mesajlar alttan yukarı çizilir; en yeniler görünür. Kendi mesajların sağda, vurgu renginde. Yanıtlar üstte kısa
+	 * alıntıyla, silinen mesajlar "Mesaj silindi" olarak, GIF'ler hareketli çizilir. Sağ tık ya da "⋯" menüyü açar.
+	 */
 	private void messages(Gfx g, int x1, int y1, int x2, int y2) {
 		g.scissor(x1, y1, x2, y2);
 		int maxW = (int) ((x2 - x1) * 0.75f);
 		int y = y2;
 		List<Social.Message> list = Social.messages();
+		String other = Social.activeDisplay() == null ? Social.active() : Social.activeDisplay();
 		for (int i = list.size() - 1; i >= 0 && y > y1; i--) {
-			Social.Message m = list.get(i);
-			List<String> lines = font().split(m.body(), maxW - 10);
-			int w = 0;
-			for (String l : lines) w = Math.max(w, font().width(l));
-			int h = lines.size() * 10 + 6;
+			final Social.Message m = list.get(i);
+			boolean mine = m.mine();
+			List<String> lines = null;
+			ChatGifs.Anim gif = null;
+			int cw, ch;
+			if (m.deleted()) {
+				lines = java.util.Collections.singletonList(L.t("friends.deleted"));
+				cw = font().width(lines.get(0));
+				ch = 10;
+			} else if (m.gifUrl() != null) {
+				gif = ChatGifs.get(m.gifUrl());
+				int gw = gif == null ? 96 : gif.width(), gh = gif == null ? 64 : gif.height();
+				float scale = Math.min(1f, Math.min((maxW - 10) / (float) gw, 90f / gh));
+				cw = Math.max(16, Math.round(gw * scale));
+				ch = Math.max(16, Math.round(gh * scale));
+			} else {
+				lines = font().split(m.body(), maxW - 10);
+				cw = 0;
+				for (String l : lines) cw = Math.max(cw, font().width(l));
+				ch = lines.size() * 10;
+			}
+			int w = cw + 10, h = ch + 6;
 			y -= h;
-			int bx1 = m.mine() ? x2 - w - 10 : x1, bx2 = m.mine() ? x2 : x1 + w + 10;
-			Theme.notched(g, bx1, y, bx2, y + h, 3, m.mine() ? Theme.withAlpha(Theme.accent(), 0xCC) : 0x26FFFFFF);
-			int ly = y + 3;
-			for (String l : lines) {
-				g.text(l, bx1 + 5, ly, Theme.TEXT, false);
-				ly += 10;
+			int bx1 = mine ? x2 - w : x1, bx2 = mine ? x2 : x1 + w;
+			boolean row = !m.deleted() && hover(x1, Math.max(y, y1), x2, Math.min(y + h, y2));
+			if (!m.deleted() && y + h > y1) hit(bx1, Math.max(y, y1), bx2, Math.min(y + h, y2), null, () -> openMenu(mouseX, mouseY, messageMenu(m)));
+			int bg = m.deleted() ? 0x0CFFFFFF : mine ? Theme.withAlpha(Theme.accent(), 0xCC) : 0x26FFFFFF;
+			if (gif == null || m.deleted()) Theme.notched(g, bx1, y, bx2, y + h, 3, bg);
+			if (m.deleted()) {
+				Theme.notchedOutline(g, bx1, y, bx2, y + h, 3, Theme.LINE);
+				g.text(lines.get(0), bx1 + 5, y + 3, Theme.FAINT, false);
+			} else if (m.gifUrl() != null) {
+				if (gif != null) gif.draw(g, bx1 + 5, y + 3, cw, ch);
+				else {
+					Theme.notched(g, bx1, y, bx2, y + h, 3, 0x14FFFFFF);
+					g.text("GIF", (bx1 + bx2) / 2 - font().width("GIF") / 2, y + h / 2 - 4, Theme.MUTED, false);
+				}
+			} else {
+				int ly = y + 3;
+				for (String l : lines) {
+					g.text(l, bx1 + 5, ly, Theme.TEXT, false);
+					ly += 10;
+				}
+			}
+			// "⋯" balonun yanında, satırın üstüne gelince görünür.
+			if (row && y >= y1) {
+				final int mx = mine ? bx1 - 16 : bx2 + 2, my = y + (h - 14) / 2;
+				boolean hov = hit(mx, my, mx + 14, my + 14, () -> openMenu(mx, my + 16, messageMenu(m)));
+				Theme.notched(g, mx, my, mx + 14, my + 14, 2, hov ? 0x2EFFFFFF : 0x14FFFFFF);
+				int c = hov ? Theme.TEXT : Theme.MUTED;
+				for (int k = 0; k < 3; k++) g.fill(mx + 3 + k * 3, my + 6, mx + 5 + k * 3, my + 8, c);
+				if (hov) tipNow(L.t("friends.more"));
+			}
+			Social.Quote q = m.reply();
+			if (q != null) {
+				y -= 11;
+				String who = q.mine() ? L.t("friends.you") : other;
+				String qt = who + ": " + (q.deleted() ? L.t("friends.deleted") : q.body());
+				int room = (int) ((maxW - 6) / 0.7f);
+				String fit = Theme.ellipsize(qt, room);
+				int qw = (int) Math.ceil(font().width(fit) * 0.7f) + 6;
+				int qx = mine ? x2 - qw : x1;
+				g.fill(qx, y + 1, qx + 1, y + 9, Theme.withAlpha(Theme.accent(), 0xA0));
+				Theme.scaledText(g, fit, qx + 4, y + 2, 0.7f, Theme.MUTED, false);
 			}
 			y -= 4;
 		}
