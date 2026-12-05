@@ -32,6 +32,8 @@ public final class ChatGifs {
 	/** Kare sınırı (uzun GIF'lerin yalnızca başı oynar) ve karelerin en büyük boyutu. */
 	static final int MAX_FRAMES = 48, MAX_W = 160, MAX_H = 120;
 	private static final int KEEP = 24;
+	/** Çözmeden önce reddedilen boyut: kenar ve toplam piksel sınırı (bellek tüketen GIF'lere karşı). */
+	static final int MAX_SIDE = 1024, MAX_PIXELS = 1024 * 1024;
 
 	public static final class Anim {
 		private final Texture texture;
@@ -82,7 +84,12 @@ public final class ChatGifs {
 		Anim a = LOADED.get(url);
 		if (a != null || FAILED.contains(url) || !PENDING.add(url)) return a;
 		Async.io(() -> {
-			Strip s = decode(PcTextures.download(url));
+			Strip s;
+			try {
+				s = decode(PcTextures.download(url));
+			} catch (OutOfMemoryError e) {
+				throw new IOException("GIF belleğe sığmadı");
+			}
 			return new Object[] { Platform.textures().prepare(s.image), s.w, s.h, s.ends };
 		}).whenComplete((r, error) -> {
 			if (error != null || r == null) {
@@ -144,15 +151,16 @@ public final class ChatGifs {
 			ImageReader reader = readers.next();
 			try {
 				reader.setInput(in, false);
-				int count = Math.min(MAX_FRAMES, Math.max(1, reader.getNumImages(true)));
-				BufferedImage first = reader.read(0);
-				int sw = first.getWidth(), sh = first.getHeight();
+				int sw = reader.getWidth(0), sh = reader.getHeight(0);
 				IIOMetadata stream = reader.getStreamMetadata();
 				Node screen = child(stream == null ? null : stream.getAsTree("javax_imageio_gif_stream_1.0"), "LogicalScreenDescriptor");
 				if (screen != null) {
 					sw = Math.max(sw, intAttr(screen, "logicalScreenWidth", sw));
 					sh = Math.max(sh, intAttr(screen, "logicalScreenHeight", sh));
 				}
+				checkSize(sw, sh);
+				int count = Math.min(MAX_FRAMES, Math.max(1, reader.getNumImages(true)));
+				BufferedImage first = reader.read(0);
 				float scale = Math.min(1f, Math.min(MAX_W / (float) sw, MAX_H / (float) sh));
 				int w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
 				BufferedImage canvas = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB);
@@ -160,6 +168,7 @@ public final class ChatGifs {
 				int[] ends = new int[count];
 				int time = 0;
 				for (int i = 0; i < count; i++) {
+					if (i > 0) checkSize(reader.getWidth(i), reader.getHeight(i));
 					BufferedImage frame = i == 0 ? first : reader.read(i);
 					Node root = reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
 					Node desc = child(root, "ImageDescriptor"), gce = child(root, "GraphicControlExtension");
@@ -190,6 +199,10 @@ public final class ChatGifs {
 				reader.dispose();
 			}
 		}
+	}
+
+	private static void checkSize(int w, int h) throws IOException {
+		if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) throw new IOException("GIF çok büyük");
 	}
 
 	private static BufferedImage copy(BufferedImage src) {

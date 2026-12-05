@@ -70,6 +70,8 @@ public final class DevShots {
 		new Shot("49-friends-menu", () -> friendsDemo("menu")),
 		new Shot("50-friends-confirm", () -> friendsDemo("confirm")),
 		new Shot("51-friends-privacy", () -> friendsDemo("privacy")),
+		new Shot("56-friends-chat", () -> friendsDemo(null)),
+		new Shot("57-friends-report", () -> friendsDemo(null)),
 		new Shot("52-title-profile", () -> {
 			friendsDemo(null);
 			return HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen());
@@ -151,6 +153,9 @@ public final class DevShots {
 			set(social, "dmPolicy", "friends");
 			set(social, "presencePolicy", "everyone");
 			set(social, "friendPolicy", "everyone");
+			set(social, "active", null);
+			set(social, "replyTo", null);
+			set(social, "notices", List.of());
 			var screen = new com.patron.pclient.gui.PClientFriendsScreen(null);
 			var type = com.patron.pclient.gui.PClientFriendsScreen.class;
 			if ("privacy".equals(mode)) {
@@ -171,6 +176,34 @@ public final class DevShots {
 			return HostScreen.of(screen);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void chatDemo(Minecraft mc, boolean report) {
+		try {
+			var social = com.patron.pclient.bridge.Social.class;
+			var hello = new com.patron.pclient.bridge.Social.Message(1, "justt2", "Selam! Akşam sunucuya giriyor musun?", 1);
+			var reply = new com.patron.pclient.bridge.Social.Message(2, "me", "Evet, 9 gibi oradayım. Yeni haritayı denemek lazım", 2, false,
+				new com.patron.pclient.bridge.Social.Quote(1, "justt2", "Selam! Akşam sunucuya giriyor musun?", false), null);
+			var gone = new com.patron.pclient.bridge.Social.Message(3, "justt2", "", 3, true, null, null);
+			var gif = new com.patron.pclient.bridge.Social.Message(4, "justt2", "", 4, false, null, "https://invalid.invalid/demo.gif");
+			var last = new com.patron.pclient.bridge.Social.Message(5, "justt2", "Bu da bildirilecek örnek bir mesaj.", 5);
+			set(social, "active", "justt2");
+			set(social, "activeDisplay", "justt2");
+			set(social, "canSend", true);
+			set(social, "messages", List.of(hello, reply, gone, gif, last));
+			set(social, "notices", List.of(new com.patron.pclient.bridge.Social.Notice("n1", "warn", "Sohbetlerde lütfen saygılı ol.", 0)));
+			set(social, "replyTo", report ? null : last);
+			if (report && mc.screen instanceof HostScreen h) {
+				var open = com.patron.pclient.gui.PClientFriendsScreen.class.getDeclaredMethod("openReport", com.patron.pclient.bridge.Social.Message.class);
+				open.setAccessible(true);
+				open.invoke(h.screen(), last);
+				var reason = com.patron.pclient.gui.PClientFriendsScreen.class.getDeclaredField("reportReason");
+				reason.setAccessible(true);
+				reason.set(h.screen(), "harassment");
+			}
+		} catch (ReflectiveOperationException e) {
+			PClientFabric.LOG.error("devshot sohbet", e);
 		}
 	}
 
@@ -550,6 +583,9 @@ public final class DevShots {
 			}
 		}
 		if (t == 26 && SHOTS.get(i).name.equals("00-title")) com.patron.pclient.bridge.Accounts.select(DEV_ACCOUNT);
+		// Açık sohbet: yanıt, silinmiş mesaj, GIF yeri, ekip uyarısı ve yanıt çubuğu (ekran açılışındaki ağ isteği bittikten sonra).
+		if (t == 12 && SHOTS.get(i).name.startsWith("56-friends-chat")) chatDemo(mc, false);
+		if (t == 12 && SHOTS.get(i).name.startsWith("57-friends-report")) chatDemo(mc, true);
 		// Hesap yönetimi: launcher olmadan da Microsoft düğmesi ve ekleme satırı görünsün (yenileme hatası "ulaşılamıyor" yapar).
 		if (t == 22 && SHOTS.get(i).name.equals("53-accounts")) {
 			try {
