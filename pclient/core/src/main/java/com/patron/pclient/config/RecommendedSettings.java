@@ -9,6 +9,8 @@ import com.patron.pclient.platform.VideoSettings;
  */
 public final class RecommendedSettings {
 	private static final long LOW_MEMORY = 3L * 1024 * 1024 * 1024;
+	/** Oyunun kare hızı ayarındaki "Sınırsız" değeri (kaydırıcının en sonu). */
+	static final int UNLIMITED_FPS = 260;
 
 	/** Ön yükleme anında options.txt yoktu (sürüm katmanının ön yükleme girişi bildirir). */
 	private static volatile boolean freshOptions, applied;
@@ -18,7 +20,7 @@ public final class RecommendedSettings {
 	/** Oyuna ayrılan belleğe göre öneri: 3 GB'tan az bellekte görüş mesafesi kısalır. */
 	public static VideoSettings forMemory(long maxMemoryBytes) {
 		int render = maxMemoryBytes < LOW_MEMORY ? 8 : 12;
-		return new VideoSettings(render, 8, 240, false, true, true, true, false, true);
+		return new VideoSettings(render, 8, UNLIMITED_FPS, false, true, true, true, false, true);
 	}
 
 	/** Sürüm katmanı Minecraft yüklenmeden önce çağırır: ayar dosyası yoksa ilk açılıştır. */

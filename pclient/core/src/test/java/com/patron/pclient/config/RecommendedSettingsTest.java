@@ -26,7 +26,8 @@ class RecommendedSettingsTest {
 		VideoSettings s = RecommendedSettings.forMemory(4 * GB);
 		assertEquals(12, s.renderDistance());
 		assertEquals(8, s.simulationDistance());
-		assertEquals(240, s.maxFps());
+		// 260 = oyunun "Sınırsız" değeri: kare hızı sınırlanmaz.
+		assertEquals(260, s.maxFps());
 		assertFalse(s.vsync());
 		assertTrue(s.fancyGraphics());
 		assertTrue(s.fastClouds());

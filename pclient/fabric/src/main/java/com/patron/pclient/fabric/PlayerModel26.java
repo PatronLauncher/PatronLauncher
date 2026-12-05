@@ -10,22 +10,40 @@ import net.minecraft.client.input.MouseButtonInfo;
 
 /** Ana menüdeki 3D oyuncu modeli: oyunun PlayerSkinWidget'ı; sürükleme vanilla ekranlardaki gibi iletilir. */
 final class PlayerModel26 implements PlayerModel {
-	private final PlayerSkinWidget widget;
+	private PlayerSkinWidget widget;
+	/** Bileşenin kurulduğu profil: hesap kimliği ve skin bilgisinin gelip gelmediği. */
+	private String profileKey;
 	private boolean dragging;
 
-	PlayerModel26() {
+	PlayerModel26() { sync(); }
+
+	/**
+	 * Hesabın profili (skin bilgisiyle) oyun açıldıktan biraz sonra gelir; hazır başlatmada hesap da sonradan değişir.
+	 * Bileşen skinini kurulurken sabitlediği için profil değişince yeniden kurulur, yoksa varsayılan skin kalırdı.
+	 */
+	private void sync() {
 		Minecraft mc = Minecraft.getInstance();
-		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(mc.getGameProfile(), false));
+		var profile = mc.getGameProfile();
+		String key = profile.id() + (profile.properties().containsKey("textures") ? "+" : "-");
+		if (key.equals(profileKey)) return;
+		profileKey = key;
+		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(profile, false));
 	}
 
 	private static MouseButtonEvent event(double x, double y, int button) {
+		//#if MC >= 26.3
 		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
+		//#else
+		//$ // 26.3 öncesi oyun GLFW kodlarını kullanır (sol 0); çekirdeğin kodu SDL'dir (sol 1).
+		//$ return new MouseButtonEvent(x, y, new MouseButtonInfo(com.patron.pclient.platform.KeyCodes.mouseToGlfw(button), 0));
+		//#endif
 	}
 
 	/** Ekranın sabit ölçeği (çekirdek koordinatı × k = arayüz koordinatı); fare olayları da bununla çevrilir. */
 	private float k = 1f;
 
 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
+		if (!dragging) sync();
 		// Oyuncu modeli çizim dönüşümünü yok sayıp arayüz koordinatıyla çizilir: ölçek bu çizim için geri alınır.
 		k = ((Gfx26) g).uiScale();
 		widget.setX(Math.round(x * k));

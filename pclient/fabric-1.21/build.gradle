@@ -83,6 +83,11 @@ dependencies {
 		modLocalRuntime "net.fabricmc.fabric-api:fabric-resource-loader-v0:3.3.4+4fc5413f3e"
 		modLocalRuntime "net.fabricmc.fabric-api:fabric-transitive-access-wideners-v1:7.0.8+0107c3da3e"
 	}
+	// 1.19.4'ün Sodium'u (0.4) model çizimini kendi yazıcısına çevirir; o yolu denemek için: -Pmc=1.19.4 -Psodium.
+	if (project.hasProperty('sodium') && mc == '1.19.4') {
+		modLocalRuntime "maven.modrinth:sodium:${target.sodium}"
+		modLocalRuntime "net.fabricmc.fabric-api:fabric-api:0.87.2+1.19.4"
+	}
 }
 
 loom {

@@ -14,15 +14,31 @@ import net.minecraft.client.input.MouseButtonInfo;
 
 /** Ana menüdeki 3D oyuncu modeli: oyunun PlayerSkinWidget'ı; sürükleme vanilla ekranlardaki gibi iletilir. */
 final class PlayerModel121 implements PlayerModel {
-	private final PlayerSkinWidget widget;
+	private PlayerSkinWidget widget;
+	/** Bileşenin kurulduğu profil: hesap kimliği ve skin bilgisinin gelip gelmediği. */
+	private String profileKey;
 	private boolean dragging;
 
-	PlayerModel121() {
+	PlayerModel121() { sync(); }
+
+	/**
+	 * Hesabın profili (skin bilgisiyle) oyun açıldıktan biraz sonra gelir; hazır başlatmada hesap da sonradan değişir.
+	 * Bileşen skinini kurulurken sabitlediği için profil değişince yeniden kurulur, yoksa varsayılan skin kalırdı.
+	 */
+	private void sync() {
 		Minecraft mc = Minecraft.getInstance();
+		var profile = mc.getGameProfile();
 		//#if MC >= 1.21.9
-		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(mc.getGameProfile(), false));
+		String key = profile.id() + (profile.properties().containsKey("textures") ? "+" : "-");
 		//#else
-		//$ widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().lookupInsecure(mc.getGameProfile()));
+		//$ String key = profile.getId() + (profile.getProperties().containsKey("textures") ? "+" : "-");
+		//#endif
+		if (key.equals(profileKey)) return;
+		profileKey = key;
+		//#if MC >= 1.21.9
+		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(profile, false));
+		//#else
+		//$ widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().lookupInsecure(profile));
 		//#endif
 	}
 
@@ -41,6 +57,7 @@ final class PlayerModel121 implements PlayerModel {
 	private float k = 1f;
 
 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
+		if (!dragging) sync();
 		// Oyuncu modeli çizim dönüşümünü yok sayıp arayüz koordinatıyla çizilir: ölçek bu çizim için geri alınır.
 		k = ((Gfx121) g).uiScale();
 		widget.setX(Math.round(x * k));
@@ -52,6 +69,11 @@ final class PlayerModel121 implements PlayerModel {
 		Pose2D.scale(raw, 1f / k, 1f / k);
 		widget.render(raw, Math.round(mouseX * k), Math.round(mouseY * k), delta);
 		Pose2D.pop(raw);
+		//#if MC < 1.21
+		//$ // Model ekranın önünde (z=100) çizilir; derinlik temizlenmezse sonra çizilen ipucu yazısı modelin arkasında kalır.
+		//$ raw.flush();
+		//$ com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		//#endif
 	}
 
 	@Override public boolean mouseClicked(double x, double y, int button) {

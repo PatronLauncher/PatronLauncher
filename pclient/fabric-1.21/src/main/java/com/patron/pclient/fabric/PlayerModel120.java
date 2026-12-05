@@ -49,6 +49,35 @@
 //$ 		return wide;
 //$ 	}
 //$
+//$ 	/**
+//$ 	 * Skin bilgisi (textures) içeren profil. 1.20.2 öncesinde oturumun profili bunu taşımaz; hesap başına bir kez arka
+//$ 	 * planda alınır, gelene kadar varsayılan skin görünür. Hazır başlatmada hesap değişince yeniden alınır.
+//$ 	 */
+//$ 	private volatile java.util.UUID fetchedFor;
+//$ 	private volatile com.mojang.authlib.GameProfile filled;
+//$
+//$ 	private com.mojang.authlib.GameProfile profile(Minecraft mc) {
+//$ 		var base = mc.getUser().getGameProfile();
+//$ 		var id = base.getId();
+//$ 		if (id != null && !id.equals(fetchedFor)) {
+//$ 			fetchedFor = id;
+//$ 			filled = null;
+//$ 			var service = mc.getMinecraftSessionService();
+//$ 			com.patron.pclient.platform.Async.io(() -> service.fillProfileProperties(base, false)).thenAccept(p -> {
+//$ 				if (p != null && id.equals(fetchedFor)) filled = p;
+//$ 			});
+//$ 		}
+//$ 		var p = filled;
+//$ 		return p != null ? p : base;
+//$ 	}
+//$
+//$ 	/**
+//$ 	 * 1.20 öncesi Sodium (0.4) model parçalarını kendi yazıcısıyla çizer ve başka bir köşe tüketicisini kabul etmez
+//$ 	 * (Unshaded ile oyun çöküyordu). O zaman model oyunun tüketicisine, envanterdeki ışıkla çizilir.
+//$ 	 */
+//$ 	private static final boolean PLAIN_BUFFER = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("sodium")
+//$ 		.map(c -> c.getMetadata().getVersion().getFriendlyString().startsWith("0.4")).orElse(false);
+//$
 //$ 	@Override public void draw(Gfx g, int x, int y, int w, int h, int mouseX, int mouseY, float delta) {
 //$ 		this.x = x;
 //$ 		this.y = y;
@@ -56,7 +85,7 @@
 //$ 		this.h = h;
 //$ 		if (w <= 0 || h <= 0) return;
 //$ 		Minecraft mc = Minecraft.getInstance();
-//$ 		var profile = mc.getUser().getGameProfile();
+//$ 		var profile = profile(mc);
 //$ 		var skin = mc.getSkinManager().getInsecureSkinLocation(profile);
 //$ 		var info = mc.getSkinManager().getInsecureSkinInformation(profile).get(MinecraftProfileTexture.Type.SKIN);
 //$ 		boolean slimArms = info != null ? "slim".equals(info.getMetadata("model")) : "slim".equals(DefaultPlayerSkin.getSkinModelName(profile.getId()));
@@ -78,11 +107,13 @@
 //$ 		pose.mulPose(Axis.YP.rotationDegrees(rotationY));
 //$ 		// Işıklar modelle birlikte döner: hangi açıdan bakılırsa bakılsın model önden görüldüğü gibi aydınlanır
 //$ 		// (sabit ışıkta döndürülen yüz gölgede kalıyordu).
-//$ 		lights();
+//$ 		if (PLAIN_BUFFER) Lighting.setupForEntityInInventory();
+//$ 		else lights();
 //$ 		pose.pushPose();
 //$ 		pose.scale(1f, 1f, -1f);
 //$ 		pose.translate(0, -1.5, 0);
-//$ 		var buffer = new Unshaded(raw.bufferSource().getBuffer(model.renderType(skin)));
+//$ 		var target = raw.bufferSource().getBuffer(model.renderType(skin));
+//$ 		var buffer = PLAIN_BUFFER ? target : new Unshaded(target);
 //$ 		model.renderToBuffer(pose, buffer, 15728880, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
 //$ 		pose.popPose();
 //$ 		raw.flush();

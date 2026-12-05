@@ -900,7 +900,7 @@
 	"pclient.settings.recommended": "Önerilen ayarlar",
 	"pclient.settings.recommendedApply": "Uygula",
 	"pclient.settings.recommendedTitle": "Önerilen ayarlar uygulansın mı?",
-	"pclient.settings.recommendedText": "Görüş mesafesi 12 (az bellekte 8), simülasyon 8, en yüksek FPS 240, VSync kapalı, Şık grafik, hızlı bulutlar, azaltılmış parçacıklar ve varlık gölgeleri kapalı. Bu video ayarlarındaki değişikliklerinin üzerine yazılır.",
+	"pclient.settings.recommendedText": "Görüş mesafesi 12 (az bellekte 8), simülasyon 8, kare hızı sınırsız, VSync kapalı, Şık grafik, hızlı bulutlar, azaltılmış parçacıklar ve varlık gölgeleri kapalı. Bu video ayarlarındaki değişikliklerinin üzerine yazılır.",
 	"pclient.settings.recommendedTip": "Akıcı oyun için önerdiğimiz video ayarları",
 	"pclient.settings.recommended.desc": "İlk açılışta da kendiliğinden uygulanır"
 }
