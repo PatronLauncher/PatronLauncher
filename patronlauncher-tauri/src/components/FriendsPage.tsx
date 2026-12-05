@@ -6,9 +6,10 @@ import { t, msg, locale } from "../i18n";
 import { usePatronAccount } from "../patronAccount";
 import PatronAccountCard from "./PatronAccountCard";
 import "../styles/social.css";
+import { NameLine, type UserLook } from "../looks";
 
 type Presence = { online: boolean; playing: { version: string | null; server: string | null; since: number } | null } | null;
-type Person = { id: string; username: string; displayUsername: string };
+type Person = { id: string; username: string; displayUsername: string; look?: UserLook };
 type Friend = Person & { since: number; presence: Presence; blocked: boolean; muted: boolean };
 type Msg = { id: number; from: string; body: string; at: number };
 type Conv = Person & { last: Msg | null; unread: number; muted: boolean };
@@ -565,7 +566,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                     <li key={f.id} className={`so-row${f.blocked ? " is-blocked" : ""}`} onContextMenu={(e) => openMenu(e, f)}>
                       <Avatar p={f} presence={f.blocked ? undefined : f.presence} dim={f.blocked} />
                       <span className="so-meta">
-                        <b>{f.displayUsername}</b>
+                        <NameLine text={f.displayUsername} look={f.look} />
                         <small className={!f.blocked && s.playing ? "playing" : ""}>{f.blocked ? t("Engellendi") : s.text}</small>
                       </span>
                       {ji && (
@@ -598,7 +599,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                 <li key={p.id} className="so-row">
                   <Avatar p={p} />
                   <span className="so-meta">
-                    <b>{p.displayUsername}</b>
+                    <NameLine text={p.displayUsername} look={p.look} />
                     <small>{t("Arkadaşın olmak istiyor")}</small>
                   </span>
                   <button className="so-icon ok" title={t("Kabul et")} aria-label={t("Kabul et")} onClick={() => void act("accept", p.username)}>
@@ -616,7 +617,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                 <li key={p.id} className="so-row">
                   <Avatar p={p} />
                   <span className="so-meta">
-                    <b>{p.displayUsername}</b>
+                    <NameLine text={p.displayUsername} look={p.look} />
                     <small>{t("İstek gönderildi")}</small>
                   </span>
                   <button className="so-icon no" title={t("İsteği geri al")} aria-label={t("İsteği geri al")} onClick={() => void act("cancel", p.username)}>
@@ -633,7 +634,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                 <li key={p.id} className="so-row is-blocked" onContextMenu={(e) => openMenu(e, p)}>
                   <Avatar p={p} dim />
                   <span className="so-meta">
-                    <b>{p.displayUsername}</b>
+                    <NameLine text={p.displayUsername} look={p.look} />
                     {friends.some((f) => f.username === p.username) && <small>{t("Arkadaşın")}</small>}
                   </span>
                   <button className="so-btn" onClick={() => void act("unblock", p.username)}>
@@ -683,7 +684,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
                   <li key={c.username} className={`so-row click ${c.username === active ? "on" : ""}`} onClick={() => void openChat(c.username)} onContextMenu={(e) => openMenu(e, c)}>
                     <Avatar p={c} presence={f && !f.blocked ? f.presence : undefined} dim={f?.blocked} />
                     <span className="so-meta">
-                      <b>{c.displayUsername}</b>
+                      <NameLine text={c.displayUsername} look={c.look} />
                       <small>{c.last ? `${c.last.from === "me" ? `${t("Sen")}: ` : ""}${c.last.body}` : ""}</small>
                     </span>
                     {c.muted && (
@@ -706,7 +707,7 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
               <>
                 <Avatar p={header} presence={headerFriend && !headerFriend.blocked ? headerFriend.presence : undefined} dim={headerFriend?.blocked} />
                 <span className="so-meta">
-                  <b>{header.displayUsername}</b>
+                  <NameLine text={header.displayUsername} look={header.look ?? headerFriend?.look} />
                   {headerFriend && (
                     <small className={!headerFriend.blocked && status(headerFriend.presence).playing ? "playing" : ""}>
                       {headerFriend.blocked ? t("Engellendi") : status(headerFriend.presence).text}

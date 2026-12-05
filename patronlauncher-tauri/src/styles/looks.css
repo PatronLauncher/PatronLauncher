@@ -1,0 +1,41 @@
+/* Görünümler (rozet, ekip rolü, unvan, ad rengi). Renkler yalnızca --lk1/--lk2 değişkenlerinden gelir;
+   efekt sınıfları sabit listedir (src/lib/looks/look.ts). Hareketi azaltma ayarında tüm animasyonlar durur.
+   Sitedeki asıl dosyanın kopyası: PatronLauncherWeb/src/styles/looks.css (değişiklik ikisine de). */
+.lk { --lk1: #fa5265; --lk2: var(--lk1); color: var(--lk1); }
+.lk-chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lk1) 45%, transparent);
+  background: color-mix(in srgb, var(--lk1) 12%, transparent);
+  font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; white-space: nowrap; position: relative; overflow: hidden;
+}
+.lk-chip svg { width: 0.9rem; height: 0.9rem; flex: none; }
+.lk-grad .lk-t, .lk-flow .lk-t {
+  background-image: linear-gradient(90deg, var(--lk1), var(--lk2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lk-grad.lk-chip, .lk-flow.lk-chip { border-color: color-mix(in srgb, var(--lk2) 45%, transparent); }
+.lk-flow .lk-t { background-image: linear-gradient(90deg, var(--lk1), var(--lk2), var(--lk1)); background-size: 200% 100%; animation: lk-flow 3s linear infinite; }
+.lk-shine .lk-t {
+  background-image: linear-gradient(110deg, var(--lk1) 35%, color-mix(in srgb, var(--lk1) 30%, #fff) 50%, var(--lk1) 65%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lk-shine 2.8s ease-in-out infinite;
+}
+.lk-shine.lk-chip::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%); background-size: 250% 100%;
+  animation: lk-shine 2.8s ease-in-out infinite;
+}
+.lk-pulse { animation: lk-pulse 2s ease-in-out infinite; }
+.lk-glow .lk-t, .lk-glow.lk-chip svg { text-shadow: 0 0 10px color-mix(in srgb, var(--lk1) 70%, transparent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--lk1) 60%, transparent)); }
+.lk-glow.lk-chip { box-shadow: 0 0 14px -2px color-mix(in srgb, var(--lk1) 55%, transparent); }
+@keyframes lk-flow { to { background-position: 200% 0; } }
+@keyframes lk-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: -50% 0; } }
+@keyframes lk-pulse { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lk1) 75%, transparent)); } }
+@media (prefers-reduced-motion: reduce) {
+  .lk, .lk *, .lk::after { animation: none !important; }
+}
+
+/* Launcher listeleri: ad + unvan tek satırda; unvan yer kalmazsa kısalır. */
+.lk-line { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.lk-line > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.lk-title.lk-chip { flex: 0 1 auto; max-width: 50%; padding: 0 0.45rem; font-size: 0.66rem; line-height: 1.05rem; }
+.lk-title .lk-t { overflow: hidden; text-overflow: ellipsis; }
+.lk-title.lk-chip svg { width: 0.68rem; height: 0.68rem; }
