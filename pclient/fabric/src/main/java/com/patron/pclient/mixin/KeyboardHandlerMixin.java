@@ -15,6 +15,10 @@ public abstract class KeyboardHandlerMixin {
 		// Menü/müzik/arkadaş tuşları yalnızca oyundayken (ekran yok, oyuncu var) ve basışta çalışır.
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		if (action == com.mojang.blaze3d.platform.InputConstants.PRESS && mc.gui.screen() == null && mc.player != null
+			//#if MC >= 26.3
 			&& com.patron.pclient.platform.Hooks.onKey(event.key())) ci.cancel();
+			//#else
+			//$ && com.patron.pclient.platform.Hooks.onKey(com.patron.pclient.platform.KeyCodes.fromGlfw(event.key()))) ci.cancel();
+			//#endif
 	}
 }

@@ -95,19 +95,36 @@ public final class HostScreen extends Screen {
 	}
 
 	@Override public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-		return screen.mouseClicked(e.x() / scale, e.y() / scale, e.button()) || super.mouseClicked(e, doubleClick);
+		return screen.mouseClicked(e.x() / scale, e.y() / scale, button(e.button())) || super.mouseClicked(e, doubleClick);
 	}
 
 	@Override public boolean mouseReleased(MouseButtonEvent e) {
-		return screen.mouseReleased(e.x() / scale, e.y() / scale, e.button()) || super.mouseReleased(e);
+		return screen.mouseReleased(e.x() / scale, e.y() / scale, button(e.button())) || super.mouseReleased(e);
 	}
 
 	@Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-		return screen.mouseDragged(e.x() / scale, e.y() / scale, e.button(), dx / scale, dy / scale) || super.mouseDragged(e, dx, dy);
+		return screen.mouseDragged(e.x() / scale, e.y() / scale, button(e.button()), dx / scale, dy / scale) || super.mouseDragged(e, dx, dy);
 	}
 
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
 		return screen.mouseScrolled(x / scale, y / scale, h, v) || super.mouseScrolled(x, y, h, v);
+	}
+
+	/** Oyunun tuş/düğme kodu → çekirdeğin (SDL) kodu. 26.3 zaten SDL kullanır; öncesi GLFW. */
+	private static int key(int code) {
+		//#if MC >= 26.3
+		return code;
+		//#else
+		//$ return com.patron.pclient.platform.KeyCodes.fromGlfw(code);
+		//#endif
+	}
+
+	private static int button(int code) {
+		//#if MC >= 26.3
+		return code;
+		//#else
+		//$ return com.patron.pclient.platform.KeyCodes.mouseFromGlfw(code);
+		//#endif
 	}
 
 	private static int mods(KeyEvent e) {
@@ -116,7 +133,7 @@ public final class HostScreen extends Screen {
 
 	@Override public boolean keyPressed(KeyEvent e) {
 		// ESC'yi çekirdek ekran işler (önce menü/hesap paneli, sonra üst ekrana dönüş).
-		return screen.keyPressed(e.key(), 0, mods(e)) || super.keyPressed(e);
+		return screen.keyPressed(key(e.key()), 0, mods(e)) || super.keyPressed(e);
 	}
 
 	@Override public boolean charTyped(CharacterEvent e) {

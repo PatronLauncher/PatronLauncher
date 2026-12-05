@@ -2,7 +2,45 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
+// Hedef Minecraft sürümü: gradle :fabric:build -Pmc=26.2 … (varsayılan 26.3). Her sürüm aynı kaynaktan ayrı jar olarak
+// derlenir; sürüm farkları fabric-1.21 katmanındaki gibi //#if MC … bloklarıyla (com.patron.gradle.VersionedSource).
+def targets = [
+	'26.3'  : [api: project.fabric_api_base_version, loaderVersion: project.fabric_resource_loader_version, sodium: project.sodium_version],
+	'26.2'  : [api: '2.0.5+ece063239e', loaderVersion: '2.0.14+ae00412c9e', sodium: 'mc26.2-0.9.2-fabric'],
+	'26.1.2': [api: '2.0.3+ece063234c', loaderVersion: '2.0.11+4ddce2424c', sodium: 'mc26.1.2-0.9.2-fabric'],
+]
+def defaultMc = project.minecraft_version.toString()
+def mc = (project.findProperty('mc') ?: defaultMc).toString()
+// 26.x dışındaki sürümler fabric-1.21 katmanında derlenir (-Pmc bütün projelere gider): bu katman o zaman varsayılanla kalır.
+if (!mc.startsWith('26.')) mc = defaultMc
+def target = targets[mc]
+if (target == null) throw new GradleException("PClient: bilinmeyen Minecraft sürümü ${mc}; bilinenler: ${targets.keySet()}")
+
 base { archivesName = 'PClient' }
+// Varsayılan sürümün çıktısı build/ altında kalır (build.ps1 oradan alır); diğerleri build/<sürüm>/ altında.
+if (mc != defaultMc) layout.buildDirectory = file("build/${mc}")
+
+def versioned = layout.buildDirectory.dir('versioned')
+def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.PreprocessTask) {
+	source = file('src/main')
+	minecraft = mc
+	defaultMinecraft = defaultMc
+	output = versioned
+	// 26.2'de ekran ve HUD Minecraft.gui altına taşındı (Hud sınıfı); 26.1.2'de bunlar Minecraft'ın kendisinde ve Gui'de.
+	renames = com.patron.gradle.VersionedSource.compare(mc, '26.2') < 0 ? [
+		'Hud': 'Gui',
+		'regex:\\.gui\\.screen\\(\\)': '.screen',
+		'regex:\\.gui\\.setScreen\\(': '.setScreen(',
+		'regex:\\.gui\\.hud\\b': '.gui',
+		'regex:\\.gui\\.overlay\\(\\)': '.getOverlay()',
+		'regex:\\.mainCamera\\(\\)': '.getMainCamera()',
+		'regex:\\.gameRenderer\\.mainRenderTarget\\(\\)': '.getMainRenderTarget()',
+	] : [:]
+}
+sourceSets.main.java.srcDirs = [versioned.map { new File(it.asFile, 'java') }]
+sourceSets.main.resources.srcDirs = [versioned.map { new File(it.asFile, 'resources') }]
+tasks.named('compileJava') { dependsOn preprocess }
+tasks.named('processResources') { dependsOn preprocess }
 
 repositories {
 	maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
@@ -11,19 +49,19 @@ repositories {
 dependencies {
 	// Çekirdek sınıfları geliştirme sınıf yoluna girer ve jar'ın içine gömülür (aşağıdaki jar bloğu).
 	implementation project(':core')
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	minecraft "com.mojang:minecraft:${mc}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	// Tam Fabric API'ye bağımlı değiliz. Yalnızca mod kaynaklarını (dil, doku) oyuna tanıtan modül
 	// jar içine gömülür (jar-in-jar); PClient tek jar olarak, yalnızca Fabric Loader ile çalışır.
-	implementation "net.fabricmc.fabric-api:fabric-api-base:${project.fabric_api_base_version}"
-	implementation "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.fabric_resource_loader_version}"
-	include "net.fabricmc.fabric-api:fabric-api-base:${project.fabric_api_base_version}"
-	include "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.fabric_resource_loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api-base:${target.api}"
+	implementation "net.fabricmc.fabric-api:fabric-resource-loader-v1:${target.loaderVersion}"
+	include "net.fabricmc.fabric-api:fabric-api-base:${target.api}"
+	include "net.fabricmc.fabric-api:fabric-resource-loader-v1:${target.loaderVersion}"
 	// Sodium yalnızca derlemede: görüntü ayarlarına PClient bölümünü ekleyen sınıf Sodium yüklüyse çağrılır.
-	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	compileOnly "maven.modrinth:sodium:${target.sodium}"
 	// Geliştirme: gradle runClient -Psodium ile Sodium da yüklenir. Sodium'un içine gömdüğü Fabric API parçaları
 	// geliştirme ortamında açılmadığı için ayrıca eklenir (oyuncunun kurduğu Sodium bunları kendisi getirir).
-	if (project.hasProperty('sodium')) {
+	if (project.hasProperty('sodium') && mc == defaultMc) {
 		localRuntime "maven.modrinth:sodium:${project.sodium_version}"
 		localRuntime "net.fabricmc.fabric-api:fabric-block-getter-api-v2:2.0.9+3434d6d902"
 		localRuntime "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.9+ffef5f6702"
@@ -53,9 +91,9 @@ loom {
 }
 
 processResources {
-	def version = project.version
-	inputs.property "version", version
-	filesMatching("fabric.mod.json") { expand "version": version }
+	def props = [version: project.version, minecraft: "~${mc}"]
+	inputs.properties props
+	filesMatching("fabric.mod.json") { expand props }
 }
 
 jar {

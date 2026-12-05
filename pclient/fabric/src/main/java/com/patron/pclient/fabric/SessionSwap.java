@@ -1,7 +1,9 @@
 package com.patron.pclient.fabric;
 
 import com.mojang.authlib.minecraft.UserApiService;
+//#if MC >= 26.3
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+//#endif
 import com.mojang.util.UndashedUuid;
 import com.patron.pclient.mixin.MinecraftSessionAccessor;
 import com.patron.pclient.platform.Async;
@@ -41,7 +43,11 @@ final class SessionSwap {
 		UserApiService api = UserApiService.OFFLINE;
 		if (!local) {
 			try {
+				//#if MC >= 26.3
 				api = MinecraftServicesDiscoveryService.create(mc.getProxy()).createUserApiService(token);
+				//#else
+				//$ api = new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createUserApiService(token);
+				//#endif
 			} catch (RuntimeException e) {
 				// Sohbet imzası olmadan da oyuna girilebilir; oturumun kendisi geçerlidir.
 				Platform.log().warn("Hesap servisleri başlatılamadı", e);

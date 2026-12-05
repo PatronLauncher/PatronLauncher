@@ -94,4 +94,13 @@ class VersionedSourceTest {
 		assertEquals("import net.minecraft.resources.ResourceLocation;\nResourceLocation id = ResourceLocation.parse(p); preset.identifier(); MyIdentifierX x;",
 			VersionedSource.replace(src, swap));
 	}
+
+	@Test
+	void regexKeysReplaceCallShapes() {
+		Map<String, String> swap = new java.util.LinkedHashMap<>();
+		swap.put("regex:\\.gui\\.screen\\(\\)", ".screen");
+		swap.put("regex:\\.gui\\.setScreen\\(", ".setScreen(");
+		String src = "if (mc.gui.screen() != null) mc().gui.setScreen(null); mc.gui.screenshot(); x.gui.screen()";
+		assertEquals("if (mc.screen != null) mc().setScreen(null); mc.gui.screenshot(); x.screen", VersionedSource.replace(src, swap));
+	}
 }

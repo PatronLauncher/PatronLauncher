@@ -1,6 +1,8 @@
 package com.patron.pclient.fabric;
 
+//#if MC >= 26.3
 import com.mojang.blaze3d.Blaze3D;
+//#endif
 import com.patron.pclient.platform.Game;
 import com.patron.pclient.platform.EffectInfo;
 import com.patron.pclient.platform.ItemInfo;
@@ -64,11 +66,28 @@ public final class Game26 implements Game {
 	@Override public boolean inWorld() { return mc().level != null; }
 	@Override public boolean isLocalServer() { return mc().isLocalServer(); }
 	@Override public int fps() { return mc().getFps(); }
+	//#if MC >= 26.3
 	@Override public boolean isKeyDown(int key) { return key != InputConstants.UNKNOWN.getValue() && InputConstants.isKeyDown(key); }
 	@Override public String keyName(int key) { return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString(); }
+	//#else
+	//$ // 26.3 öncesi GLFW: çekirdeğin (SDL) tuş kodları GLFW'ye çevrilir.
+	//$ @Override public boolean isKeyDown(int key) {
+	//$ 	int glfw = com.patron.pclient.platform.KeyCodes.toGlfw(key);
+	//$ 	return glfw >= 0 && InputConstants.isKeyDown(mc().getWindow(), glfw);
+	//$ }
+	//$ @Override public String keyName(int key) {
+	//$ 	String name = InputConstants.Type.KEYSYM.getOrCreate(com.patron.pclient.platform.KeyCodes.toGlfw(key)).getDisplayName().getString();
+	//$ 	return name.length() == 1 ? name.toUpperCase(Locale.ROOT) : name;
+	//$ }
+	//#endif
 	@Override public void execute(Runnable task) { mc().execute(task); }
+	//#if MC >= 26.3
 	@Override public void openUri(String uri) { Blaze3D.openUri(URI.create(uri)); }
 	@Override public void openPath(Path path) { Blaze3D.openPath(path); }
+	//#else
+	//$ @Override public void openUri(String uri) { net.minecraft.util.Util.getPlatform().openUri(URI.create(uri)); }
+	//$ @Override public void openPath(Path path) { net.minecraft.util.Util.getPlatform().openPath(path); }
+	//#endif
 	@Override public boolean isModLoaded(String modId) { return FabricLoader.getInstance().isModLoaded(modId); }
 	@Override public String modVersion() { return PClientFabric.version; }
 	@Override public boolean resourcePackActive(String id) { return mc().getResourcePackRepository().getSelectedIds().contains(id); }
@@ -259,8 +278,15 @@ public final class Game26 implements Game {
 
 	@Override public void showWindow() {
 		long window = mc().getWindow().handle();
+		//#if MC >= 26.3
 		org.lwjgl.sdl.SDLVideo.SDL_ShowWindow(window);
 		org.lwjgl.sdl.SDLVideo.SDL_RaiseWindow(window);
+		//#else
+		//$ org.lwjgl.glfw.GLFW.glfwShowWindow(window);
+		//$ org.lwjgl.glfw.GLFW.glfwFocusWindow(window);
+		//$ // Gizli pencere pencereli açılır; tam ekran isteniyorsa şimdi uygulanır.
+		//$ if (mc().options.fullscreen().get() && !mc().getWindow().isFullscreen()) mc().getWindow().toggleFullScreen();
+		//#endif
 		mc().getSoundManager().refreshCategoryVolume(net.minecraft.sounds.SoundSource.MASTER);
 	}
 

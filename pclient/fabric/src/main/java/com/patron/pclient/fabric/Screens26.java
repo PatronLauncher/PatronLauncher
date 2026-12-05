@@ -43,7 +43,11 @@ public final class Screens26 implements Screens {
 		Screen parent = mc().gui.screen();
 		switch (which) {
 			case "title": return new Vanilla(new TitleScreen());
+			//#if MC >= 26.3
 			case "options": return new Vanilla(new OptionsScreen(parent, mc().options));
+			//#else
+			//$ case "options": return new Vanilla(new OptionsScreen(parent, mc().options, mc().level != null));
+			//#endif
 			case "multiplayer": return new Vanilla(new JoinMultiplayerScreen(parent));
 			case "singleplayer": return new Vanilla(new SelectWorldScreen(parent));
 			case "language": return new Vanilla(new LanguageSelectScreen(parent, mc().options, mc().getLanguageManager()));

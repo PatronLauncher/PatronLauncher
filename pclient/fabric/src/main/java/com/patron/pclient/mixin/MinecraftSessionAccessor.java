@@ -1,7 +1,11 @@
 package com.patron.pclient.mixin;
 
 import com.mojang.authlib.minecraft.UserApiService;
+//#if MC >= 26.3
 import com.mojang.authlib.services.ProfileResult;
+//#else
+//$ import com.mojang.authlib.yggdrasil.ProfileResult;
+//#endif
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;

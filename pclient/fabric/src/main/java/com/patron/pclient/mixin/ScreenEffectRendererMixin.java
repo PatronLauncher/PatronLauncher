@@ -12,14 +12,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Alçak ateş: ekrandaki ateş katmanı aşağı kaydırılır; dönüşüm yalnızca bu çizim için geçerlidir. */
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectRendererMixin {
+	//#if MC >= 26.2
 	@Inject(method = "submitFire", at = @At("HEAD"))
 	private static void pclient$lowerFire(PoseStack pose, SubmitNodeCollector collector, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#else
+	//$ @Inject(method = "renderFire", at = @At("HEAD"))
+	//$ private static void pclient$lowerFire(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#endif
 		pose.pushPose();
 		pose.translate(0f, -com.patron.pclient.platform.Hooks.fireShift(), 0f);
 	}
 
+	//#if MC >= 26.2
 	@Inject(method = "submitFire", at = @At("TAIL"))
 	private static void pclient$restoreFire(PoseStack pose, SubmitNodeCollector collector, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#else
+	//$ @Inject(method = "renderFire", at = @At("TAIL"))
+	//$ private static void pclient$restoreFire(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+	//#endif
 		pose.popPose();
 	}
 }

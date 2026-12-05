@@ -36,7 +36,11 @@ public abstract class FramerateLimitTrackerMixin {
 
 	/** Etkin ekran kipinin yenileme hızı (bilinmiyorsa 0). */
 	private static int pclient$refreshRate() {
+		//#if MC >= 26.3
 		var mode = Minecraft.getInstance().getWindow().getActiveVideoMode();
 		return mode == null ? 0 : Math.round(mode.getRefreshRate());
+		//#else
+		//$ return Minecraft.getInstance().getWindow().getRefreshRate();
+		//#endif
 	}
 }

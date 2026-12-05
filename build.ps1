@@ -51,6 +51,8 @@ try {
     $jdk = 'C:\Program Files\Java\jdk-25.0.4'
     # fabric-1.21 katmanından derlenen hazır sürümler (pclient.rs RELEASES içindeki ready sürümlerle aynı olmalı).
     $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4')
+    # fabric katmanından (26.3 varsayılan) -Pmc ile derlenen diğer 26.x sürümleri.
+    $pclient26 = @('26.2', '26.1.2')
     if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
         # JAVA_HOME geçerli bir JDK'yı göstermiyorsa (ör. sonu \bin) yalnızca bu işlem için düzeltilir.
         $validHome = $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/javac.exe') -PathType Leaf)
@@ -61,6 +63,10 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "PClient derleme araçları testi başarısız: $LASTEXITCODE" }
             Invoke-Native $gradle @(':core:test', ':fabric:build', '--console=plain', '-q')
             if ($LASTEXITCODE -ne 0) { throw "PClient derlemesi başarısız: $LASTEXITCODE" }
+            foreach ($mc in $pclient26) {
+                Invoke-Native $gradle @(':fabric:build', "-Pmc=$mc", '--console=plain', '-q')
+                if ($LASTEXITCODE -ne 0) { throw "PClient $mc derlemesi başarısız: $LASTEXITCODE" }
+            }
             foreach ($mc in $pclient121) {
                 Invoke-Native $gradle @(':fabric-1.21:build', "-Pmc=$mc", '--console=plain', '-q')
                 if ($LASTEXITCODE -ne 0) { throw "PClient $mc derlemesi başarısız: $LASTEXITCODE" }
@@ -68,6 +74,9 @@ try {
         } finally { Pop-Location }
         # Her Minecraft sürümünün kendi jar'ı: 26.3 → resources/pclient/PClient.jar, 1.21.x → resources/pclient/<sürüm>/.
         $jars = @(@{ Libs = 'fabric/build/libs'; Target = $pclientJar })
+        foreach ($mc in $pclient26) {
+            $jars += @{ Libs = "fabric/build/$mc/libs"; Target = (Join-Path $appRoot "src-tauri/resources/pclient/$mc/PClient.jar") }
+        }
         foreach ($mc in $pclient121) {
             $jars += @{ Libs = "fabric-1.21/build/$mc/libs"; Target = (Join-Path $appRoot "src-tauri/resources/pclient/$mc/PClient.jar") }
         }

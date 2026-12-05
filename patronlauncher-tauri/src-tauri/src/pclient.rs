@@ -26,8 +26,8 @@ pub struct Release {
 }
 pub const RELEASES: &[Release] = &[
     Release { minecraft: MINECRAFT, loader: FABRIC_LOADER, ready: true },
-    Release { minecraft: "26.2", loader: FABRIC_LOADER, ready: false },
-    Release { minecraft: "26.1.2", loader: FABRIC_LOADER, ready: false },
+    Release { minecraft: "26.2", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "26.1.2", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.11", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.8", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.21.4", loader: FABRIC_LOADER, ready: true },
@@ -42,8 +42,10 @@ pub const PROFILE_NAME: &str = "PClient";
 pub const FABRIC_LOADER: &str = "0.20.1";
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
-/// Derleme sırasında gömülen modlar: 26.3 (pclient/fabric) ve 1.21.x (pclient/fabric-1.21, -Pmc) çıktıları.
+/// Derleme sırasında gömülen modlar: 26.x (pclient/fabric, -Pmc) ve 1.19–1.21 (pclient/fabric-1.21, -Pmc) çıktıları.
 const JAR: &[u8] = include_bytes!("../resources/pclient/PClient.jar");
+const JAR_26_2: &[u8] = include_bytes!("../resources/pclient/26.2/PClient.jar");
+const JAR_26_1_2: &[u8] = include_bytes!("../resources/pclient/26.1.2/PClient.jar");
 const JAR_1_21_11: &[u8] = include_bytes!("../resources/pclient/1.21.11/PClient.jar");
 const JAR_1_21_8: &[u8] = include_bytes!("../resources/pclient/1.21.8/PClient.jar");
 const JAR_1_21_4: &[u8] = include_bytes!("../resources/pclient/1.21.4/PClient.jar");
@@ -57,6 +59,8 @@ const JAR_NAME: &str = "PClient.jar";
 fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
     match minecraft {
         MINECRAFT => Some(JAR),
+        "26.2" => Some(JAR_26_2),
+        "26.1.2" => Some(JAR_26_1_2),
         "1.21.11" => Some(JAR_1_21_11),
         "1.21.8" => Some(JAR_1_21_8),
         "1.21.4" => Some(JAR_1_21_4),
@@ -855,7 +859,9 @@ mod tests {
         assert_eq!(minecraft_range(jar_for("1.20.4").unwrap()), "~1.20.4");
         assert_eq!(minecraft_range(jar_for("1.20.1").unwrap()), "~1.20.1");
         assert_eq!(minecraft_range(jar_for("1.19.4").unwrap()), "~1.19.4");
-        assert!(jar_for("26.2").is_none());
+        assert_eq!(minecraft_range(jar_for("26.2").unwrap()), "~26.2");
+        assert_eq!(minecraft_range(jar_for("26.1.2").unwrap()), "~26.1.2");
+        assert!(jar_for("1.18.2").is_none());
         for r in RELEASES {
             assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);
         }
@@ -919,7 +925,7 @@ mod tests {
         assert_eq!(releases(&root)[0].performance, Some("declined"));
         assert!(!dir.exists());
         assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
-        assert!(decline_performance(&root, "26.2").is_err());
+        assert!(decline_performance(&root, "1.18.2").is_err());
 
         hide_performance_notice(&root, true).unwrap();
         assert!(performance_notice_hidden(&root));
@@ -1046,14 +1052,14 @@ mod tests {
     fn only_ready_releases_can_be_selected() {
         let root = temp();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
-        assert!(select(&root, "26.2").is_err());
+        assert!(select(&root, "1.18.2").is_err());
         assert!(select(&root, "9.9").is_err());
         select(&root, MINECRAFT).unwrap();
         let list = releases(&root);
         assert_eq!(list.iter().filter(|r| r.selected).count(), 1);
         assert!(list.iter().all(|r| !r.installed));
         // Elle bozulmuş bir kayıt varsayılana döner.
-        write(&root, &Stored { minecraft: Some("26.2".into()), ..Default::default() }).unwrap();
+        write(&root, &Stored { minecraft: Some("1.18.2".into()), ..Default::default() }).unwrap();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
         fs::remove_dir_all(root).unwrap();
     }

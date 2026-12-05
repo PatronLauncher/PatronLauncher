@@ -54,10 +54,15 @@ public final class VersionedSource {
 	public static String replace(String source, Map<String, String> words) {
 		String out = source;
 		for (Map.Entry<String, String> w : words.entrySet()) {
-			out = out.replaceAll("\\b" + Pattern.quote(w.getKey()) + "\\b", Matcher.quoteReplacement(w.getValue()));
+			// "regex:" önekli anahtar düzenli ifadedir: çağrı biçimi değişiklikleri için (ör. mc.gui.screen() → mc.screen).
+			String key = w.getKey();
+			String pattern = key.startsWith(REGEX) ? key.substring(REGEX.length()) : "\\b" + Pattern.quote(key) + "\\b";
+			out = out.replaceAll(pattern, Matcher.quoteReplacement(w.getValue()));
 		}
 		return out;
 	}
+
+	private static final String REGEX = "regex:";
 
 	/** Kaynağı verilen Minecraft sürümü için işler. */
 	public static String process(String source, String mc) {

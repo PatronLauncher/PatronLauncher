@@ -34,6 +34,10 @@ final class Nav26 {
 		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
 		for (String soon : new String[] { "schematics", "replay", "cosmetics" })
 			Nav.register(soon, p -> new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), p));
+		//#if MC >= 26.3
 		Nav.register("minecraft", p -> Screens26.wrap(new OptionsScreen(Screens26.unwrap(p), Minecraft.getInstance().options)));
+		//#else
+		//$ Nav.register("minecraft", p -> Screens26.wrap(new OptionsScreen(Screens26.unwrap(p), Minecraft.getInstance().options, Minecraft.getInstance().level != null)));
+		//#endif
 	}
 }

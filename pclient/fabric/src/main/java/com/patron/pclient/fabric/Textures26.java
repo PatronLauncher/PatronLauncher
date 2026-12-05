@@ -2,7 +2,11 @@ package com.patron.pclient.fabric;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+//#if MC >= 26.3
 import com.mojang.renderpearl.api.textures.FilterMode;
+//#else
+//$ import com.mojang.blaze3d.textures.FilterMode;
+//#endif
 import com.patron.pclient.platform.Texture;
 import com.patron.pclient.platform.Textures;
 import java.awt.image.BufferedImage;

@@ -14,6 +14,8 @@ def targets = [
 	'1.18.2' : [api: '0.4.5+64b7c69360', loader: 'fabric-resource-loader-v0', loaderVersion: '0.5.3+047a5ecb60', sodium: 'mc1.18.2-0.4.1', java: 17],
 ]
 def mc = (project.findProperty('mc') ?: project.mc121_version).toString()
+// 26.x sürümleri fabric katmanında derlenir (-Pmc bütün projelere gider): bu katman o zaman varsayılan sürümle kalır.
+if (mc.startsWith('26.')) mc = project.mc121_version.toString()
 def target = targets[mc]
 if (target == null) throw new GradleException("PClient: bilinmeyen Minecraft sürümü ${mc}; bilinenler: ${targets.keySet()}")
 

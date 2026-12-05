@@ -359,7 +359,11 @@ public final class DevShots {
 		if (w == 140) mc.gui.setScreen(null);
 		if (w == 142) {
 			ModuleManager.byId("music").setEnabled(true);
+			//#if MC >= 26.3
 			com.patron.pclient.platform.Hooks.onKey(com.mojang.blaze3d.platform.InputConstants.KEY_J);
+			//#else
+			//$ com.patron.pclient.platform.Hooks.onKey(com.patron.pclient.platform.KeyCodes.fromGlfw(com.mojang.blaze3d.platform.InputConstants.KEY_J));
+			//#endif
 			PClientFabric.LOG.info("devshot music key -> {}", name(mc.gui.screen()));
 		}
 		if (w == 146) Screenshot.grab(new File(DIR), "30-music-overlay.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 30-music-overlay.png"));
