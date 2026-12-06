@@ -569,9 +569,7 @@ fn run(
     if let Some(server) = server {
         args.extend(join_arguments(&metadata["arguments"]["game"], server));
     }
-    let log = Arc::new(Mutex::new(fs::File::create(
-        game_dir.join("patronlauncher-game.log"),
-    )?));
+    let log = Arc::new(Mutex::new(fs::File::create(game_dir.join(GAME_LOG))?));
     notify("Minecraft başlatılıyor…".into());
     let mut child = runtime::quiet_command(&java)
         .args(args)
@@ -629,12 +627,22 @@ fn watch(
         ));
     }
     if !status.success() {
+        keep_crash_log(&instance_dir(root, profile));
         bail!(
             "Minecraft hata koduyla kapandı: {status}. Profil klasöründeki patronlauncher-game.log dosyasını kontrol edin."
         );
     }
     notify("Oyun kapandı. Yeniden oynamaya hazır.".into());
     Ok(())
+}
+/// Oyunun çıktısının yazıldığı günlük (oyun klasöründe); her açılışta baştan yazılır.
+pub const GAME_LOG: &str = "patronlauncher-game.log";
+/// Son çöken oyunun günlüğü: destekle paylaşılacak dosya.
+pub const CRASH_LOG: &str = "patronlauncher-crash.log";
+/// Çöken oyunun günlüğünü ayrı dosyaya kopyalar. Hazır başlatma hemen yeni bir oyun açıp `GAME_LOG`'u sıfırladığından,
+/// kopyalanmazsa oyuncunun göndereceği günlük boş kalıyordu.
+fn keep_crash_log(game_dir: &Path) {
+    let _ = fs::copy(game_dir.join(GAME_LOG), game_dir.join(CRASH_LOG));
 }
 /// Gizli pencereyle başlatıp hazır oyun olarak saklar; çıktı devralınana kadar yalnızca günlüğe yazılır.
 fn spawn_warm(
@@ -646,7 +654,7 @@ fn spawn_warm(
     profile: Profile,
 ) -> Result<()> {
     args.insert(0, WARM_FLAG.into());
-    let log = Arc::new(Mutex::new(fs::File::create(game_dir.join("patronlauncher-game.log"))?));
+    let log = Arc::new(Mutex::new(fs::File::create(game_dir.join(GAME_LOG))?));
     let mut child = runtime::quiet_command(java)
         .args(args)
         .current_dir(game_dir)
@@ -763,6 +771,17 @@ pub fn java_status(root: &Path, custom: &str, version: &Version) -> Result<runti
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn crash_log_survives_the_next_game_truncating_the_game_log() {
+        let dir = std::env::temp_dir().join(format!("patronlauncher-crashlog-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(GAME_LOG), "java.lang.ClassCastException").unwrap();
+        keep_crash_log(&dir);
+        // Hazır başlatmanın açtığı yeni oyun günlüğü sıfırlar; kopya kalır.
+        fs::File::create(dir.join(GAME_LOG)).unwrap();
+        assert_eq!(fs::read_to_string(dir.join(CRASH_LOG)).unwrap(), "java.lang.ClassCastException");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     /// Java 17 (Minecraft 1.20.x) Türkçe Windows'ta çıktıyı Windows-1254 ile yazar; UTF-8 olmayan bir satırda
     /// okuyucu durursa ardından gelen açılış işareti hiç görülmez ve "Oyun açılıyor" bildirimi kapanmaz.

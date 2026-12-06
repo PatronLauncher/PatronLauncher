@@ -48,6 +48,7 @@ mod runtime;
 mod servers;
 mod storage;
 mod store;
+mod toast;
 mod uninstall;
 mod verified;
 mod warm;
@@ -169,6 +170,9 @@ fn main() {
                 api.prevent_close();
                 let _ = window.hide();
                 let _ = tray(window.app_handle());
+                // Lunar Client gibi: kapatınca sağ altta "arka planda çalışıyor" bildirimi.
+                let turkish = appearance::Preferences::load(&model::data_root()).language.as_deref() == Some("tr");
+                toast::background_notice(turkish);
             }
         })
         .invoke_handler(tauri::generate_handler![

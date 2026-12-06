@@ -150,6 +150,7 @@ export interface EventPayloads {
 }
 export type FolderTarget =
   | "pclient"
+  | "pclient_crash_log"
   | "root"
   | "shared"
   | "profile"

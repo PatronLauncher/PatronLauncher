@@ -16,6 +16,13 @@
   ${EndIf}
 !macroend
 
+; Launcher'ın bildirim kimliği (src-tauri/src/toast.rs) kullanıcının kayıt defterinden silinir.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\com.patronlauncher.launcher"
+  ${EndIf}
+!macroend
+
 ; Denetim Masası / Windows Ayarlar'da görünen bağlantılar ve açıklamalar (oyuncu yardıma kolayca ulaşsın).
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "PatronLauncher"

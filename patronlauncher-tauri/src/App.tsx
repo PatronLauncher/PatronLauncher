@@ -507,7 +507,8 @@ export default function App() {
       <MusicPlayer running={state?.running ?? false} />
       <UpdateNotice blocked={!!state?.running} />
       {state && (state.crash || state.crash_fixed) && <CrashDialog s={state} run={run} />}
-      {state && <RepairHint s={state} run={run} />}
+      {/* PClient ekranında öneri, "Oyun açılamadı" penceresinin içinde gösterilir. */}
+      {state && !pclient && <RepairHint s={state} run={run} />}
       {javaAsk && state && <JavaPrompt s={state} run={run} close={() => setJavaAsk(false)} />}
       <Toast message={message} visible={visible} close={() => setVisible(false)} />
       {wizard && state && (

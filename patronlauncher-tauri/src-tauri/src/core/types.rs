@@ -70,6 +70,8 @@ pub enum FolderTarget {
     Backups,
     /// PClient'ın gizli oyun klasörü; seçili profile bağlı değildir.
     Pclient,
+    /// PClient'ın son çöken oyununun günlüğü: Gezgin'de dosya seçili açılır.
+    PclientCrashLog,
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]

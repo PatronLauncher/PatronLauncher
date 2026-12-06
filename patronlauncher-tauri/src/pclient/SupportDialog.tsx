@@ -5,11 +5,15 @@ import { t } from "../i18n";
 import support from "../../src-tauri/resources/pclient/support.json";
 import { openHelp } from "../patronAccount";
 import { statusText } from "../statusText";
+import { PcIcon } from "./icons";
 
 /** Çekirdeğin oyun hata koduyla kapandığında yazdığı durum metni (game.rs). */
 const CRASH = "hata koduyla kapandı";
 
-/** Üst çubuktaki Destek düğmesinden açılır; oyun açılamadan kapanırsa kendiliğinden gelir. */
+/**
+ * Üst çubuktaki Destek düğmesinden açılır; oyun açılamadan kapanırsa kendiliğinden "Oyun açılamadı" olarak gelir.
+ * Çökmede oyuncuya sırayla ne yapabileceği gösterilir: önce onarım, olmazsa günlük dosyasını destekle paylaşmak.
+ */
 export default function SupportDialog({
   s,
   run,
@@ -41,66 +45,116 @@ export default function SupportDialog({
 
   if (!open) return null;
   const close = () => {
+    // Üst üste çökmede gelen "Onar" önerisi bu pencerede gösterildi; ayrıca açılmasın.
+    if (crashed && s?.suggest_repair) void run("repair_hint_dismiss", {});
     setCrashed(false);
     setRepairing(false);
     onClose();
   };
+  const busy = !!s?.busy || !!s?.running;
+  const repairDone = repairing && !s?.busy && !!s?.repair_result;
+  const contact = (
+    <div className="pc-crash-contact">
+      <button
+        className="pc-ghost-btn"
+        disabled={!support.discord}
+        title={support.discord ? undefined : t("Yakında")}
+        onClick={() => void run("open_external", { url: support.discord })}
+      >
+        <PcIcon name="chat" />
+        Discord
+      </button>
+      <button
+        className="pc-ghost-btn"
+        disabled={!support.website}
+        title={support.website ? t("Destek formunu sürüm bilgilerinle doldurulmuş açar") : t("Yakında")}
+        onClick={() => void openHelp().catch(() => run("open_external", { url: support.website }))}
+      >
+        <PcIcon name="globe" />
+        {t("Yardım al")}
+      </button>
+    </div>
+  );
   return (
-    <div className="pc-launch-overlay" role="dialog" aria-modal="true" aria-label={t("Destek")} onClick={close}>
-      <div className="pc-launch-card" onClick={(e) => e.stopPropagation()}>
-        <h3>{crashed ? t("Oyun açılamadı") : t("Destek")}</h3>
-        <p>
-          {crashed
-            ? t("Uyumsuz bir mod ya da eksik bir dosya oyunu durdurmuş olabilir. Oyun klasöründeki patronlauncher-game.log dosyasını Discord sunucumuza veya web sitemize göndererek bizden yardım alabilirsin.")
-            : t("Bir sorunla karşılaşırsan Discord sunucumuzdan veya web sitemizden bize ulaşabilirsin.")}
-        </p>
-        {repairing &&
-          (s?.busy && !s.repair_result ? (
-            <p role="status">{statusText(s.status)}</p>
-          ) : (
-            <ul className="crash-steps">
-              {(s?.repair_result ?? []).map((line) => (
-                <li key={line}>{statusText(line)}</li>
-              ))}
-            </ul>
-          ))}
-        <div className="pc-launch-actions">
-          <button
-            className="pc-ghost-btn"
-            disabled={!support.discord}
-            title={support.discord ? undefined : t("Yakında")}
-            onClick={() => void run("open_external", { url: support.discord })}
-          >
-            Discord
-          </button>
-          <button
-            className="pc-ghost-btn"
-            disabled={!support.website}
-            title={support.website ? t("Destek formunu sürüm bilgilerinle doldurulmuş açar") : t("Yakında")}
-            onClick={() => void openHelp().catch(() => run("open_external", { url: support.website }))}
-          >
-            {t("Yardım al")}
-          </button>
-          {crashed && (
-            <button
-              className="pc-ghost-btn"
-              disabled={!!s?.busy || !!s?.running}
-              title={t("Oyun dosyalarını baştan denetler; dünyalarına ve ayarlarına dokunmaz")}
-              onClick={() => {
-                setRepairing(true);
-                void run("repair", {});
-              }}
-            >
-              {t("Onar")}
+    <div className="pc-launch-overlay" role="dialog" aria-modal="true" aria-label={crashed ? t("Oyun açılamadı") : t("Destek")} onClick={close}>
+      <div className={crashed ? "pc-crash-card" : "pc-launch-card"} onClick={(e) => e.stopPropagation()}>
+        {crashed ? (
+          <>
+            <button className="pc-crash-x" aria-label={t("Kapat")} title={t("Kapat")} onClick={close}>
+              ×
             </button>
-          )}
-          <button className="pc-ghost-btn" onClick={() => void run("open_folder", { target: "pclient" })}>
-            {t("Oyun klasörü")}
-          </button>
-          <button className="pc-ghost-btn" onClick={close}>
-            {t("Kapat")}
-          </button>
-        </div>
+            <header className="pc-crash-head">
+              <span className="pc-crash-badge">
+                <PcIcon name="alert" />
+              </span>
+              <div>
+                <h3>{t("Oyun açılamadı")}</h3>
+                <p>{t("Oyun beklenmedik şekilde kapandı. Uyumsuz bir mod ya da bozuk bir dosya sebep olmuş olabilir.")}</p>
+              </div>
+            </header>
+            {s?.suggest_repair && !repairing && (
+              <p className="pc-crash-note">{t("Oyun birkaç kez üst üste açılamadı. Önce onarmayı dene.")}</p>
+            )}
+            <ol className="pc-crash-steps">
+              <li>
+                <span className="pc-crash-num">1</span>
+                <div>
+                  <strong>{t("Dosyaları onar")}</strong>
+                  <small>{t("Oyun dosyalarını baştan denetler; dünyalarına, ayarlarına ve modlarına dokunmaz.")}</small>
+                  {repairing &&
+                    (repairDone ? (
+                      <ul className="crash-steps">
+                        {(s?.repair_result ?? []).map((line) => (
+                          <li key={line}>{statusText(line)}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="pc-launch-status" role="status">
+                        {statusText(s?.status)}
+                      </p>
+                    ))}
+                </div>
+                <button
+                  className="pc-crash-primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setRepairing(true);
+                    void run("repair", {});
+                  }}
+                >
+                  <PcIcon name="wrench" />
+                  {repairDone ? t("Tekrar onar") : t("Onar")}
+                </button>
+              </li>
+              <li>
+                <span className="pc-crash-num">2</span>
+                <div>
+                  <strong>{t("Bize günlük dosyasını gönder")}</strong>
+                  <small>{t("Sorun sürerse günlük dosyasını Discord sunucumuza veya web sitemizdeki yardım formuna ekle; hatayı birlikte bulalım.")}</small>
+                  {contact}
+                </div>
+                <button className="pc-crash-secondary" onClick={() => void run("open_folder", { target: "pclient_crash_log" })}>
+                  <PcIcon name="file" />
+                  {t("Günlük dosyası")}
+                </button>
+              </li>
+            </ol>
+          </>
+        ) : (
+          <>
+            <h3>{t("Destek")}</h3>
+            <p>{t("Bir sorunla karşılaşırsan Discord sunucumuzdan veya web sitemizden bize ulaşabilirsin.")}</p>
+            <div className="pc-launch-actions">
+              {contact}
+              <button className="pc-ghost-btn" onClick={() => void run("open_folder", { target: "pclient" })}>
+                {t("Oyun klasörü")}
+              </button>
+              <button className="pc-ghost-btn" onClick={close}>
+                {t("Kapat")}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

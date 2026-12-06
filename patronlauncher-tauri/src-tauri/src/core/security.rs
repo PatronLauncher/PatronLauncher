@@ -99,8 +99,40 @@ pub fn open_folder(root: &Path, target: &Path) -> Result<()> {
     std::process::Command::new(explorer).arg(target).spawn()?;
     Ok(())
 }
+/// Dosyayı Gezgin'de seçili gösterir (oyuncu onu doğrudan Discord'a ya da forma sürükleyebilir). Dosya yoksa klasörü açar.
+pub fn reveal_file(root: &Path, file: &Path) -> Result<()> {
+    let parent = file.parent().context("Dosya yolu geçersiz")?;
+    let name = file.file_name().context("Dosya yolu geçersiz")?;
+    let target = owned_path(root, parent)?.join(name);
+    if !target.is_file() {
+        return open_folder(root, parent);
+    }
+    let explorer = PathBuf::from(std::env::var_os("WINDIR").context("Windows klasörü bulunamadı")?)
+        .join("explorer.exe");
+    let mut command = std::process::Command::new(explorer);
+    // Gezgin "/select," sonrasındaki yolu kendi tırnaklarıyla ister; Rust'ın tüm argümanı tırnaklaması seçimi bozar.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::raw_arg(&mut command, select_arg(&target));
+    #[cfg(not(windows))]
+    command.arg(select_arg(&target));
+    command.spawn()?;
+    Ok(())
+}
+/// Gezgin'in seçim argümanı; uzun yol öneki (`\\?\`) Gezgin'de çalışmadığı için atılır.
+fn select_arg(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    format!("/select,\"{}\"", text.strip_prefix(r"\\?\").unwrap_or(&text))
+}
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn select_argument_quotes_the_path_without_the_long_path_prefix() {
+        let path = std::path::Path::new(r"\\?\C:\Users\A B\#PatronLauncher\pclient\game\patronlauncher-crash.log");
+        assert_eq!(
+            super::select_arg(path),
+            r#"/select,"C:\Users\A B\#PatronLauncher\pclient\game\patronlauncher-crash.log""#
+        );
+    }
     #[test]
     fn external_urls_are_constrained() {
         assert!(super::approved_external(

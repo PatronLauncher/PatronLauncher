@@ -1520,7 +1520,10 @@ impl App {
         // Only this fixed, allowlisted URL may be reopened during that operation.
         // PClient klasörü ve destek bağlantıları da oyun açıkken kullanılabilir.
         if matches!(&action, Action::OpenExternal { url } if url == "https://microsoft.com/devicelogin" || crate::pclient::is_support_url(url))
-            || matches!(&action, Action::OpenFolder { target: FolderTarget::Pclient })
+            || matches!(
+                &action,
+                Action::OpenFolder { target: FolderTarget::Pclient | FolderTarget::PclientCrashLog }
+            )
         {
             if self.load_failed || self._instance_lock.is_none() {
                 return Err(self.status.clone());
@@ -2192,6 +2195,13 @@ impl App {
             Action::RecoverProfiles => Message::RecoverProfiles,
             Action::OpenExternal { url } => {
                 super::security::open_external(&url).map_err(|e| e.to_string())?;
+                return Ok(self.reply(false));
+            }
+            Action::OpenFolder { target: FolderTarget::PclientCrashLog } => {
+                let dir = crate::pclient::game_dir(&self.root);
+                let crash = dir.join(crate::game::CRASH_LOG);
+                let file = if crash.is_file() { crash } else { dir.join(crate::game::GAME_LOG) };
+                super::security::reveal_file(&self.root, &file).map_err(|e| e.to_string())?;
                 return Ok(self.reply(false));
             }
             Action::OpenFolder { target } => {
