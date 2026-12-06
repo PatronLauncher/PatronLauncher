@@ -64,6 +64,7 @@ export default function PClientShell({
       <button
         key={key}
         className={"pc-nav " + (key === page ? "on" : "")}
+        data-p={key}
         aria-current={key === page ? "page" : undefined}
         title={t(title)}
         onClick={() => go(key)}

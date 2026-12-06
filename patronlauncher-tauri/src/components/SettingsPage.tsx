@@ -372,6 +372,7 @@ export default function SettingsPage({
       title: t("Arayüz"),
       description: t("PatronLauncher ile PClient arasında geçiş yap. Hesapların, ayarların ve işlem geçmişin iki arayüzde de aynıdır."),
       body: (
+        <div className="actions">
         <button
           className={"btn ui-switch " + (prefs.ui_mode === "pclient" ? "" : "primary")}
           onClick={(e) =>
@@ -383,6 +384,16 @@ export default function SettingsPage({
         >
           {prefs.ui_mode === "pclient" ? t("PatronLauncher'a dön") : t("PClient'a geç")}
         </button>
+        <button
+          className="btn"
+          onClick={() => {
+            update(prefs.ui_mode === "pclient" ? { tour_pclient_seen: false } : { tour_launcher_seen: false });
+            go("home");
+          }}
+        >
+          {t("Tanıtımı yeniden göster")}
+        </button>
+        </div>
       ),
     },
     {

@@ -8,7 +8,7 @@ async function setup(page: Page, ui: "launcher" | "pclient", offline = false) {
   await page.addInitScript(([ui, offline]) => {
     localStorage.setItem(
       "patron-appearance",
-      JSON.stringify({ skin: ui === "launcher" ? "mavi" : "orman", particles: false, animations: true, splash: false, language: "tr", startup_ui: ui, music: { widget: false, autoplay: false } }),
+      JSON.stringify({ skin: ui === "launcher" ? "mavi" : "orman", particles: false, animations: true, splash: false, language: "tr", startup_ui: ui, music: { widget: false, autoplay: false }, tour_launcher_seen: true, tour_pclient_seen: true }),
     );
     const w = window as any,
       callbacks = new Map<number, Function>(),

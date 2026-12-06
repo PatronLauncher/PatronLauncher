@@ -40,6 +40,7 @@ import { useAppearance } from "./appearance";
 import { t } from "./i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import PClientShell from "./pclient/PClientShell";
+import Tour from "./components/Tour";
 import FriendsPage from "./components/FriendsPage";
 import PClientHome from "./pclient/PClientHome";
 import PClientAccounts from "./pclient/PClientAccounts";
@@ -48,7 +49,7 @@ import PClientServers from "./pclient/PClientServers";
 import PClientVersions from "./pclient/PClientVersions";
 export default function App() {
   // Dil veya tercih değişince tüm ağaç yeniden çizilir.
-  const { prefs } = useAppearance();
+  const { prefs, update } = useAppearance();
   const [showDetails, setShowDetails] = useState(false);
   const [page, setPage] = useState<Page>("home"),
     [state, setState] = useState<Snapshot | null>(null),
@@ -254,6 +255,13 @@ export default function App() {
     }
   }, [state?.running]);
   const pclient = prefs.ui_mode === "pclient";
+  // Tanıtım, açılış ekranı ve sayfa geçişi bittikten sonra başlar.
+  const [tourReady, setTourReady] = useState(false);
+  useEffect(() => {
+    setTourReady(false);
+    const id = window.setTimeout(() => setTourReady(true), 1200);
+    return () => window.clearTimeout(id);
+  }, [pclient]);
   // Modüller sayfası yalnızca PClient'ta var; profil, sürüm, mod ve dosya sayfaları yalnızca
   // PatronLauncher arayüzünde. Arayüz değişince geçersiz sayfadan ana sayfaya geçilir.
   useEffect(() => {
@@ -511,6 +519,23 @@ export default function App() {
       {state && !pclient && <RepairHint s={state} run={run} />}
       {javaAsk && state && <JavaPrompt s={state} run={run} close={() => setJavaAsk(false)} />}
       <Toast message={message} visible={visible} close={() => setVisible(false)} />
+      {/* Arayüzün kısa tanıtımı: her arayüze ilk girişte bir kez, ilk kurulum ve diğer pencereler kapalıyken. */}
+      {tourReady &&
+        state &&
+        page === "home" &&
+        !!prefs.language &&
+        !prefs.setup_pending &&
+        !wizard &&
+        !javaAsk &&
+        !state.crash &&
+        !state.crash_fixed &&
+        !(pclient ? prefs.tour_pclient_seen : prefs.tour_launcher_seen) && (
+          <Tour
+            key={pclient ? "pclient" : "launcher"}
+            variant={pclient ? "pclient" : "launcher"}
+            done={() => update(pclient ? { tour_pclient_seen: true } : { tour_launcher_seen: true })}
+          />
+        )}
       {wizard && state && (
         <ProfileWizard s={state} run={run} close={() => setWizard(false)} />
       )}

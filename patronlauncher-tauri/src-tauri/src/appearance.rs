@@ -37,6 +37,10 @@ pub struct Preferences {
     pub background: Option<bool>,
     /// Tepside kalma bilgisi bir kez gösterildi.
     pub tray_notice_seen: bool,
+    /// PatronLauncher arayüzünün kısa tanıtımı gösterildi (ya da geçildi).
+    pub tour_launcher_seen: bool,
+    /// PClient arayüzünün kısa tanıtımı gösterildi (ya da geçildi).
+    pub tour_pclient_seen: bool,
 }
 pub const UI_MODES: [&str; 2] = ["launcher", "pclient"];
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -146,6 +150,8 @@ impl Default for Preferences {
             repair_hint_off: false,
             background: None,
             tray_notice_seen: false,
+            tour_launcher_seen: false,
+            tour_pclient_seen: false,
         }
     }
 }
@@ -218,6 +224,14 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::Preferences;
+    #[test]
+    fn appearance_remembers_which_tours_were_seen() {
+        let old: Preferences = serde_json::from_str(r#"{"language":"tr"}"#).unwrap();
+        assert!(!old.tour_launcher_seen && !old.tour_pclient_seen, "tanıtım bir kez gösterilir");
+        let seen: Preferences =
+            serde_json::from_str(r#"{"language":"tr","tour_launcher_seen":true,"tour_pclient_seen":true}"#).unwrap();
+        assert!(seen.tour_launcher_seen && seen.tour_pclient_seen);
+    }
     #[test]
     fn appearance_accepts_setup_pending() {
         let old: Preferences = serde_json::from_str(r#"{"language":"tr"}"#).unwrap();

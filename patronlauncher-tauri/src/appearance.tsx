@@ -98,6 +98,9 @@ export interface Appearance {
   background: boolean | null;
   /** Tepside kalma bilgisi bir kez gösterildi. */
   tray_notice_seen: boolean;
+  /** Arayüzlerin kısa tanıtımı gösterildi (ya da geçildi). */
+  tour_launcher_seen: boolean;
+  tour_pclient_seen: boolean;
 }
 export const skins = [
   ["patron", msg("Patron Kırmızı")],
@@ -153,6 +156,8 @@ const defaults: Appearance = {
   repair_hint_off: false,
   background: null,
   tray_notice_seen: false,
+  tour_launcher_seen: false,
+  tour_pclient_seen: false,
 };
 const isUiMode = (v: unknown): v is UiMode => v === "launcher" || v === "pclient";
 /** Açılış tercihi sabit bir arayüz ise o arayüzle başlanır; aksi halde son kullanılan kalır. */
@@ -202,6 +207,8 @@ function normalize(raw: any): Appearance | null {
       "setup_pending",
       "repair_hint_off",
       "tray_notice_seen",
+      "tour_launcher_seen",
+      "tour_pclient_seen",
     ].every(
       (k) => typeof v[k] === "boolean",
     ) &&

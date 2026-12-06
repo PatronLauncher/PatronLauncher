@@ -15,6 +15,17 @@ async function setup(page: Page, empty = false, language: string | null = "tr", 
             ...(saved?.music ? {} : { music: { widget: music, autoplay: false } }),
           }),
         );
+      // Arayüz tanıtımı yalnızca kendi testinde açılır (diğer testlerde ana sayfayı örtmesin).
+      const current = JSON.parse(localStorage.getItem("patron-appearance") ?? "null");
+      if (current)
+        localStorage.setItem(
+          "patron-appearance",
+          JSON.stringify({
+            ...current,
+            tour_launcher_seen: current.tour_launcher_seen ?? true,
+            tour_pclient_seen: current.tour_pclient_seen ?? true,
+          }),
+        );
       const w = window as any,
         callbacks = new Map<number, Function>(),
         handlers = new Map<string, number>();
@@ -1251,6 +1262,13 @@ test('shared selectors support keyboard, bounded portals and persistent sidebar 
 });
 
 test("first launch asks for a language, previews it and settings can change it", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("patron-appearance"))
+      localStorage.setItem(
+        "patron-appearance",
+        JSON.stringify({ skin: "patron", particles: true, animations: true, splash: true, tour_launcher_seen: true, tour_pclient_seen: true }),
+      );
+  });
   await setup(page, false, null);
   const onboarding = page.locator(".language-onboarding");
   await expect(onboarding).toBeVisible();
@@ -1844,4 +1862,68 @@ test("declined PClient versions are listed, can be silenced and installed later"
   await expect(page.getByRole("button", { name: "Performans modlarını kaldır" })).toBeVisible();
   await expect(page.getByText("Performans modları kurulu", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/pclient-performance-versions.png" });
+});
+
+test("each interface shows its short tour once, skippable on every step, and settings can replay it", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("tour-test")) {
+      sessionStorage.setItem("tour-test", "1");
+      localStorage.setItem(
+        "patron-appearance",
+        JSON.stringify({ skin: "patron", particles: false, animations: true, splash: false, language: "tr", music: { widget: false, autoplay: false }, tour_launcher_seen: false, tour_pclient_seen: false }),
+      );
+    }
+  });
+  await setup(page);
+  const tour = page.getByRole("dialog", { name: "Oyna" });
+  await expect(tour).toBeVisible();
+  await expect(tour.getByText("1/6")).toBeVisible();
+  await expect(page.locator(".tour-spot")).toBeVisible();
+  await page.screenshot({ path: "test-results/tour-launcher-1.png" });
+  await page.getByRole("button", { name: "İleri", exact: true }).click();
+  const versions = page.getByRole("dialog", { name: "Sürümler" });
+  await expect(versions.getByText("2/6")).toBeVisible();
+  await page.waitForTimeout(700);
+  const spot = await page.locator(".tour-spot").boundingBox();
+  const nav = await page.locator('.side .nav[data-p="versions"]').boundingBox();
+  expect(spot!.y).toBeLessThanOrEqual(nav!.y);
+  expect(spot!.y + spot!.height).toBeGreaterThanOrEqual(nav!.y + nav!.height);
+  await page.screenshot({ path: "test-results/tour-launcher-2.png" });
+  await page.getByRole("button", { name: "Geri", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Oyna" })).toBeVisible();
+  await page.getByRole("button", { name: "Geç", exact: true }).click();
+  await expect(page.locator(".tour")).toHaveCount(0);
+  const saved = JSON.parse(await page.evaluate(() => localStorage.getItem("patron-appearance") ?? "{}"));
+  expect(saved.tour_launcher_seen).toBe(true);
+  expect(saved.tour_pclient_seen).toBe(false);
+  await page.reload();
+  await page.waitForTimeout(1600);
+  await expect(page.locator(".tour")).toHaveCount(0);
+  // Ayarlar'dan yeniden açılır; son adımda "Bitir" ile kapanır.
+  await page.locator('.side .nav[data-p="settings"]').click();
+  await page.getByPlaceholder("Ayarlarda ara…").fill("arayüz");
+  await page.getByRole("button", { name: "Tanıtımı yeniden göster", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Oyna" })).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "İleri", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Ayarlar" })).toBeVisible();
+  await page.screenshot({ path: "test-results/tour-launcher-6.png" });
+  await page.getByRole("button", { name: "Bitir", exact: true }).click();
+  await expect(page.locator(".tour")).toHaveCount(0);
+  // PClient'ın kendi tanıtımı ayrıdır; Esc ile geçilir.
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("patron-appearance") ?? "{}");
+    localStorage.setItem("patron-appearance", JSON.stringify({ ...p, ui_mode: "pclient", startup_ui: "pclient" }));
+  });
+  await page.reload();
+  const pc = page.getByRole("dialog", { name: "Oyna" });
+  await expect(pc).toBeVisible();
+  await expect(page.locator(".tour.pclient")).toBeVisible();
+  await page.screenshot({ path: "test-results/tour-pclient-1.png" });
+  await page.getByRole("button", { name: "İleri", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Sunucular" })).toBeVisible();
+  await page.screenshot({ path: "test-results/tour-pclient-2.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tour")).toHaveCount(0);
+  const after = JSON.parse(await page.evaluate(() => localStorage.getItem("patron-appearance") ?? "{}"));
+  expect(after.tour_pclient_seen).toBe(true);
 });
