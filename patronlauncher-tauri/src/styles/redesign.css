@@ -239,3 +239,13 @@ main{overflow-x:hidden}
 .uninstall-page .uninstall-actions .btn{font-weight:700;color:#fff;font-size:14px}
 .uninstall-page .import-choice strong{color:#fff}
 .repair-hint-never{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0;cursor:pointer}
+/* Mod paketi kurulumu */
+.modpack-choice{display:grid;gap:8px;margin:10px 0}
+.modpack-option{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.modpack-option.on{border-color:var(--brand)}
+.modpack-option.off{opacity:.55;cursor:not-allowed}
+.modpack-option span{display:grid;gap:2px}
+.modpack-option small{color:var(--muted);font-size:12px}
+.modpack-warn{margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--control-yellow);font-size:13px;line-height:1.45}
+.modpack-blocked{list-style:none;padding-left:0}
+.modpack-blocked li{display:flex;justify-content:space-between;align-items:center;gap:10px}

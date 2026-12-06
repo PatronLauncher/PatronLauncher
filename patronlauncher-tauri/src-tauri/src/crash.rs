@@ -387,7 +387,7 @@ fn drop_corrupt(store: &Path, game: &Path, project: &str) -> anyhow::Result<Opti
 }
 
 /// Elle atılmış jar'ı oyun klasöründeki `patron-disabled-mods/` klasörüne taşır (yalnızca `mods/` içindekiler).
-fn set_aside(game: &Path, file: &str) -> anyhow::Result<bool> {
+pub(crate) fn set_aside(game: &Path, file: &str) -> anyhow::Result<bool> {
     anyhow::ensure!(
         !file.is_empty() && !file.contains(['\\', '/', ':']) && file != "." && file != "..",
         "Geçersiz mod dosyası adı."

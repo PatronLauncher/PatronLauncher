@@ -133,6 +133,99 @@ fn request_with(key: &str, path: &str, query: &[(&str, String)]) -> Result<Value
     ensure!(bytes.len() <= 8 * 1024 * 1024, "CurseForge yanıtı çok büyük.");
     Ok(serde_json::from_slice(&bytes)?)
 }
+/// Toplu sorgular (mod paketindeki dosyalar ve modlar) için POST; önbelleğe alınmaz.
+fn post(path: &str, body: &Value) -> Result<Value> {
+    let url = reqwest::Url::parse("https://api.curseforge.com/v1/")?.join(path)?;
+    ensure!(url.host_str() == Some("api.curseforge.com"), "CurseForge adresi reddedildi.");
+    let response = api_client()?
+        .post(url)
+        .header("x-api-key", key()?)
+        .header("Accept", "application/json")
+        .json(body)
+        .send()
+        .context("CurseForge bağlantısı kurulamadı")?;
+    match response.status().as_u16() {
+        403 | 401 => bail!("CurseForge API anahtarı geçersiz veya yetkisiz."),
+        429 => bail!("CurseForge istek sınırına ulaşıldı. Biraz sonra tekrar deneyin."),
+        _ => {}
+    }
+    let response = response.error_for_status()?;
+    let mut bytes = Vec::new();
+    response.take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 32 * 1024 * 1024, "CurseForge yanıtı çok büyük.");
+    Ok(serde_json::from_slice(&bytes)?)
+}
+/// Mod paketinin en yeni dosyası (önce kararlılar).
+pub fn pack_file(project: u32) -> Result<CfFile> {
+    let list: Vec<CfFile> =
+        serde_json::from_value(get(&format!("mods/{project}/files"), &[("pageSize", "50".to_string())])?["data"].clone())?;
+    let mut list: Vec<_> = list
+        .into_iter()
+        .filter(|f| f.is_available && f.mod_id == project && f.file_name.to_ascii_lowercase().ends_with(".zip"))
+        .collect();
+    list.sort_by(|a, b| a.release_type.cmp(&b.release_type).then_with(|| b.file_date.cmp(&a.file_date)));
+    list.into_iter().next().context("Bu mod paketinin indirilebilir bir dosyası yok.")
+}
+/// Paket dosyasının adresi ve SHA-1'i (adres onaylı CDN'de olmalı).
+pub fn pack_download(f: &CfFile) -> Result<(String, String)> {
+    let url = f
+        .download_url
+        .clone()
+        .filter(|u| download_ok(u))
+        .context("Bu mod paketinin yazarı başka launcher'lardan indirmeye izin vermiyor.")?;
+    Ok((url, f.sha1().context("Mod paketinin SHA-1 özeti eksik.")?))
+}
+/// Paketteki bir dosya: indirme bilgisi (yazar izin vermediyse adres yok), türü ve sayfası.
+pub struct PackRef {
+    pub file: CfFile,
+    pub sha1: Option<String>,
+    pub url: Option<String>,
+    pub class_id: u32,
+    pub name: String,
+    pub page: Option<String>,
+}
+/// Paket manifestindeki dosya kimliklerini çözer (500'lük gruplarla).
+pub fn pack_files(ids: &[(u32, u32)]) -> Result<Vec<PackRef>> {
+    let mut files = HashMap::new();
+    let mut mods = HashMap::new();
+    for chunk in ids.chunks(500) {
+        let list: Vec<CfFile> = serde_json::from_value(
+            post("mods/files", &json!({ "fileIds": chunk.iter().map(|(_, f)| f).collect::<Vec<_>>() }))?["data"].clone(),
+        )?;
+        for f in list {
+            files.insert(f.id, f);
+        }
+        let projects: Vec<Value> = serde_json::from_value(
+            post("mods", &json!({ "modIds": chunk.iter().map(|(p, _)| p).collect::<Vec<_>>(), "filterPcOnly": true }))?["data"]
+                .clone(),
+        )?;
+        for m in projects {
+            if let Some(id) = m["id"].as_u64() {
+                mods.insert(id as u32, m);
+            }
+        }
+    }
+    let mut out = vec![];
+    for (project, file) in ids {
+        let f = files.get(file).with_context(|| format!("Paket dosyası bulunamadı: {project}/{file}"))?;
+        ensure!(f.mod_id == *project, "Paket dosyası projesiyle eşleşmiyor.");
+        let m = mods.get(project);
+        let name = m.and_then(|m| m["name"].as_str()).unwrap_or(&f.display_name).to_string();
+        let page = m
+            .and_then(|m| m["links"]["websiteUrl"].as_str())
+            .filter(|u| u.starts_with("https://www.curseforge.com/"))
+            .map(|u| format!("{}/files/{}", u.trim_end_matches('/'), f.id));
+        out.push(PackRef {
+            sha1: f.sha1(),
+            url: f.download_url.clone().filter(|u| download_ok(u)),
+            class_id: m.and_then(|m| m["classId"].as_u64()).unwrap_or(6) as u32,
+            name,
+            page,
+            file: f.clone(),
+        });
+    }
+    Ok(out)
+}
 fn get(path: &str, query: &[(&str, String)]) -> Result<Value> {
     let cache_key = format!("{path}?{query:?}");
     let cache = CACHE.get_or_init(Default::default);

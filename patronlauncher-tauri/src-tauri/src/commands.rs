@@ -1583,3 +1583,102 @@ pub async fn social_api(method: String, path: String, body: Option<serde_json::V
 pub fn social_status() -> serde_json::Value {
     serde_json::json!({ "connected": crate::social::connected() })
 }
+/// Mod paketini indirip inceler; kurulum seçilene kadar bekletilir.
+#[tauri::command]
+pub async fn modpack_inspect(
+    store: tauri::State<'_, crate::modpack::Store>,
+    source: String,
+    project: String,
+) -> Result<crate::modpack::Info, String> {
+    let pack = cf_blocking(move || {
+        let pack = crate::modpack::inspect(&source, &project)?;
+        anyhow::ensure!(
+            crate::loaders::uses_mods(pack.meta.loader),
+            "Bu mod paketi bir mod yükleyicisi kullanmıyor; kurulamaz."
+        );
+        Ok(pack)
+    })
+    .await?;
+    store.put(pack).map_err(|e| e.to_string())
+}
+/// Paketin seçili profille uyumu (sürüm, yükleyici, çakışan modlar).
+#[tauri::command]
+pub async fn modpack_check(
+    state: tauri::State<'_, CoreService>,
+    store: tauri::State<'_, crate::modpack::Store>,
+    token: uuid::Uuid,
+    id: uuid::Uuid,
+) -> Result<crate::modpack::Check, String> {
+    let pack = store.get(token).map_err(|e| e.to_string())?;
+    let p = mod_profile(&state, id).await?;
+    cf_blocking(move || {
+        let dir = crate::mods::directory(&crate::model::data_root(), &p)?;
+        crate::modpack::check(&pack, &p, &dir)
+    })
+    .await
+}
+/// Paketi kurar: `id` verilmezse paketin sürümü ve yükleyicisiyle yeni profil oluşturulur.
+#[tauri::command]
+pub async fn modpack_install(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, CoreService>,
+    store: tauri::State<'_, crate::modpack::Store>,
+    token: uuid::Uuid,
+    id: Option<uuid::Uuid>,
+    name: Option<String>,
+    fix: bool,
+) -> Result<Reply, String> {
+    let pack = store.get(token).map_err(|e| e.to_string())?;
+    let id = match id {
+        Some(id) => {
+            let p = mod_profile(&state, id).await?;
+            let (checked, profile) = (pack.clone(), p.clone());
+            let check = cf_blocking(move || {
+                let dir = crate::mods::directory(&crate::model::data_root(), &profile)?;
+                crate::modpack::check(&checked, &profile, &dir)
+            })
+            .await?;
+            if !check.compatible {
+                return Err(check.reason.unwrap_or_else(|| "Mod paketi bu profille uyumlu değil.".into()));
+            }
+            if !check.conflicts.is_empty() && !fix {
+                return Err("Profilde paketle çakışan modlar var.".into());
+            }
+            if let Some(change) = check.loader_change {
+                let (loader, mc) = (p.loader, p.version.clone());
+                let resolved = cf_blocking(move || crate::loaders::resolve(loader, &mc, Some(&change.to))).await?;
+                state
+                    .call(Action::SetLoader { id, expected_version: p.version.clone(), loader, loader_version: resolved })
+                    .await?;
+            }
+            id
+        }
+        None => {
+            let wanted = name.unwrap_or_else(|| pack.meta.name.clone());
+            let clean: String = wanted.chars().filter(|c| !c.is_control()).take(32).collect();
+            let clean = if clean.trim().is_empty() { "Mod paketi".to_string() } else { clean.trim().to_string() };
+            let reply = create_wizard_profile(
+                state.clone(),
+                clean,
+                pack.meta.mc.clone(),
+                pack.meta.loader,
+                pack.meta.loader_version.clone(),
+                Default::default(),
+            )
+            .await?;
+            reply.state.selected_profile.ok_or("Profil oluşturulamadı.")?
+        }
+    };
+    state
+        .call(Action::ModJob {
+            id,
+            job: crate::mods::Job(Box::new(move |root, p, cancel, notify| {
+                use tauri::Manager;
+                let dir = crate::mods::directory(&root, &p)?;
+                crate::modpack::install(&dir, &p, &pack, fix, &cancel, &*notify)?;
+                app.state::<crate::modpack::Store>().drop_pack(token);
+                Ok(())
+            })),
+        })
+        .await
+}

@@ -9,6 +9,7 @@ import ContentInstall, { type ContentKind } from "./ContentInstall";
 import Icon from "./Icon";
 import Modal from "./Modal";
 import ModImage from "./ModImage";
+import ModpackInstall from "./ModpackInstall";
 const ModContent = lazy(() => import("./ModContent"));
 
 type Kind = "mod" | "resourcepack" | "shader" | "datapack" | "modpack";
@@ -76,6 +77,7 @@ export default function CurseForgePage({
     [files, setFiles] = useState<CfFile[] | null>(null),
     [installing, setInstalling] = useState<CfMod | null>(null),
     [contentHit, setContentHit] = useState<CfMod | null>(null),
+    [pack, setPack] = useState<CfMod | null>(null),
     [installed, setInstalled] = useState<string[]>([]),
     [link, setLink] = useState(""),
     [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
@@ -165,8 +167,8 @@ export default function CurseForgePage({
     );
   const actionFor = (m: CfMod) =>
     kind === "modpack" ? (
-      <button className="btn" disabled title={t("Mod paketi kurulumu bir sonraki aşamada gelecek.")}>
-        {t("Yakında")}
+      <button className="btn cf-install" disabled={s.busy || s.running} onClick={() => setPack(m)}>
+        <Icon name="plus" /> {t("Kur")}
       </button>
     ) : kind === "mod" && installed.includes(`cf-${m.id}`) ? (
       <button className="btn" disabled>
@@ -384,6 +386,16 @@ export default function CurseForgePage({
             refreshInstalled();
           }}
           notice={notice}
+        />
+      )}
+      {pack && (
+        <ModpackInstall
+          s={s}
+          source="curseforge"
+          project={String(pack.id)}
+          title={pack.name}
+          close={() => setPack(null)}
+          onState={onState}
         />
       )}
       {contentHit && (kind === "resourcepack" || kind === "shader" || kind === "datapack") && (

@@ -1,6 +1,7 @@
 import { locale, msg, t } from "../i18n";
 import ContentInstall, { type ContentKind } from "./ContentInstall";
 import CurseForgePage from "./CurseForgePage";
+import ModpackInstall from "./ModpackInstall";
 import {profileArtwork} from "../profileArtwork";
 import { Select, Toggle } from "./Controls";
 import {lazy,Suspense} from "react";
@@ -54,7 +55,8 @@ export default function ModsPage({
 }) {
   const [source, setSource] = useState<"modrinth" | "curseforge">("modrinth");
   const [kind, setKind] = useState<Kind>("mod"),
-    [contentHit, setContentHit] = useState<ModHit | null>(null);
+    [contentHit, setContentHit] = useState<ModHit | null>(null),
+    [pack, setPack] = useState<ModHit | null>(null);
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("downloads"),
     [categories, setCategories] = useState<string[]>([]),
@@ -480,8 +482,8 @@ export default function ModsPage({
       {running && operation.current?.project === hit.project_id ? (
         <button className="btn mod-work" disabled>{t("Kuruluyor…")}</button>
       ) : kind === "modpack" ? (
-        <button className="btn" disabled title={t("Mod paketi kurulumu bir sonraki aşamada gelecek.")}>
-          {t("Yakında")}
+        <button className="btn v-add mod-install" disabled={s.busy || s.running || s.load_failed} onClick={() => setPack(hit)}>
+          {t("Kur")}
         </button>
       ) : kind === "mod" && installedMod(hit.project_id) ? (
         <>
@@ -623,6 +625,16 @@ export default function ModsPage({
   );
   return (
     <div className="mods-page">
+      {pack && (
+        <ModpackInstall
+          s={s}
+          source="modrinth"
+          project={pack.project_id}
+          title={pack.title}
+          close={() => setPack(null)}
+          onState={onState}
+        />
+      )}
       {contentHit && kind !== "mod" && kind !== "modpack" && (
         <ContentInstall
           s={s}

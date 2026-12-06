@@ -28,6 +28,7 @@ mod migration;
 mod mod_images;
 mod model;
 mod modrinth;
+mod modpack;
 mod mods;
 mod nbt;
 mod net;
@@ -133,6 +134,7 @@ fn main() {
             discord::set_pclient_mode(prefs.launch_ui() == "pclient");
             app.manage(performance::PlanStore::default());
             app.manage(mods::Plans::default());
+            app.manage(modpack::Store::default());
             app.manage(servers::Store::default());
             app.manage(core::CoreService::start(
                 model::data_root(),
@@ -289,6 +291,9 @@ fn main() {
             commands::curseforge_files,
             commands::curseforge_plan,
             commands::curseforge_install,
+            commands::modpack_inspect,
+            commands::modpack_check,
+            commands::modpack_install,
             commands::curseforge_content_install,
             commands::patron_account_status,
             commands::patron_account_login,
