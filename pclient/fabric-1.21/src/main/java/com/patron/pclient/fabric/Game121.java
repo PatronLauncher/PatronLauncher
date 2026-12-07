@@ -344,7 +344,7 @@ public final class Game121 implements Game {
 	//$ private static net.minecraft.client.gui.screens.worldselection.WorldPreset preset(String type) {
 	//$ 	switch (type) {
 	//$ 		case "flat": return com.patron.pclient.mixin.Legacy118Accessors.Presets.pclient$flat();
-	//$ 		case "large": return net.minecraft.client.gui.screens.worldselection.WorldPreset.LARGE_BIOMES;
+	//$ 		case "large": return com.patron.pclient.mixin.Legacy118Accessors.Presets.pclient$large();
 	//$ 		case "amplified": return net.minecraft.client.gui.screens.worldselection.WorldPreset.AMPLIFIED;
 	//$ 		default: return net.minecraft.client.gui.screens.worldselection.WorldPreset.NORMAL;
 	//$ 	}
@@ -383,8 +383,23 @@ public final class Game121 implements Game {
 		//#else
 		//$ LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
 		//$ 	new net.minecraft.world.level.GameRules(), net.minecraft.world.level.DataPackConfig.DEFAULT);
+		//#if MC >= 1.18
 		//$ long seed = net.minecraft.world.level.levelgen.WorldGenSettings.parseSeed(w.seed).orElse(new java.util.Random().nextLong());
 		//$ var registries = net.minecraft.core.RegistryAccess.builtinCopy();
+		//#else
+		//$ // Tohum ekranındaki gibi: boşsa rastgele, sayıysa kendisi, değilse metnin karması.
+		//$ String text = w.seed == null ? "" : w.seed.trim();
+		//$ long seed;
+		//$ if (text.isEmpty()) seed = new java.util.Random().nextLong();
+		//$ else {
+		//$ 	try {
+		//$ 		seed = Long.parseLong(text);
+		//$ 	} catch (NumberFormatException e) {
+		//$ 		seed = text.hashCode();
+		//$ 	}
+		//$ }
+		//$ var registries = net.minecraft.core.RegistryAccess.builtin();
+		//#endif
 		//$ var generation = preset(w.type).create(registries, seed, w.structures, w.bonusChest && !hardcore);
 		//$ PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, w.type);
 		//$ mc().createLevel(id, settings, registries, generation);
@@ -702,7 +717,9 @@ public final class Game121 implements Game {
 		//#else
 		//$ if (s.fancyGraphics()) o.graphicsMode = net.minecraft.client.GraphicsStatus.FANCY;
 		//$ o.renderDistance = s.renderDistance();
+		//#if MC >= 1.18
 		//$ o.simulationDistance = s.simulationDistance();
+		//#endif
 		//$ o.framerateLimit = s.maxFps();
 		//$ o.enableVsync = s.vsync();
 		//$ o.renderClouds = s.fastClouds() ? net.minecraft.client.CloudStatus.FAST : net.minecraft.client.CloudStatus.FANCY;

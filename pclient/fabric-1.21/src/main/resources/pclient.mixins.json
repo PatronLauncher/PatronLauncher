@@ -3,8 +3,10 @@
 	"package": "com.patron.pclient.mixin",
 //#if MC >= 1.20.5
 	"compatibilityLevel": "JAVA_21",
-//#else
+//#elif MC >= 1.18
 	//$ "compatibilityLevel": "JAVA_17",
+//#else
+	//$ "compatibilityLevel": "JAVA_16",
 //#endif
 	"client": [
 //#if MC < 1.21.6

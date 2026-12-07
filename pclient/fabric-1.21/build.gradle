@@ -12,6 +12,8 @@ def targets = [
 	'1.20.1' : [api: '0.4.32+1802ada577', loader: 'fabric-resource-loader-v0', loaderVersion: '0.11.12+fb82e9d777', sodium: 'mc1.20.1-0.5.13-fabric', java: 17],
 	'1.19.4' : [api: '0.4.28+737a6ee8f4', loader: 'fabric-resource-loader-v0', loaderVersion: '0.11.7+8400c67ef4', sodium: 'mc1.19.4-0.4.10', java: 17],
 	'1.18.2' : [api: '0.4.5+64b7c69360', loader: 'fabric-resource-loader-v0', loaderVersion: '0.5.3+047a5ecb60', sodium: 'mc1.18.2-0.4.1', java: 17],
+	// 1.17.1 Mojang'ın Java 16 çalışma ortamıyla açılır: jar Java 16 sınıf sürümünde derlenir.
+	'1.17.1' : [api: '0.4.0+cf39a74318', loader: 'fabric-resource-loader-v0', loaderVersion: '0.4.10+f09604ce18', sodium: 'mc1.17.1-0.3.4', java: 16],
 ]
 def mc = (project.findProperty('mc') ?: project.mc121_version).toString()
 // 26.x sürümleri fabric katmanında derlenir (-Pmc bütün projelere gider): bu katman o zaman varsayılan sürümle kalır.
@@ -47,7 +49,9 @@ def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.Preproc
 		// 1.19 öncesi: metin bileşenleri sınıf kurucularıyla oluşturulur.
 		(older('1.19') ? ['regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.literal\\(': 'new net.minecraft.network.chat.TextComponent(',
 			'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.translatable\\(': 'new net.minecraft.network.chat.TranslatableComponent(',
-			'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.empty\\(\\)': 'net.minecraft.network.chat.TextComponent.EMPTY.copy()'] : [:])
+			'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.empty\\(\\)': 'net.minecraft.network.chat.TextComponent.EMPTY.copy()'] : [:]) +
+		// 1.18 öncesi harita rengi parlaklığı yalnızca sayı: Mc.Brightness bu sayıyı taşır.
+		(older('1.18') ? ['MaterialColor.Brightness': 'com.patron.pclient.fabric.Mc.Brightness'] : [:])
 }
 def preprocessLegacy = tasks.register('preprocessLegacy', com.patron.gradle.PreprocessTask) {
 	source = file('src/legacy')

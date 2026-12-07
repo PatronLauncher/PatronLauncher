@@ -50,7 +50,7 @@ try {
         Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
     $jdk = 'C:\Program Files\Java\jdk-25.0.4'
     # fabric-1.21 katmanından derlenen hazır sürümler (pclient.rs RELEASES içindeki ready sürümlerle aynı olmalı).
-    $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2')
+    $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.17.1')
     # fabric katmanından (26.3 varsayılan) -Pmc ile derlenen diğer 26.x sürümleri.
     $pclient26 = @('26.2', '26.1.2')
     if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {

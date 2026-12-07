@@ -1,6 +1,8 @@
 package com.patron.pclient.mixin;
 
+//#if MC >= 1.18
 import com.mojang.authlib.minecraft.UserApiService;
+//#endif
 //#if MC >= 1.20.2
 import com.mojang.authlib.yggdrasil.ProfileResult;
 //#endif
@@ -20,7 +22,11 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface MinecraftSessionAccessor {
 	@Mutable @Accessor("user") void pclient$setUser(User user);
 
+	//#if MC >= 1.18
 	@Mutable @Accessor("userApiService") void pclient$setUserApiService(UserApiService service);
+	//#else
+	//$ @Mutable @Accessor("socialInteractionsService") void pclient$setSocialInteractionsService(com.mojang.authlib.minecraft.SocialInteractionsService service);
+	//#endif
 
 	//#if MC >= 1.20.2
 	@Mutable @Accessor("profileFuture") void pclient$setProfileFuture(CompletableFuture<ProfileResult> future);

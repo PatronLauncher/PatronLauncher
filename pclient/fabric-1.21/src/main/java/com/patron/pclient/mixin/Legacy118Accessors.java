@@ -18,6 +18,9 @@
 //$ 	@Mixin(WorldPreset.class)
 //$ 	public interface Presets {
 //$ 		@Accessor("FLAT") static WorldPreset pclient$flat() { throw new AssertionError(); }
+//$
+//$ 		// 1.18 öncesinde "geniş biyomlar" da gizli (1.18.2'de açık; tek yol için hep erişimciyle).
+//$ 		@Accessor("LARGE_BIOMES") static WorldPreset pclient$large() { throw new AssertionError(); }
 //$ 	}
 //$ }
 //#endif

@@ -2,7 +2,9 @@ package com.patron.pclient.fabric;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.Optional;
+//#if MC >= 1.18.2
 import net.minecraft.core.Holder;
+//#endif
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.resources.Identifier;
@@ -77,10 +79,23 @@ public final class Mc {
 	public static int mapColor(MapColor color, MapColor.Brightness brightness) {
 		//#if MC >= 1.21.2
 		return color.calculateARGBColor(brightness);
-		//#else
+		//#elif MC >= 1.18
 		//$ return swapRedBlue(color.calculateRGBColor(brightness));
+		//#else
+		//$ return swapRedBlue(color.calculateRGBColor(brightness.id));
 		//#endif
 	}
+
+	//#if MC < 1.18
+	//$ /** 1.18 öncesi harita parlaklığı (calculateRGBColor'ın sayı bağımsız değişkeni). */
+	//$ public enum Brightness {
+	//$ 	LOW(0), NORMAL(1), HIGH(2), LOWEST(3);
+	//$
+	//$ 	final int id;
+	//$
+	//$ 	Brightness(int id) { this.id = id; }
+	//$ }
+	//#endif
 
 	/** ARGB ↔ ABGR. */
 	static int swapRedBlue(int c) {

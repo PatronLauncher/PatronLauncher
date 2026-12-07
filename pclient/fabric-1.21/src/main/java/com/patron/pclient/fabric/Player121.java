@@ -59,8 +59,11 @@ final class Player121 implements PlayerView {
 		if (level == null) return "minecraft:plains";
 		//#if MC >= 1.20.5
 		return level.getBiome(p.blockPosition()).getRegisteredName();
-		//#else
+		//#elif MC >= 1.18.2
 		//$ return level.getBiome(p.blockPosition()).unwrapKey().map(k -> k.location().toString()).orElse("minecraft:plains");
+		//#else
+		//$ var key = level.registryAccess().registryOrThrow(net.minecraft.core.Registry.BIOME_REGISTRY).getKey(level.getBiome(p.blockPosition()));
+		//$ return key == null ? "minecraft:plains" : key.toString();
 		//#endif
 	}
 

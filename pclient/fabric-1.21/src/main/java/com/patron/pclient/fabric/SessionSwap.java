@@ -1,6 +1,8 @@
 package com.patron.pclient.fabric;
 
+//#if MC >= 1.18
 import com.mojang.authlib.minecraft.UserApiService;
+//#endif
 import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
 import com.patron.pclient.mixin.MinecraftSessionAccessor;
 import com.patron.pclient.platform.Async;
@@ -18,7 +20,12 @@ import net.minecraft.client.multiplayer.chat.report.ReportingContext;
 
 /** Minecraft 1.21.11 oturum değiştirme (launcher'dan seçilen hesaba oyun içinde geçiş). */
 final class SessionSwap {
+	//#if MC >= 1.18
 	private record Prepared(User user, UserApiService api, boolean local) {}
+	//#else
+	//$ // 1.18 öncesi hesap servisi yalnızca sosyal etkileşim (engelleme) servisidir.
+	//$ private record Prepared(User user, com.mojang.authlib.minecraft.SocialInteractionsService api, boolean local) {}
+	//#endif
 
 	private SessionSwap() {}
 
@@ -46,14 +53,24 @@ final class SessionSwap {
 		//#elif MC >= 1.20.2
 		//$ User user = new User(name, parseUuid(uuid), token,
 		//$ 	xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId(), User.Type.MSA);
-		//#else
+		//#elif MC >= 1.18
 		//$ User user = new User(name, parseUuid(uuid).toString().replace("-", ""), token,
 		//$ 	xuid.isEmpty() ? Optional.empty() : Optional.of(xuid), mc.getUser().getClientId(), User.Type.MSA);
+		//#else
+		//$ User user = new User(name, parseUuid(uuid).toString().replace("-", ""), token, local ? "legacy" : "msa");
 		//#endif
+		//#if MC >= 1.18
 		UserApiService api = UserApiService.OFFLINE;
+		//#else
+		//$ com.mojang.authlib.minecraft.SocialInteractionsService api = new com.mojang.authlib.minecraft.OfflineSocialInteractions();
+		//#endif
 		if (!local) {
 			try {
+				//#if MC >= 1.18
 				api = new YggdrasilAuthenticationService(mc.getProxy()).createUserApiService(token);
+				//#else
+				//$ api = new YggdrasilAuthenticationService(mc.getProxy()).createSocialInteractionsService(token);
+				//#endif
 			} catch (Exception e) {
 				// Sohbet imzası olmadan da oyuna girilebilir; oturumun kendisi geçerlidir.
 				Platform.log().warn("Hesap servisleri başlatılamadı", e);
@@ -66,10 +83,14 @@ final class SessionSwap {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level != null) return;
 		MinecraftSessionAccessor a = (MinecraftSessionAccessor) mc;
-		UserApiService api = p.api;
+		var api = p.api;
 		User user = p.user;
 		a.pclient$setUser(user);
+		//#if MC >= 1.18
 		a.pclient$setUserApiService(api);
+		//#else
+		//$ a.pclient$setSocialInteractionsService(api);
+		//#endif
 		//#if MC >= 1.20.2
 		a.pclient$setProfileFuture(CompletableFuture.supplyAsync(
 			//#if MC >= 1.21.9
