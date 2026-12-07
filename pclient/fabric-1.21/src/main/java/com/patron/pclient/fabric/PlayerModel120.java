@@ -86,8 +86,12 @@
 //$ 		if (w <= 0 || h <= 0) return;
 //$ 		Minecraft mc = Minecraft.getInstance();
 //$ 		var profile = profile(mc);
-//$ 		var skin = mc.getSkinManager().getInsecureSkinLocation(profile);
 //$ 		var info = mc.getSkinManager().getInsecureSkinInformation(profile).get(MinecraftProfileTexture.Type.SKIN);
+//#if MC >= 1.19
+//$ 		var skin = mc.getSkinManager().getInsecureSkinLocation(profile);
+//#else
+//$ 		var skin = info != null ? mc.getSkinManager().registerTexture(info, MinecraftProfileTexture.Type.SKIN) : DefaultPlayerSkin.getDefaultSkin(profile.getId());
+//#endif
 //$ 		boolean slimArms = info != null ? "slim".equals(info.getMetadata("model")) : "slim".equals(DefaultPlayerSkin.getSkinModelName(profile.getId()));
 //$ 		var model = model(slimArms);
 //$ 		model.setAllVisible(true);

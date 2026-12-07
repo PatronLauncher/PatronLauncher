@@ -78,7 +78,11 @@ public final class Textures121 implements Textures {
 
 	/** PNG başlığından boyut (IHDR); okunamazsa 0×0. */
 	private static int[] pngSize(Identifier id) {
+		//#if MC >= 1.19
 		try (InputStream in = Minecraft.getInstance().getResourceManager().open(id); DataInputStream data = new DataInputStream(in)) {
+		//#else
+		//$ try (var res = Minecraft.getInstance().getResourceManager().getResource(id); InputStream in = res.getInputStream(); DataInputStream data = new DataInputStream(in)) {
+		//#endif
 			data.skipBytes(16);
 			return new int[] { data.readInt(), data.readInt() };
 		} catch (Exception e) {

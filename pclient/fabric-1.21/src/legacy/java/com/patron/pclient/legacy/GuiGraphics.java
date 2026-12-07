@@ -82,7 +82,11 @@ public final class GuiGraphics {
 
 	/** Atlas parçası (ör. etki simgesi). */
 	public void blit(int x, int y, int z, int w, int h, TextureAtlasSprite sprite) {
+		//#if MC >= 1.19.4
 		RenderSystem.setShaderTexture(0, sprite.atlasLocation());
+		//#else
+		//$ RenderSystem.setShaderTexture(0, sprite.atlas().location());
+		//#endif
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		GuiComponent.blit(pose, x, y, z, w, h, sprite);
@@ -90,7 +94,18 @@ public final class GuiGraphics {
 	}
 
 	public void renderFakeItem(ItemStack stack, int x, int y) {
+		//#if MC >= 1.19.4
 		Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(pose, stack, x, y);
+		//#else
+		//$ // 1.19.4 öncesi eşya çizimi dönüşümü model-görünüm yığınından alır.
+		//$ var view = RenderSystem.getModelViewStack();
+		//$ view.pushPose();
+		//$ view.mulPoseMatrix(pose.last().pose());
+		//$ RenderSystem.applyModelViewMatrix();
+		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(stack, x, y);
+		//$ view.popPose();
+		//$ RenderSystem.applyModelViewMatrix();
+		//#endif
 	}
 
 	/** Kırpma (arayüz koordinatı); açık bir alan varsa kesişimi kullanılır. */
@@ -101,18 +116,38 @@ public final class GuiGraphics {
 		if (r[2] < r[0]) r[2] = r[0];
 		if (r[3] < r[1]) r[3] = r[1];
 		scissors.push(r);
+		scissor(r);
+	}
+
+	/** Arayüz koordinatında kırpma (1.19.4 öncesinde GuiComponent'te yoktu: pencere pikseline çevrilir). */
+	private static void scissor(int[] r) {
+		//#if MC >= 1.19.4
 		GuiComponent.enableScissor(r[0], r[1], r[2], r[3]);
+		//#else
+		//$ var window = Minecraft.getInstance().getWindow();
+		//$ double s = window.getGuiScale();
+		//$ RenderSystem.enableScissor((int) (r[0] * s), (int) (window.getHeight() - r[3] * s),
+		//$ 	Math.max(0, (int) ((r[2] - r[0]) * s)), Math.max(0, (int) ((r[3] - r[1]) * s)));
+		//#endif
 	}
 
 	public void disableScissor() {
 		scissors.poll();
 		int[] top = scissors.peek();
-		if (top != null) GuiComponent.enableScissor(top[0], top[1], top[2], top[3]);
+		if (top != null) scissor(top);
+		//#if MC >= 1.19.4
 		else GuiComponent.disableScissor();
+		//#else
+		//$ else RenderSystem.disableScissor();
+		//#endif
 	}
 
 	/** GuiComponent'in korumalı çizimlerine erişim. */
 	private static final class Access extends GuiComponent {
+		//#if MC >= 1.19.4
 		static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom); }
+		//#else
+		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom, 0); }
+		//#endif
 	}
 }

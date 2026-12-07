@@ -63,13 +63,36 @@ final class Servers121 {
 		//$ @Override public void resetPing() { data.pinged = false; }
 		//#endif
 		@Override public long ping() { return data.ping; }
+		//#if MC >= 1.19
 		@Override public boolean hasPlayers() { return data.players != null; }
 		@Override public int online() { return data.players == null ? 0 : data.players.online(); }
 		@Override public int max() { return data.players == null ? 0 : data.players.max(); }
+		//#else
+		//$ // 1.19 öncesi oyuncu sayısı yalnızca "çevrimiçi/en çok" çevirisinin bağımsız değişkenlerinde durur.
+		//$ private int[] players() {
+		//$ 	if (data.status instanceof net.minecraft.network.chat.TranslatableComponent t && t.getArgs().length == 2
+		//$ 		&& t.getArgs()[0] instanceof Integer on && t.getArgs()[1] instanceof Integer max) return new int[] { on, max };
+		//$ 	return null;
+		//$ }
+		//$ @Override public boolean hasPlayers() { return players() != null; }
+		//$ @Override public int online() { int[] p = players(); return p == null ? 0 : p[0]; }
+		//$ @Override public int max() { int[] p = players(); return p == null ? 0 : p[1]; }
+		//#endif
 		@Override public Object motd() { return data.motd; }
 		@Override public String motdText() { return data.motd == null ? "" : data.motd.getString(); }
 		@Override public String version() { return data.version == null ? null : data.version.getString(); }
+		//#if MC >= 1.19
 		@Override public byte[] icon() { return data.getIconBytes(); }
+		//#else
+		//$ @Override public byte[] icon() {
+		//$ 	String b64 = data.getIconB64();
+		//$ 	try {
+		//$ 		return b64 == null ? null : java.util.Base64.getMimeDecoder().decode(b64);
+		//$ 	} catch (IllegalArgumentException e) {
+		//$ 		return null;
+		//$ 	}
+		//$ }
+		//#endif
 	}
 
 	static final class Book implements ServerBook {
@@ -81,11 +104,20 @@ final class Servers121 {
 		@Override public ServerEntry get(int index) { return wrap(list.get(index)); }
 
 		@Override public ServerEntry find(String address) {
+			//#if MC >= 1.19
 			ServerData d = list.get(address);
 			return d == null ? null : wrap(d);
+			//#else
+			//$ for (int i = 0; i < list.size(); i++) if (list.get(i).ip.equals(address)) return wrap(list.get(i));
+			//$ return null;
+			//#endif
 		}
 
+		//#if MC >= 1.19
 		@Override public void add(ServerEntry entry) { list.add(data(entry), false); }
+		//#else
+		//$ @Override public void add(ServerEntry entry) { list.add(data(entry)); }
+		//#endif
 		@Override public void remove(ServerEntry entry) { list.remove(data(entry)); }
 	}
 

@@ -39,7 +39,15 @@ def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.Preproc
 	output = versioned
 	// Mojang adları: ResourceLocation 1.21.11'de Identifier oldu.
 	renames = (older('1.21.11') ? [Identifier: 'ResourceLocation'] : [:]) + (older('1.21.2') ? [ToastManager: 'ToastComponent'] : [:]) +
-		(legacy ? ['net.minecraft.client.gui.GuiGraphics': 'com.patron.pclient.legacy.GuiGraphics', MapColor: 'MaterialColor'] : [:])
+		(legacy ? ['net.minecraft.client.gui.GuiGraphics': 'com.patron.pclient.legacy.GuiGraphics', MapColor: 'MaterialColor'] : [:]) +
+		// 1.19.3 öncesi: kayıtlar Registry'de, matematik joml değil com.mojang.math (Axis yerine Vector3f.XP vb.).
+		(older('1.19.3') ? ['regex:\\b(?:net\\.minecraft\\.core\\.registries\\.)?BuiltInRegistries\\b': 'net.minecraft.core.Registry',
+			'com.mojang.math.Axis': 'com.mojang.math.Vector3f', 'Axis.XP': 'com.mojang.math.Vector3f.XP',
+			'Axis.YP': 'com.mojang.math.Vector3f.YP', 'Axis.ZP': 'com.mojang.math.Vector3f.ZP', 'org.joml.Vector3f': 'com.mojang.math.Vector3f'] : [:]) +
+		// 1.19 öncesi: metin bileşenleri sınıf kurucularıyla oluşturulur.
+		(older('1.19') ? ['regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.literal\\(': 'new net.minecraft.network.chat.TextComponent(',
+			'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.translatable\\(': 'new net.minecraft.network.chat.TranslatableComponent(',
+			'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?Component\\.empty\\(\\)': 'net.minecraft.network.chat.TextComponent.EMPTY.copy()'] : [:])
 }
 def preprocessLegacy = tasks.register('preprocessLegacy', com.patron.gradle.PreprocessTask) {
 	source = file('src/legacy')

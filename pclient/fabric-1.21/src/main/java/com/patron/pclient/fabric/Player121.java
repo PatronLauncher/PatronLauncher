@@ -31,7 +31,16 @@ final class Player121 implements PlayerView {
 			e.getDuration(), e.isInfiniteDuration());
 		//#else
 		//$ return new EffectInfo(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect())),
-		//$ 	e.getEffect().getDisplayName().getString(), e.getAmplifier(), e.getDuration(), e.isInfiniteDuration());
+		//$ 	e.getEffect().getDisplayName().getString(), e.getAmplifier(), e.getDuration(), infinite(e));
+		//#endif
+	}
+
+	/** Süresiz etki bayrağı 1.19.4'te geldi. */
+	private static boolean infinite(MobEffectInstance e) {
+		//#if MC >= 1.19.4
+		return e.isInfiniteDuration();
+		//#else
+		//$ return false;
 		//#endif
 	}
 

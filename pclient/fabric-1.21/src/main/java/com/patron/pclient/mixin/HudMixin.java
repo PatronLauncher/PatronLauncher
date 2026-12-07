@@ -30,17 +30,24 @@ public abstract class HudMixin {
 	//$ // 1.21 öncesi sohbet Gui.render içinde doğrudan çizilir; aynı nokta sohbet çağrısının hemen öncesi.
 	//$ @Inject(method = "render", at = @At(value = "INVOKE",
 	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lnet/minecraft/client/gui/GuiGraphics;III)V"))
-	//#else
+	//#elif MC >= 1.19
 	//$ @Inject(method = "render", at = @At(value = "INVOKE",
 	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;III)V"))
+	//#else
+	//$ @Inject(method = "render", at = @At(value = "INVOKE",
+	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;I)V"))
 	//#endif
 	//#if MC >= 1.21
 	private void pclient$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
 	//#elif MC >= 1.20
 	//$ private void pclient$hud(GuiGraphics graphics, float delta, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.19
 	//$ private void pclient$hud(com.mojang.blaze3d.vertex.PoseStack pose, float delta, CallbackInfo ci) {
 	//$ 	GuiGraphics graphics = GuiGraphics.of(pose);
+	//#else
+	//$ private void pclient$hud(com.mojang.blaze3d.vertex.PoseStack pose, float delta, CallbackInfo ci) {
+	//$ 	// 1.19 öncesi bu noktada yığın sohbet için ekranın altına kaydırılmıştır; HUD kendi temiz yığınıyla çizilir.
+	//$ 	GuiGraphics graphics = GuiGraphics.of(new com.mojang.blaze3d.vertex.PoseStack());
 	//#endif
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -107,8 +114,10 @@ public abstract class HudMixin {
 	@Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
 	//#if MC >= 1.20
 	private void pclient$vignette(GuiGraphics graphics, Entity camera, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.19
 	//$ private void pclient$vignette(com.mojang.blaze3d.vertex.PoseStack pose, Entity camera, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$vignette(Entity camera, CallbackInfo ci) {
 	//#endif
 		if (InterfaceModules.ScreenEffects.hideVignette()) ci.cancel();
 	}
@@ -116,8 +125,10 @@ public abstract class HudMixin {
 	@Inject(method = "renderPortalOverlay", at = @At("HEAD"), cancellable = true)
 	//#if MC >= 1.20
 	private void pclient$portal(GuiGraphics graphics, float alpha, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.19
 	//$ private void pclient$portal(com.mojang.blaze3d.vertex.PoseStack pose, float alpha, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$portal(float alpha, CallbackInfo ci) {
 	//#endif
 		if (InterfaceModules.ScreenEffects.hidePortal()) ci.cancel();
 	}

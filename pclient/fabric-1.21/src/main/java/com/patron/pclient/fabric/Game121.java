@@ -33,7 +33,9 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
+//#if MC >= 1.19.4
 import net.minecraft.core.registries.Registries;
+//#endif
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -47,10 +49,12 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
+//#if MC >= 1.19.4
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+//#endif
 import net.minecraft.world.level.storage.LevelSummary;
 import java.net.URI;
 import net.fabricmc.loader.api.FabricLoader;
@@ -84,7 +88,7 @@ public final class Game121 implements Game {
 	@Override public void setClipboard(String s) { mc().keyboardHandler.setClipboard(s); }
 	@Override public boolean inWorld() { return mc().level != null; }
 	@Override public boolean isLocalServer() { return mc().isLocalServer(); }
-	@Override public int fps() { return mc().getFps(); }
+	@Override public int fps() { return Mc.fps(); }
 	@Override public boolean isKeyDown(int key) {
 		int glfw = KeyCodes.toGlfw(key);
 		//#if MC >= 1.21.9
@@ -113,15 +117,40 @@ public final class Game121 implements Game {
 
 	@Override public boolean toggleResourcePack(String id) {
 		var repository = mc().getResourcePackRepository();
+		//#if MC >= 1.19
 		repository.reload();
 		if (repository.getSelectedIds().contains(id)) repository.removePack(id);
 		else if (!repository.addPack(id)) return false;
 		mc().options.updateResourcePacks(repository);
+		//#else
+		//$ // 1.19 öncesi: seçim listesi elle değişir, ayarlar paket ekranındaki gibi güncellenip kaynaklar yeniden yüklenir.
+		//$ // reload() açık paketleri kapatır; kullanımdaki kaynaklar bozulmasın diye yalnızca yeni paket için çağrılır.
+		//$ if (!repository.isAvailable(id)) repository.reload();
+		//$ var selected = new ArrayList<>(repository.getSelectedIds());
+		//$ if (selected.contains(id)) selected.remove(id);
+		//$ else if (repository.isAvailable(id)) selected.add(id);
+		//$ else return false;
+		//$ repository.setSelected(selected);
+		//$ var o = mc().options;
+		//$ o.resourcePacks.clear();
+		//$ o.incompatibleResourcePacks.clear();
+		//$ for (var pack : repository.getSelectedPacks()) {
+		//$ 	if (pack.isFixedPosition()) continue;
+		//$ 	o.resourcePacks.add(pack.getId());
+		//$ 	if (!pack.getCompatibility().isCompatible()) o.incompatibleResourcePacks.add(pack.getId());
+		//$ }
+		//$ o.save();
+		//$ mc().reloadResourcePacks();
+		//#endif
 		return true;
 	}
 
 	@Override public String playerName() { return mc().getUser().getName(); }
+	//#if MC >= 1.19
 	@Override public java.util.UUID playerUuid() { return mc().getUser().getProfileId(); }
+	//#else
+	//$ @Override public java.util.UUID playerUuid() { return mc().getUser().getGameProfile().getId(); }
+	//#endif
 	/** 1.21.11 (GLFW) karakter olaylarını hep gönderir; metin girişini açıp kapatmak gerekmez. */
 	@Override public void textInput(boolean on) {}
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) {
@@ -253,7 +282,11 @@ public final class Game121 implements Game {
 	@Override public CompletableFuture<List<WorldInfo>> worlds() {
 		try {
 			var source = mc().getLevelSource();
+			//#if MC >= 1.19
 			return source.loadLevelSummaries(source.findLevelCandidates()).thenApply(summaries -> {
+			//#else
+			//$ return CompletableFuture.completedFuture(source.getLevelList()).thenApply(summaries -> {
+			//#endif
 				List<LevelSummary> sorted = new ArrayList<>(summaries);
 				sorted.sort(null);
 				List<WorldInfo> out = new ArrayList<>();
@@ -266,7 +299,11 @@ public final class Game121 implements Game {
 					//#endif
 					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, w.isLocked(),
 						playable, deletable, w.getGameMode().getLongDisplayName().getString(),
+						//#if MC >= 1.19
 						w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
+						//#else
+						//$ w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && icon.isFile() ? icon.toPath() : null));
+						//#endif
 				}
 				return out;
 			});
@@ -282,8 +319,10 @@ public final class Game121 implements Game {
 		mc().createWorldOpenFlows().openWorld(id, () -> mc().setScreen(Screens121.unwrap(parent)));
 		//#elif MC >= 1.20.3
 		//$ mc().createWorldOpenFlows().checkForBackupAndLoad(id, () -> mc().setScreen(Screens121.unwrap(parent)));
-		//#else
+		//#elif MC >= 1.19
 		//$ mc().createWorldOpenFlows().loadLevel(Screens121.unwrap(parent), id);
+		//#else
+		//$ mc().loadLevel(id);
 		//#endif
 	}
 
@@ -297,8 +336,20 @@ public final class Game121 implements Game {
 		}
 	}
 
+	//#if MC >= 1.19.4
 	private static final Map<String, ResourceKey<WorldPreset>> PRESETS = Map.of("normal", WorldPresets.NORMAL, "flat", WorldPresets.FLAT,
 		"large", WorldPresets.LARGE_BIOMES, "amplified", WorldPresets.AMPLIFIED);
+	//#else
+	//$ /** 1.19 öncesi dünya türleri istemci sınıfında; düz dünya gizli alan olduğu için erişimciyle. */
+	//$ private static net.minecraft.client.gui.screens.worldselection.WorldPreset preset(String type) {
+	//$ 	switch (type) {
+	//$ 		case "flat": return com.patron.pclient.mixin.Legacy118Accessors.Presets.pclient$flat();
+	//$ 		case "large": return net.minecraft.client.gui.screens.worldselection.WorldPreset.LARGE_BIOMES;
+	//$ 		case "amplified": return net.minecraft.client.gui.screens.worldselection.WorldPreset.AMPLIFIED;
+	//$ 		default: return net.minecraft.client.gui.screens.worldselection.WorldPreset.NORMAL;
+	//$ 	}
+	//$ }
+	//#endif
 
 	@Override public boolean createWorld(NewWorld w, ScreenRef parent) {
 		String id;
@@ -310,6 +361,7 @@ public final class Game121 implements Game {
 		boolean hardcore = w.mode.equals("hardcore");
 		GameType type = w.mode.equals("creative") ? GameType.CREATIVE : GameType.SURVIVAL;
 		Difficulty diff = hardcore ? Difficulty.HARD : Difficulty.byName(w.difficulty);
+		//#if MC >= 1.19.4
 		LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
 			//#if MC >= 1.21.11
 			new net.minecraft.world.level.gamerules.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
@@ -328,6 +380,15 @@ public final class Game121 implements Game {
 			//#else
 			//$ registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions());
 			//#endif
+		//#else
+		//$ LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
+		//$ 	new net.minecraft.world.level.GameRules(), net.minecraft.world.level.DataPackConfig.DEFAULT);
+		//$ long seed = net.minecraft.world.level.levelgen.WorldGenSettings.parseSeed(w.seed).orElse(new java.util.Random().nextLong());
+		//$ var registries = net.minecraft.core.RegistryAccess.builtinCopy();
+		//$ var generation = preset(w.type).create(registries, seed, w.structures, w.bonusChest && !hardcore);
+		//$ PClientFabric.LOG.info("PClient: yeni dünya {} ({})", id, w.type);
+		//$ mc().createLevel(id, settings, registries, generation);
+		//#endif
 		return true;
 	}
 
@@ -386,7 +447,11 @@ public final class Game121 implements Game {
 		org.lwjgl.glfw.GLFW.glfwShowWindow(handle);
 		org.lwjgl.glfw.GLFW.glfwFocusWindow(handle);
 		// Gizli pencere pencereli açılır; tam ekran isteniyorsa şimdi uygulanır.
+		//#if MC >= 1.19
 		if (mc().options.fullscreen().get() && !window.isFullscreen()) window.toggleFullScreen();
+		//#else
+		//$ if (mc().options.fullscreen && !window.isFullscreen()) window.toggleFullScreen();
+		//#endif
 		//#if MC >= 1.21.9
 		mc().getSoundManager().refreshCategoryVolume(net.minecraft.sounds.SoundSource.MASTER);
 		//#else
@@ -437,24 +502,40 @@ public final class Game121 implements Game {
 
 	@Override public boolean keyDown(String key) { return mapping(key).isDown(); }
 
-	@Override public String keyLabel(String key) { return mapping(key).getTranslatedKeyMessage().getString(); }
+	@Override public String keyLabel(String key) {
+		String name = mapping(key).getTranslatedKeyMessage().getString();
+		// Eski sürümler harf tuşlarını küçük harfle adlandırır ("w"); her sürümde aynı görünsün.
+		return name.length() == 1 ? name.toUpperCase(java.util.Locale.ROOT) : name;
+	}
 
 	@Override public boolean screenOpen() { return mc().screen != null; }
 
 	@Override public boolean sendChat(String text) {
+		//#if MC >= 1.19
 		var conn = mc().getConnection();
 		if (conn == null) return false;
 		if (text.startsWith("/")) conn.sendCommand(text.substring(1));
 		else conn.sendChat(text);
+		//#else
+		//$ // 1.19 öncesi komutlar da sohbet iletisi olarak gider.
+		//$ if (mc().getConnection() == null || mc().player == null) return false;
+		//$ mc().player.chat(text);
+		//#endif
 		return true;
 	}
 
 	// Profil, oyun ayarları oluşmadan (istemci başlarken) yüklenebilir; o anda bırakılacak bir tuş yoktur.
 	@Override public void setSprintDown(boolean down) { if (mc().options != null) mc().options.keySprint.setDown(down); }
 
+	//#if MC >= 1.19
 	@Override public boolean toggleCrouch() { return mc().options.toggleCrouch().get(); }
 
 	@Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch().set(on); }
+	//#else
+	//$ @Override public boolean toggleCrouch() { return mc().options.toggleCrouch; }
+	//$
+	//$ @Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch = on; }
+	//#endif
 
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
 		var holder = Mc.effect(Mc.id(id)).orElseThrow();
@@ -468,8 +549,6 @@ public final class Game121 implements Game {
 	}
 
 	private final List<net.minecraft.world.entity.item.PrimedTnt> nearbyTnt = new ArrayList<>();
-	private final org.joml.Matrix4f tntMatrix = new org.joml.Matrix4f();
-	private final org.joml.Vector4f tntVec = new org.joml.Vector4f();
 
 	@Override public void trackTnt(double range) {
 		Minecraft mc = mc();
@@ -482,17 +561,10 @@ public final class Game121 implements Game {
 	@Override public List<int[]> tntMarks(int screenWidth, int screenHeight) {
 		List<int[]> out = new ArrayList<>();
 		if (nearbyTnt.isEmpty()) return out;
-		var cam = mc().gameRenderer.getMainCamera();
-		if (!cam.isInitialized()) return out;
-		viewProjection(tntMatrix);
-		var cp = position(cam);
 		for (var tnt : nearbyTnt) {
-			tntVec.set((float) (tnt.getX() - cp.x), (float) (tnt.getY() + 1.2 - cp.y), (float) (tnt.getZ() - cp.z), 1f);
-			tntMatrix.transform(tntVec);
-			if (tntVec.w <= 0.05f) continue;
-			float nx = tntVec.x / tntVec.w, ny = tntVec.y / tntVec.w;
-			if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) continue;
-			out.add(new int[] { Math.round((nx + 1) / 2 * screenWidth), Math.round((1 - ny) / 2 * screenHeight), tnt.getFuse() });
+			float[] s = toScreen(tnt.getX(), tnt.getY() + 1.2, tnt.getZ());
+			if (s == null) continue;
+			out.add(new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight), tnt.getFuse() });
 		}
 		return out;
 	}
@@ -518,28 +590,45 @@ public final class Game121 implements Game {
 		return new double[] { p.x, p.y, p.z };
 	}
 
-	/** Kameranın görüş × izdüşüm matrisi (26.3'teki Camera.getViewRotationProjectionMatrix karşılığı). */
-	private static void viewProjection(org.joml.Matrix4f out) {
-		var renderer = mc().gameRenderer;
-		var cam = renderer.getMainCamera();
-		float fov = (float) ((com.patron.pclient.mixin.GameRendererAccessor) renderer).pclient$fov(cam, 0f, true);
-		out.set(renderer.getProjectionMatrix(fov)).rotate(cam.rotation().conjugate(new org.joml.Quaternionf()));
-	}
-
+	//#if MC >= 1.19.3
 	private final org.joml.Matrix4f projMatrix = new org.joml.Matrix4f();
 	private final org.joml.Vector4f projVec = new org.joml.Vector4f();
+	//#endif
+
+	/**
+	 * Dünya konumunun ekrandaki yeri (−1…1); kameranın arkasında ya da ekran dışındaysa null. Kameranın görüş × izdüşüm
+	 * matrisi 26.3'teki Camera.getViewRotationProjectionMatrix karşılığıdır.
+	 */
+	private float[] toScreen(double x, double y, double z) {
+		var renderer = mc().gameRenderer;
+		var cam = renderer.getMainCamera();
+		if (!cam.isInitialized()) return null;
+		var cp = position(cam);
+		float rx = (float) (x - cp.x), ry = (float) (y - cp.y), rz = (float) (z - cp.z);
+		float fov = (float) ((com.patron.pclient.mixin.GameRendererAccessor) renderer).pclient$fov(cam, 0f, true);
+		//#if MC >= 1.19.3
+		projMatrix.set(renderer.getProjectionMatrix(fov)).rotate(cam.rotation().conjugate(new org.joml.Quaternionf()));
+		projVec.set(rx, ry, rz, 1f);
+		projMatrix.transform(projVec);
+		float px = projVec.x, py = projVec.y, pw = projVec.w;
+		//#else
+		//$ var m = renderer.getProjectionMatrix(fov);
+		//$ var q = cam.rotation().copy();
+		//$ q.conj();
+		//$ m.multiply(q);
+		//$ var v = new com.mojang.math.Vector4f(rx, ry, rz, 1f);
+		//$ v.transform(m);
+		//$ float px = v.x(), py = v.y(), pw = v.w();
+		//#endif
+		if (pw <= 0.05f) return null;
+		float nx = px / pw, ny = py / pw;
+		if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) return null;
+		return new float[] { nx, ny };
+	}
 
 	@Override public int[] project(double x, double y, double z, int screenWidth, int screenHeight) {
-		var cam = mc().gameRenderer.getMainCamera();
-		if (!cam.isInitialized()) return null;
-		viewProjection(projMatrix);
-		var cp = position(cam);
-		projVec.set((float) (x - cp.x), (float) (y - cp.y), (float) (z - cp.z), 1f);
-		projMatrix.transform(projVec);
-		if (projVec.w <= 0.05f) return null;
-		float nx = projVec.x / projVec.w, ny = projVec.y / projVec.w;
-		if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) return null;
-		return new int[] { Math.round((nx + 1) / 2 * screenWidth), Math.round((1 - ny) / 2 * screenHeight) };
+		float[] s = toScreen(x, y, z);
+		return s == null ? null : new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight) };
 	}
 
 	@Override public void actionBar(String text) {
@@ -608,9 +697,19 @@ public final class Game121 implements Game {
 		// Önce "Şık" ön ayarı (doku süzme, mipmap vb.), sonra öneriler; Minecraft ön ayarı kendiliğinden "Özel" yapar.
 		//#if MC >= 1.21.9
 		if (s.fancyGraphics()) o.graphicsPreset().set(net.minecraft.client.GraphicsPreset.FANCY);
-		//#else
+		//#elif MC >= 1.19
 		//$ if (s.fancyGraphics()) o.graphicsMode().set(net.minecraft.client.GraphicsStatus.FANCY);
+		//#else
+		//$ if (s.fancyGraphics()) o.graphicsMode = net.minecraft.client.GraphicsStatus.FANCY;
+		//$ o.renderDistance = s.renderDistance();
+		//$ o.simulationDistance = s.simulationDistance();
+		//$ o.framerateLimit = s.maxFps();
+		//$ o.enableVsync = s.vsync();
+		//$ o.renderClouds = s.fastClouds() ? net.minecraft.client.CloudStatus.FAST : net.minecraft.client.CloudStatus.FANCY;
+		//$ o.particles = s.reducedParticles() ? net.minecraft.client.ParticleStatus.DECREASED : net.minecraft.client.ParticleStatus.ALL;
+		//$ o.entityShadows = s.entityShadows();
 		//#endif
+		//#if MC >= 1.19
 		o.renderDistance().set(s.renderDistance());
 		o.simulationDistance().set(s.simulationDistance());
 		o.framerateLimit().set(s.maxFps());
@@ -622,6 +721,7 @@ public final class Game121 implements Game {
 		//$ o.particles().set(s.reducedParticles() ? net.minecraft.client.ParticleStatus.DECREASED : net.minecraft.client.ParticleStatus.ALL);
 		//#endif
 		o.entityShadows().set(s.entityShadows());
+		//#endif
 		// Hareketsizlikte kare hızı sınırı ayarı 1.21.2'de geldi.
 		//#if MC >= 1.21.2
 		o.inactivityFpsLimit().set(s.throttleOnlyWhenMinimized() ? net.minecraft.client.InactivityFpsLimit.MINIMIZED : net.minecraft.client.InactivityFpsLimit.AFK);

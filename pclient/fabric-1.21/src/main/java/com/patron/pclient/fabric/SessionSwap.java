@@ -10,9 +10,11 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
+//#if MC >= 1.19
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;
 import net.minecraft.client.multiplayer.chat.report.ReportEnvironment;
 import net.minecraft.client.multiplayer.chat.report.ReportingContext;
+//#endif
 
 /** Minecraft 1.21.11 oturum değiştirme (launcher'dan seçilen hesaba oyun içinde geçiş). */
 final class SessionSwap {
@@ -87,9 +89,11 @@ final class SessionSwap {
 		//$ // 1.20.2 öncesi: profil özellikleri (kostüm vb.) ilk istekte yeniden alınır.
 		//$ a.pclient$profileProperties().clear();
 		//#endif
+		//#if MC >= 1.19
 		a.pclient$setProfileKeyPairManager(p.local ? ProfileKeyPairManager.EMPTY_KEY_MANAGER
 			: ProfileKeyPairManager.create(api, user, mc.gameDirectory.toPath()));
 		a.pclient$setReportingContext(ReportingContext.create(ReportEnvironment.local(), api));
+		//#endif
 		Platform.log().info("PClient hesabı değişti: {}", user.getName());
 	}
 }

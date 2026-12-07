@@ -106,12 +106,20 @@ public final class Gfx121 implements Gfx {
 	public static void scissor(GuiGraphics g, int x1, int y1, int x2, int y2) {
 		//#if MC >= 1.21.2
 		g.enableScissor(x1, y1, x2, y2);
-		//#else
+		//#elif MC >= 1.19.3
 		//$ var m = g.pose().last().pose();
 		//$ var a = m.transformPosition(new org.joml.Vector3f(x1, y1, 0f));
 		//$ var b = m.transformPosition(new org.joml.Vector3f(x2, y2, 0f));
 		//$ g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)),
 		//$ 	(int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
+		//#else
+		//$ var m = g.pose().last().pose();
+		//$ var a = new com.mojang.math.Vector4f(x1, y1, 0f, 1f);
+		//$ var b = new com.mojang.math.Vector4f(x2, y2, 0f, 1f);
+		//$ a.transform(m);
+		//$ b.transform(m);
+		//$ g.enableScissor((int) Math.floor(Math.min(a.x(), b.x())), (int) Math.floor(Math.min(a.y(), b.y())),
+		//$ 	(int) Math.ceil(Math.max(a.x(), b.x())), (int) Math.ceil(Math.max(a.y(), b.y())));
 		//#endif
 	}
 	@Override public void endScissor() { g.disableScissor(); }

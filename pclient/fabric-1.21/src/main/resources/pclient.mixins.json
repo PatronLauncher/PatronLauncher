@@ -22,6 +22,10 @@
 		"GuiMixin",
 		"HudMixin",
 		"KeyboardHandlerMixin",
+//#if MC < 1.19
+		//$ "Legacy118Accessors$Fps",
+		//$ "Legacy118Accessors$Presets",
+//#endif
 		"LightmapMixin",
 		"MinecraftMixin",
 		"MinecraftSessionAccessor",

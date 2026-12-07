@@ -32,6 +32,15 @@ public final class Mc {
 		//#endif
 	}
 
+	/** Son saniyenin kare hızı (1.19 öncesinde yalnızca gizli statik alan). */
+	public static int fps() {
+		//#if MC >= 1.19
+		return net.minecraft.client.Minecraft.getInstance().getFps();
+		//#else
+		//$ return com.patron.pclient.mixin.Legacy118Accessors.Fps.pclient$fps();
+		//#endif
+	}
+
 	public static Item item(Identifier id) {
 		//#if MC >= 1.21.2
 		return BuiltInRegistries.ITEM.getValue(id);
@@ -91,8 +100,10 @@ public final class Mc {
 		//#if MC >= 1.21.2
 		return new ClientboundPlayerPositionPacket(teleportId,
 			new net.minecraft.world.entity.PositionMoveRotation(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO, 0f, 0f), java.util.Set.of());
-		//#else
+		//#elif MC >= 1.19.4
 		//$ return new ClientboundPlayerPositionPacket(0, 0, 0, 0f, 0f, java.util.Set.of(), teleportId);
+		//#else
+		//$ return new ClientboundPlayerPositionPacket(0, 0, 0, 0f, 0f, java.util.Set.of(), teleportId, false);
 		//#endif
 	}
 }

@@ -17,7 +17,11 @@
 //$ 	private void pclient$limit(CallbackInfoReturnable<Integer> cir) {
 //$ 		Minecraft mc = (Minecraft) (Object) this;
 //$ 		if (mc.level == null && mc.screen != null)
+//#if MC >= 1.19
 //$ 			cir.setReturnValue(Hooks.menuFramerate(mc.options.framerateLimit().get(), mc.getWindow().getRefreshRate()));
+//#else
+//$ 			cir.setReturnValue(Hooks.menuFramerate(mc.options.framerateLimit, mc.getWindow().getRefreshRate()));
+//#endif
 //$ 		if (WarmStart.hidden()) {
 //$ 			cir.setReturnValue(WarmStart.HIDDEN_FPS);
 //$ 			return;

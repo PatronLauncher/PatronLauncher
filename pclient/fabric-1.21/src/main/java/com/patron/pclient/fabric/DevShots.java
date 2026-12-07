@@ -388,7 +388,7 @@ public final class DevShots {
 			p.setXRot(25f);
 		}
 		if (w == 80) grab("21-hud-ingame.png", msg -> PClientFabric.LOG.info("devshot 21-hud-ingame.png"));
-		if (w == 85) PClientFabric.LOG.info("devshot fps {}", mc.getFps());
+		if (w == 85) PClientFabric.LOG.info("devshot fps {}", Mc.fps());
 		if (w == 90) mc.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.WAYPOINTS)));
 		if (w == 110) grab("22-waypoints.png", msg -> PClientFabric.LOG.info("devshot 22-waypoints.png"));
 		if (w == 115) mc.setScreen(HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
