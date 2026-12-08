@@ -42,6 +42,11 @@ pub const PROFILE_NAME: &str = "PClient";
 /// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
 /// Sabit tutulur: ilk açılış Fabric sunucusundan sürüm listesi beklemez.
 pub const FABRIC_LOADER: &str = "0.20.1";
+/// PClient'in eski sürümleri (1.16.5, 1.14.4) Java 8 yerine Java 17 ile açılır: mod Java 16+ sözdizimiyle derlenir
+/// (kullanıcı kararı 2026-12-07). İstisna yalnızca PClient profili içindir; diğer profiller sürümün istediği Java'yı alır.
+pub fn java_major(profile: Uuid, wanted: u32) -> u32 {
+    if profile == PROFILE_ID && wanted < 16 { 17 } else { wanted }
+}
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
 /// Derleme sırasında gömülen modlar: 26.x (pclient/fabric, -Pmc) ve 1.17–1.21 (pclient/fabric-1.21, -Pmc) çıktıları.
@@ -1054,6 +1059,15 @@ mod tests {
             );
             fs::remove_dir_all(root).unwrap();
         }
+    }
+
+    #[test]
+    fn old_pclient_versions_run_on_java_17() {
+        // Java 8 isteyen eski sürümler PClient profilinde Java 17 ile açılır; 1.17.1 (16) ve yeniler olduğu gibi.
+        assert_eq!(java_major(PROFILE_ID, 8), 17);
+        assert_eq!(java_major(PROFILE_ID, 16), 16);
+        assert_eq!(java_major(PROFILE_ID, 21), 21);
+        assert_eq!(java_major(Uuid::nil(), 8), 8);
     }
 
     #[test]

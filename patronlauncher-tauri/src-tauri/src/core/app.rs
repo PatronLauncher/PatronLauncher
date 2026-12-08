@@ -1109,7 +1109,7 @@ impl App {
                 state.profiles = vec![profile];
                 // Hazırlık sırasında sürüm, hesap ya da modlar değiştiyse eski koşullarla oyun açılmaz.
                 anyhow::ensure!(warm_key(&root, &state).as_ref() == Some(&key), "Koşullar hazırlık sırasında değişti");
-                if matches!(game::java_status(&root, &state.java_path, &version)?, JavaStatus::Missing { .. }) {
+                if matches!(game::java_status(&root, &state.java_path, &version, state.selected_profile)?, JavaStatus::Missing { .. }) {
                     anyhow::bail!("Java kurulu değil");
                 }
                 game::warm(&root, &state, &version, cancel, key)
@@ -1187,7 +1187,7 @@ impl App {
                     }
                 }
             }
-            match game::java_status(&root, &state.java_path, &version) {
+            match game::java_status(&root, &state.java_path, &version, state.selected_profile) {
                 Ok(status @ JavaStatus::Missing { .. }) => {
                     let _ = tx.send(Event::JavaChecked(Ok(status)));
                     return;
@@ -1295,7 +1295,7 @@ impl App {
                 let major = match (wanted, &version) {
                     (Some(major), _) => major,
                     (None, Some(version)) => {
-                        let status = game::java_status(&root, &custom, version)?;
+                        let status = game::java_status(&root, &custom, version, None)?;
                         if !install {
                             return Ok(status);
                         }
@@ -1830,7 +1830,7 @@ impl App {
                             st.selected_profile = Some(profile.id);
                             st.profiles = vec![profile];
                             game::install(&root, &st, &version, cancel.clone(), notify.clone())?;
-                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &st.java_path, &version)? {
+                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &st.java_path, &version, st.selected_profile)? {
                                 crate::runtime::install(&root, major, &cancel, |s| notify(s))?;
                             }
                             Ok(())
@@ -1843,7 +1843,7 @@ impl App {
                     if let Some((p, version)) = profile {
                         let result = (|| -> anyhow::Result<()> {
                             game::install(&root, &state, &version, cancel.clone(), notify.clone())?;
-                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &state.java_path, &version)? {
+                            if let JavaStatus::Missing { major, .. } = game::java_status(&root, &state.java_path, &version, state.selected_profile)? {
                                 crate::runtime::install(&root, major, &cancel, |s| notify(s))?;
                             }
                             Ok(())
@@ -1872,6 +1872,11 @@ impl App {
                     crate::crash::Target::Profile(p) => p.version.clone(),
                 };
                 let java = game::java_major(&self.root, &mc);
+                let java = if matches!(target, crate::crash::Target::Pclient { .. }) {
+                    crate::pclient::java_major(crate::pclient::PROFILE_ID, java)
+                } else {
+                    java
+                };
                 self.busy = true;
                 self.crash_fixed = None;
                 let tx = self.tx.clone();

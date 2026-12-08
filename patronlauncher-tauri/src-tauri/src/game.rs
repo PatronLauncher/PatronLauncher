@@ -369,9 +369,10 @@ fn run(
         None
     };
     let loader_client = crate::forge::client()?;
-    let major = metadata["javaVersion"]["majorVersion"]
-        .as_u64()
-        .unwrap_or(8) as u32;
+    let major = crate::pclient::java_major(
+        profile.id,
+        metadata["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32,
+    );
     let java = if download_only {
         None
     } else {
@@ -756,14 +757,14 @@ pub fn instance_dir(root: &Path, profile: &Profile) -> PathBuf {
     profiles::dir(root, profile)
 }
 
-pub fn java_status(root: &Path, custom: &str, version: &Version) -> Result<runtime::JavaStatus> {
+/// `profile`: açılacak profil; PClient profili eski sürümlerde Java 17 ister (pclient::java_major).
+pub fn java_status(root: &Path, custom: &str, version: &Version, profile: Option<uuid::Uuid>) -> Result<runtime::JavaStatus> {
     let folder = net::safe_join(&root.join("minecraft/versions"), &version.id)?;
     let path = folder.join(format!("{}.json", version.id));
     net::download(&net::client()?, &version.url, &path, &version.sha1, false)?;
     let metadata: Value = serde_json::from_slice(&fs::read(path)?)?;
-    let major = metadata["javaVersion"]["majorVersion"]
-        .as_u64()
-        .unwrap_or(8) as u32;
+    let wanted = metadata["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32;
+    let major = profile.map_or(wanted, |id| crate::pclient::java_major(id, wanted));
     Ok(runtime::detect(root, custom, major))
 }
 
