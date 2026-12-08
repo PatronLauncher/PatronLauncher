@@ -82,6 +82,9 @@ public final class ChatGifs {
 		return n - 1;
 	}
 
+	/** Yüklenmişse GIF'i döner; yüklemeyi başlatmaz (ekran dışındaki mesajların boyutu için). */
+	public static Anim peek(String url) { return url == null ? null : LOADED.get(url); }
+
 	/** Yüklenmişse GIF'i döner; değilse arka planda yüklemeyi başlatır ve null döner. */
 	public static Anim get(String url) {
 		if (url == null) return null;

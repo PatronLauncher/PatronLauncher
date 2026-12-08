@@ -218,6 +218,22 @@ public final class DevShots {
 				var reason = com.patron.pclient.gui.PClientFriendsScreen.class.getDeclaredField("reportReason");
 				reason.setAccessible(true);
 				reason.set(h.screen(), "harassment");
+			} else if (mc.screen instanceof HostScreen h) {
+				// Emoji seçici açık, yazma kutusunda Ctrl+A ile seçilmiş metin.
+				var type = com.patron.pclient.gui.PClientFriendsScreen.class;
+				var emoji = type.getDeclaredField("emojiOpen");
+				emoji.setAccessible(true);
+				emoji.set(h.screen(), true);
+				var field = type.getDeclaredField("msgField");
+				field.setAccessible(true);
+				var msg = (com.patron.pclient.gui.PcTextField) field.get(h.screen());
+				msg.set("Akşam 9 gibi görüşürüz");
+				var focus = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("focus", com.patron.pclient.gui.PcTextField.class);
+				focus.setAccessible(true);
+				focus.invoke(h.screen(), msg);
+				var all = com.patron.pclient.gui.PcTextField.class.getDeclaredMethod("selectAll");
+				all.setAccessible(true);
+				all.invoke(msg);
 			}
 		} catch (ReflectiveOperationException e) {
 			PClientFabric.LOG.error("devshot sohbet", e);

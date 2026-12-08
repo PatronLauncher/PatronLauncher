@@ -628,7 +628,8 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
   const insertEmoji = (e: string) => {
     const box = draftBox.current;
     const start = box?.selectionStart ?? draft.length, end = box?.selectionEnd ?? start;
-    setDraft((d) => d.slice(0, start) + e + d.slice(end));
+    // Sınırı (500) aşacak emoji eklenmez.
+    setDraft((d) => (d.length - (end - start) + e.length > 500 ? d : d.slice(0, start) + e + d.slice(end)));
     requestAnimationFrame(() => {
       if (!box) return;
       box.focus();
@@ -998,11 +999,12 @@ export default function FriendsPage({ variant }: { variant: "classic" | "pclient
               >
                 {picker && <ChatPicker tab={picker} setTab={setPicker} gifs={gifsOn} onEmoji={insertEmoji} onGif={(g) => void sendGif(g)} close={closePicker} />}
                 <div className="so-draft">
+                {draft.length > 400 && <span className={draft.length >= 500 ? "so-count full" : "so-count"} aria-live="polite">{500 - draft.length}</span>}
                 <textarea
                   ref={draftBox}
                   className="so-field"
                   rows={1}
-                  maxLength={2000}
+                  maxLength={500}
                   value={draft}
                   placeholder={t("Bir mesaj yaz…")}
                   onChange={(e) => setDraft(e.target.value)}

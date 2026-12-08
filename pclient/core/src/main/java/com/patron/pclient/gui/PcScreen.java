@@ -56,6 +56,7 @@ public abstract class PcScreen implements ScreenRef {
 
 	/** Odaktaki metin kutusu; karakterler yalnızca odak varken alınır. */
 	private PcTextField focused;
+	private final PcTextField.Repeat backspaceRepeat = new PcTextField.Repeat();
 	/** Son karede çizilen metin kutuları (Tab ile geçiş için). */
 	private final List<PcTextField> fields = new ArrayList<>();
 
@@ -104,6 +105,7 @@ public abstract class PcScreen implements ScreenRef {
 		long now = System.nanoTime();
 		dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
 		lastFrame = now;
+		backspaceRepeat.tick(focused, focused != null && Platform.game().isKeyDown(Keys.BACKSPACE), System.currentTimeMillis());
 		hits.clear();
 		fields.clear();
 		tooltip = null;
@@ -192,6 +194,8 @@ public abstract class PcScreen implements ScreenRef {
 
 	protected void focus(PcTextField f) {
 		if (focused == f) return;
+		if (focused != null) focused.deselect();
+		backspaceRepeat.stop();
 		focused = f;
 		Platform.game().textInput(f != null);
 	}
@@ -219,6 +223,8 @@ public abstract class PcScreen implements ScreenRef {
 		// Uzun metinde sonu görünür kalır.
 		String shown = v;
 		while (!shown.isEmpty() && font().width(shown) > room - 2) shown = shown.substring(shown.offsetByCodePoints(0, 1));
+		// Ctrl+A: seçili metin vurgu rengiyle işaretlenir.
+		if (foc && f.allSelected()) g.fill(tx - 1, ty - 2, tx + font().width(shown) + 1, ty + 10, Theme.withAlpha(fieldAccent(), 0x90));
 		g.text(shown, tx, ty, Theme.TEXT, false);
 		if (foc && System.currentTimeMillis() / 500 % 2 == 0) {
 			int caret = tx + font().width(shown);
@@ -270,7 +276,7 @@ public abstract class PcScreen implements ScreenRef {
 				focus(null);
 				return false;
 			case Keys.BACKSPACE:
-				f.backspace(ctrl);
+				backspaceRepeat.press(f, ctrl, System.currentTimeMillis());
 				break;
 			case Keys.ENTER:
 			case Keys.KP_ENTER:
@@ -285,6 +291,11 @@ public abstract class PcScreen implements ScreenRef {
 			default:
 				if (ctrl && k == Keys.V) f.type(Platform.game().clipboard());
 				else if (ctrl && k == Keys.C) Platform.game().setClipboard(f.value());
+				else if (ctrl && k == Keys.A) f.selectAll();
+				else if (ctrl && k == Keys.X) {
+					Platform.game().setClipboard(f.value());
+					f.set("");
+				}
 				// Yazı yazılırken harf tuşları kısayol olarak işlenmez; F tuşları ve benzerleri geçer.
 				else return k >= Keys.SPACE && k <= 0xFF;
 		}

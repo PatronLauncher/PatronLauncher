@@ -89,6 +89,8 @@ select.so-field option { background: #141720; }
 .so-composer { position: relative; }
 .so-draft { position: relative; flex: 1; min-width: 0; display: flex; }
 .so-draft textarea { flex: 1; padding-right: 76px; }
+.so-count { position: absolute; top: -18px; right: 4px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted, #9aa0aa); pointer-events: none; }
+.so-count.full { color: #f87171; }
 .so-pick { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 2px; }
 .so-pick-btn { display: grid; place-items: center; height: 28px; min-width: 28px; padding: 0 5px; border-radius: 8px; color: var(--so-muted); transition: background .15s, color .15s; }
 .so-pick-btn:hover, .so-pick-btn[aria-expanded="true"] { background: rgba(255,255,255,.08); color: var(--so-text, #fff); }

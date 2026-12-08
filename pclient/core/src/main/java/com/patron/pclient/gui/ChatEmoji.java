@@ -171,6 +171,47 @@ public final class ChatEmoji {
 
 	public static String ellipsize(String text, int max) { return ellipsize(text, max, active(), Theme.font()::width); }
 
+	/** Oyun içi emoji seçicisindeki emojiler (Twemoji dosya adları; en çok kullanılanlar önce). */
+	private static final String[] PICK_NAMES = (
+		"1f602 1f923 1f60a 1f60d 1f970 1f618 1f60e 1f914 1f644 1f62d 1f621 1f631 1f633 1f97a 1f60f 1f605 1f601 1f600 "
+		+ "1f604 1f606 1f609 1f60b 1f61c 1f92a 1f917 1f92b 1f92d 1f610 1f611 1f636 1f634 1f924 1f637 1f912 1f922 1f92e "
+		+ "1f975 1f976 1f974 1f635 1f92f 1f920 1f973 1f978 1f913 1f9d0 1f615 1f61f 1f641 1f62e 1f632 1f628 1f630 1f625 "
+		+ "1f622 1f629 1f62b 1f971 1f624 1f620 1f92c 1f608 1f480 1f4a9 1f921 1f47b 1f47d 1f916 "
+		+ "2764 1f9e1 1f49b 1f49a 1f499 1f49c 1f5a4 1f90d 1f494 1f495 1f49e 1f496 1f4af 1f4a5 1f4a2 1f4a6 1f4a8 1f525 "
+		+ "2728 2b50 1f31f 1f389 1f38a 1f381 1f3c6 1f947 1f3ae 1f3af 1f3b5 1f3b6 "
+		+ "1f44d 1f44e 1f44c 270c 1f91e 1f91f 1f918 1f919 1f44b 1f44f 1f64c 1f450 1f64f 1f91d 1f4aa 1f448 1f449 1f446 "
+		+ "1f447 261d 270b 1f44a 1f91b 1f91c 1f440 1f9e0 "
+		+ "2694 1f5e1 1f3f9 1f6e1 26cf 1f528 1f48e 1f9ea 1f4b0 1f3e0 1f30d 2600 1f319 26a1 2744 1f308 1f30a 1f332 "
+		+ "1f344 1f33e 1f34e 1f36a 1f382 1f355 1f354 2615 1f37a 1f43a 1f431 1f436 1f437 1f414 1f40d 1f577 1f41f "
+		+ "1f680 2705 274c 2757 2753 1f4a4 1f6ab 1f1f9-1f1f7").split(" ");
+
+	/** Seçicide gösterilecek emojiler (metin hali); atlas yoksa boş. */
+	public static List<String> picks() {
+		if (active().isEmpty()) return Collections.emptyList();
+		List<String> out = new ArrayList<>(PICK_NAMES.length);
+		for (String name : PICK_NAMES) {
+			StringBuilder b = new StringBuilder();
+			for (String part : name.split("-")) b.appendCodePoint(Integer.parseInt(part, 16));
+			// Yazı tipinde de olan simgeler (❤, ☀…) emoji olarak eşleşsin diye FE0F eklenir.
+			if (b.codePointCount(0, b.length()) == 1 && b.codePointAt(0) < 0x1F000) b.appendCodePoint(0xFE0F);
+			out.add(b.toString());
+		}
+		return out;
+	}
+
+	/** Tek bir emojiyi verilen boyutta çizer (seçici ve buton); atlas yoksa false. */
+	public static boolean drawEmoji(Gfx g, String emoji, int x, int y, int size) {
+		Texture t = atlas;
+		Map<String, Integer> keys = active();
+		if (t == null || keys.isEmpty()) return false;
+		for (Run r : parse(emoji, keys)) {
+			if (r.emoji < 0) continue;
+			g.blit(t, x, y, (r.emoji % cols) * cell, (r.emoji / cols) * cell, size, size, cell, cell, texW, texH);
+			return true;
+		}
+		return false;
+	}
+
 	/** Küçültülmüş satır (alıntı, yanıt çubuğu, sohbet listesi önizlemesi). */
 	public static void drawScaled(Gfx g, String line, float x, float y, float scale, int color) {
 		g.push();

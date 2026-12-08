@@ -852,6 +852,7 @@
 	"pclient.friends.notice.mute": "%s tarihine kadar mesaj gönderemezsin",
 	"pclient.friends.notice.report_done": "Bildirimin incelendi. Teşekkürler!",
 	"pclient.friends.notice.ok": "Tamam",
+	"pclient.friends.emoji": "Emoji",
 	"pclient.friends.gif": "GIF gönder",
 	"pclient.friends.gifSearch": "GIF ara",
 	"pclient.friends.gifNone": "Sonuç bulunamadı.",

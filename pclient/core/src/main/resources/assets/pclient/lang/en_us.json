@@ -852,6 +852,7 @@
 	"pclient.friends.notice.mute": "You cannot send messages until %s",
 	"pclient.friends.notice.report_done": "Your report was reviewed. Thank you!",
 	"pclient.friends.notice.ok": "Got it",
+	"pclient.friends.emoji": "Emoji",
 	"pclient.friends.gif": "Send a GIF",
 	"pclient.friends.gifSearch": "Search GIFs",
 	"pclient.friends.gifNone": "No results.",

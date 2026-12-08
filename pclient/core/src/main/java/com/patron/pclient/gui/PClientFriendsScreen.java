@@ -33,6 +33,14 @@ public final class PClientFriendsScreen extends PcScreen {
 	private static final String[] REASONS = { "spam", "harassment", "hate", "sexual", "scam", "threat", "personal", "other" };
 	/** GIF seçici açık mı, arama kutusu ve sonuçlar. */
 	private boolean gifOpen;
+	/** Emoji seçici açık mı ve kaydırması. */
+	private boolean emojiOpen;
+	/** Emoji butonunun simgesi (🙂). */
+	private static final String SMILE = new String(Character.toChars(0x1F642));
+	private int emojiScroll;
+	/** Mesaj alanının kaydırması (alttan, piksel), sınırı ve tekerlek alanı; sohbet değişince sıfırlanır. */
+	private int msgScroll, msgMax, msgX1, msgX2, msgY1, msgY2;
+	private String msgFor;
 	private final PcTextField gifField = new PcTextField(60, L.t("friends.gifSearch")).onSubmit(this::searchGifs);
 	private int gifScroll;
 
@@ -64,14 +72,16 @@ public final class PClientFriendsScreen extends PcScreen {
 		Social.screenOpen = false;
 		reporting = null;
 		gifOpen = false;
+		emojiOpen = false;
 		ChatGifs.clear();
 		super.removed();
 	}
 
 	@Override public boolean keyPressed(int key, int scancode, int mods) {
-		if (key == com.patron.pclient.platform.Keys.ESCAPE && (reporting != null || gifOpen) && !overlayOpen()) {
+		if (key == com.patron.pclient.platform.Keys.ESCAPE && (reporting != null || gifOpen || emojiOpen) && !overlayOpen()) {
 			reporting = null;
 			gifOpen = false;
+			emojiOpen = false;
 			focus(null);
 			return true;
 		}
@@ -85,6 +95,14 @@ public final class PClientFriendsScreen extends PcScreen {
 	@Override public boolean mouseScrolled(double x, double y, double h, double v) {
 		if (gifOpen && reporting == null && !overlayOpen()) {
 			gifScroll = Math.max(0, gifScroll - (int) Math.round(v * 24));
+			return true;
+		}
+		if (emojiOpen && reporting == null && !overlayOpen()) {
+			emojiScroll = Math.max(0, emojiScroll - (int) Math.round(v * 20));
+			return true;
+		}
+		if (!overlayOpen() && reporting == null && x >= msgX1 && x < msgX2 && y >= msgY1 && y < msgY2) {
+			msgScroll = Math.max(0, Math.min(msgMax, msgScroll + (int) Math.round(v * 24)));
 			return true;
 		}
 		if (!overlayOpen() && reporting == null && x >= listX1 && x < listX2 + 6 && y >= listTop && y < listBottomY) {
@@ -123,6 +141,7 @@ public final class PClientFriendsScreen extends PcScreen {
 		left(g, lx1, top, lx2, bottom);
 		right(g, lx2 + 10, top, fx + fw - 10, bottom);
 		if (gifOpen && Social.active() != null && reporting == null) gifPicker(g, lx2 + 10, top, fx + fw - 10, bottom);
+		if (emojiOpen && Social.active() != null && reporting == null) emojiPicker(g, lx2 + 10, top, fx + fw - 10, bottom);
 		if (reporting != null) reportDialog(g);
 	}
 
@@ -343,6 +362,46 @@ public final class PClientFriendsScreen extends PcScreen {
 			.format(java.time.Instant.ofEpochSecond(epochSeconds).atZone(java.time.ZoneId.systemDefault()));
 	}
 
+	// --- Emoji seçici (Twemoji atlası; seçilen emoji yazma kutusuna eklenir) ---
+
+	private void toggleEmoji() {
+		emojiOpen = !emojiOpen;
+		gifOpen = false;
+		emojiScroll = 0;
+		focus(msgField);
+	}
+
+	private void emojiPicker(Gfx g, int x1, int y1, int x2, int y2) {
+		int w = Math.min(212, x2 - x1 - 12), px2 = x2 - 6, px1 = px2 - w, py2 = y2 - 30, py1 = Math.max(y1 + 30, py2 - 150);
+		g.nextLayer();
+		hit(px1, py1, px2, py2, () -> {}, () -> {});
+		Theme.notched(g, px1, py1, px2, py2, 4, 0xF80B0C12);
+		Theme.notchedOutline(g, px1, py1, px2, py2, 4, Theme.LINE_STRONG);
+		List<String> picks = ChatEmoji.picks();
+		int gx1 = px1 + 6, gx2 = px2 - 6, gy1 = py1 + 6, gy2 = py2 - 6;
+		if (picks.isEmpty()) {
+			String t = L.t("friends.connecting");
+			g.text(t, (gx1 + gx2) / 2 - font().width(t) / 2, (gy1 + gy2) / 2 - 4, Theme.MUTED, false);
+			return;
+		}
+		int cell = 20, cols = Math.max(1, (gx2 - gx1) / cell), rows = (picks.size() + cols - 1) / cols;
+		int max = Math.max(0, rows * cell - (gy2 - gy1));
+		emojiScroll = Math.max(0, Math.min(emojiScroll, max));
+		g.scissor(gx1, gy1, gx2, gy2);
+		for (int i = 0; i < picks.size(); i++) {
+			final String e = picks.get(i);
+			int cx = gx1 + (i % cols) * cell, cy = gy1 + (i / cols) * cell - emojiScroll;
+			if (cy + cell < gy1 || cy > gy2) continue;
+			boolean hov = hit(cx, Math.max(cy, gy1), cx + cell, Math.min(cy + cell, gy2), () -> {
+				msgField.type(e);
+				focus(msgField);
+			});
+			if (hov) Theme.notched(g, cx, cy, cx + cell, cy + cell, 2, 0x26FFFFFF);
+			ChatEmoji.drawEmoji(g, e, cx + 2, cy + 2, 16);
+		}
+		g.endScissor();
+	}
+
 	// --- GIF seçici (sitenin GIF vekili; oyuncunun adresi sağlayıcıya gitmez) ---
 
 	private void searchGifs() {
@@ -352,6 +411,7 @@ public final class PClientFriendsScreen extends PcScreen {
 
 	private void toggleGifs() {
 		gifOpen = !gifOpen;
+		emojiOpen = false;
 		if (gifOpen) {
 			gifScroll = 0;
 			if (Social.gifs().isEmpty()) Social.searchGifs("");
@@ -668,14 +728,28 @@ public final class PClientFriendsScreen extends PcScreen {
 			Theme.scaledText(g, Theme.ellipsize(L.t("friends.err.MUTED", when(Social.mutedUntil())), (int) ((x2 - x1 - 12) / 0.8f)), x1 + 6, composerTop + 10, 0.8f, 0xFFFFB454, false);
 		} else if (Social.canSend()) {
 			boolean gifs = Social.gifsEnabled();
-			int fieldRight = x2 - 54 - (gifs ? 28 : 0);
+			int fieldRight = x2 - 54 - 22 - (gifs ? 28 : 0);
 			textField(g, x1 + 6, composerTop + 4, fieldRight, composerTop + 22, msgField);
+			// Sınıra yaklaşınca kalan karakter sayısı (500).
+			int left = msgField.maxLength - msgField.value().length();
+			if (left <= 100) {
+				String n = String.valueOf(left);
+				Theme.scaledText(g, n, fieldRight - 3 - (int) Math.ceil(font().width(n) * 0.7f), composerTop - 3, 0.7f, left <= 0 ? 0xFFFF7A8A : Theme.FAINT, false);
+			}
+			int ex = fieldRight + 3;
+			boolean ehov = hit(ex, composerTop + 4, ex + 19, composerTop + 22, this::toggleEmoji);
+			Theme.notched(g, ex, composerTop + 4, ex + 19, composerTop + 22, 3, emojiOpen ? Theme.withAlpha(Theme.accent(), 0x50) : ehov ? 0x1EFFFFFF : 0x12FFFFFF);
+			Theme.notchedOutline(g, ex, composerTop + 4, ex + 19, composerTop + 22, 3, emojiOpen || ehov ? Theme.LINE_STRONG : Theme.LINE);
+			if (!ChatEmoji.drawEmoji(g, SMILE, ex + 5, composerTop + 9, 9)) g.text(":)", ex + 10 - font().width(":)") / 2, composerTop + 9, Theme.MUTED, false);
+			if (ehov) tipNow(L.t("friends.emoji"));
 			if (gifs) {
-				int bx = fieldRight + 3;
+				int bx = ex + 22;
 				boolean hov = hit(bx, composerTop + 4, bx + 25, composerTop + 22, this::toggleGifs);
 				Theme.notched(g, bx, composerTop + 4, bx + 25, composerTop + 22, 3, gifOpen ? Theme.withAlpha(Theme.accent(), 0x50) : hov ? 0x1EFFFFFF : 0x12FFFFFF);
 				Theme.notchedOutline(g, bx, composerTop + 4, bx + 25, composerTop + 22, 3, gifOpen || hov ? Theme.LINE_STRONG : Theme.LINE);
-				Theme.scaledText(g, "GIF", bx + 5, composerTop + 10, 0.75f, gifOpen || hov ? Theme.TEXT : Theme.MUTED, false);
+				// Yazı butonun tam ortasında (ölçeklenmiş genişliğe göre).
+				float gw = font().width("GIF") * 0.75f;
+				Theme.scaledText(g, "GIF", bx + (25 - gw) / 2f + 0.5f, composerTop + 10, 0.75f, gifOpen || hov ? Theme.TEXT : Theme.MUTED, false);
 				if (hov) tipNow(L.t("friends.gif"));
 			}
 			button(g, x2 - 50, composerTop + 4, x2 - 6, composerTop + 22, L.up("friends.send"), Style.PRIMARY, this::sendMessage);
@@ -739,12 +813,21 @@ public final class PClientFriendsScreen extends PcScreen {
 	 * alıntıyla, silinen mesajlar "Mesaj silindi" olarak, GIF'ler hareketli çizilir. Sağ tık ya da "⋯" menüyü açar.
 	 */
 	private void messages(Gfx g, int x1, int y1, int x2, int y2) {
+		// Tekerlekle yukarı kaydırılır; sohbet değişince en alta dönülür.
+		if (!java.util.Objects.equals(msgFor, Social.active())) {
+			msgFor = Social.active();
+			msgScroll = 0;
+		}
+		msgX1 = x1;
+		msgX2 = x2;
+		msgY1 = y1;
+		msgY2 = y2;
 		g.scissor(x1, y1, x2, y2);
 		int maxW = (int) ((x2 - x1) * 0.75f);
-		int y = y2;
+		int y = y2 + msgScroll;
 		List<Social.Message> list = Social.messages();
 		String other = Social.activeDisplay() == null ? Social.active() : Social.activeDisplay();
-		for (int i = list.size() - 1; i >= 0 && y > y1; i--) {
+		for (int i = list.size() - 1; i >= 0; i--) {
 			final Social.Message m = list.get(i);
 			boolean mine = m.mine();
 			List<String> lines = null;
@@ -755,7 +838,8 @@ public final class PClientFriendsScreen extends PcScreen {
 				cw = font().width(lines.get(0));
 				ch = 10;
 			} else if (m.gifUrl() != null) {
-				gif = ChatGifs.get(m.gifUrl());
+				// Ekranın üstünde kalan GIF'ler indirilmez; yalnızca boyutu için yüklü olan kullanılır.
+				gif = y - 100 > y2 || y < y1 ? ChatGifs.peek(m.gifUrl()) : ChatGifs.get(m.gifUrl());
 				int gw = gif == null ? 96 : gif.width(), gh = gif == null ? 64 : gif.height();
 				float scale = Math.min(1f, Math.min((maxW - 10) / (float) gw, 90f / gh));
 				cw = Math.max(16, Math.round(gw * scale));
@@ -770,8 +854,9 @@ public final class PClientFriendsScreen extends PcScreen {
 			int w = cw + 10, h = ch + 6;
 			y -= h;
 			int bx1 = mine ? x2 - w : x1, bx2 = mine ? x2 : x1 + w;
-			boolean row = !m.deleted() && hover(x1, Math.max(y, y1), x2, Math.min(y + h, y2));
-			if (!m.deleted() && y + h > y1) hit(bx1, Math.max(y, y1), bx2, Math.min(y + h, y2), null, () -> openMenu(mouseX, mouseY, messageMenu(m)));
+			boolean visible = y + h > y1 && y < y2;
+			boolean row = visible && !m.deleted() && hover(x1, Math.max(y, y1), x2, Math.min(y + h, y2));
+			if (visible && !m.deleted()) hit(bx1, Math.max(y, y1), bx2, Math.min(y + h, y2), null, () -> openMenu(mouseX, mouseY, messageMenu(m)));
 			int bg = m.deleted() ? 0x0CFFFFFF : mine ? Theme.withAlpha(Theme.accent(), 0xCC) : 0x26FFFFFF;
 			if (gif == null || m.deleted()) Theme.notched(g, bx1, y, bx2, y + h, 3, bg);
 			if (m.deleted()) {
@@ -791,7 +876,7 @@ public final class PClientFriendsScreen extends PcScreen {
 				}
 			}
 			// "⋯" balonun yanında, satırın üstüne gelince görünür.
-			if (row && y >= y1) {
+			if (row && y >= y1 && y + h <= y2) {
 				final int mx = mine ? bx1 - 16 : bx2 + 2, my = y + (h - 14) / 2;
 				boolean hov = hit(mx, my, mx + 14, my + 14, () -> openMenu(mx, my + 16, messageMenu(m)));
 				Theme.notched(g, mx, my, mx + 14, my + 14, 2, hov ? 0x2EFFFFFF : 0x14FFFFFF);
@@ -814,5 +899,14 @@ public final class PClientFriendsScreen extends PcScreen {
 			y -= 4;
 		}
 		g.endScissor();
+		// Kaydırma sınırı ve kaydırılmışsa sağda ince çubuk.
+		int content = y2 + msgScroll - y, view = y2 - y1;
+		msgMax = Math.max(0, content - view);
+		msgScroll = Math.max(0, Math.min(msgScroll, msgMax));
+		if (msgMax > 0) {
+			int barH = Math.max(14, view * view / Math.max(1, content));
+			int barY = y1 + (view - barH) * (msgMax - msgScroll) / msgMax;
+			g.fill(x2 + 2, barY, x2 + 4, barY + barH, msgScroll > 0 ? 0x66FFFFFF : 0x2EFFFFFF);
+		}
 	}
 }

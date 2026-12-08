@@ -12,6 +12,8 @@ public final class PcTextField {
 	public final int maxLength;
 	public final String placeholder;
 	private String value = "";
+	/** Ctrl+A ile tüm metin seçili: yazmak yerine koyar, silmek temizler. */
+	private boolean all;
 	/** İzin verilen karakterler (varsayılan: tümü). */
 	IntPredicate allowed = c -> true;
 	/** Değer her değiştiğinde çağrılır. */
@@ -31,6 +33,7 @@ public final class PcTextField {
 	public PcTextField set(String v) {
 		v = v == null ? "" : v;
 		if (v.length() > maxLength) v = v.substring(0, maxLength);
+		all = false;
 		if (!v.equals(value)) {
 			value = v;
 			onChange.accept(v);
@@ -58,14 +61,24 @@ public final class PcTextField {
 		return this;
 	}
 
+	public boolean allSelected() { return all; }
+
+	void selectAll() { all = !value.isEmpty(); }
+
+	void deselect() { all = false; }
+
 	void type(String s) {
-		StringBuilder b = new StringBuilder(value);
+		StringBuilder b = new StringBuilder(all ? "" : value);
 		s.codePoints().filter(c -> c >= 32 && c != 127 && allowed.test(c)).forEach(b::appendCodePoint);
 		set(b.toString());
 	}
 
 	void backspace(boolean word) {
 		if (value.isEmpty()) return;
+		if (all) {
+			set("");
+			return;
+		}
 		if (!word) {
 			set(value.substring(0, value.offsetByCodePoints(value.length(), -1)));
 			return;
@@ -73,5 +86,36 @@ public final class PcTextField {
 		String v = com.patron.pclient.util.Strings.stripTrailing(value);
 		int i = v.lastIndexOf(' ');
 		set(i < 0 ? "" : v.substring(0, i + 1));
+	}
+
+	/**
+	 * Basılı tutulan Backspace: ilk basışta bir kez siler, kısa beklemeden sonra düzenli aralıklarla siler. Bazı
+	 * sürümler tekrar olayı göndermediği için tekrarı PClient kendisi yapar; gelen sistem tekrarları yok sayılır.
+	 */
+	static final class Repeat {
+		static final long DELAY_MS = 450, STEP_MS = 35;
+		private long next = -1;
+		private boolean word;
+
+		void press(PcTextField f, boolean word, long now) {
+			if (next >= 0) return;
+			f.backspace(word);
+			this.word = word;
+			next = now + DELAY_MS;
+		}
+
+		void tick(PcTextField f, boolean down, long now) {
+			if (next < 0) return;
+			if (!down || f == null) {
+				next = -1;
+				return;
+			}
+			while (now >= next) {
+				f.backspace(word);
+				next += STEP_MS;
+			}
+		}
+
+		void stop() { next = -1; }
 	}
 }
