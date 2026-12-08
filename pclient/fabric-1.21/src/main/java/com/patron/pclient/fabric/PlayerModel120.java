@@ -1,4 +1,4 @@
-//#if MC < 1.20.2
+//#if MC < 1.20.2 && MC >= 1.15
 //$ package com.patron.pclient.fabric;
 //$
 //$ import com.mojang.authlib.minecraft.MinecraftProfileTexture;

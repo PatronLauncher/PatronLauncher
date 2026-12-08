@@ -27,9 +27,12 @@ public abstract class LightmapMixin {
 	//$ // 1.21.2–1.21.5: ışık haritası shader uniform'larıyla; dördüncü float değeri NightVisionFactor.
 	//$ @ModifyArg(method = "updateLightTexture", at = @At(value = "INVOKE",
 	//$ 	target = "Lcom/mojang/blaze3d/shaders/AbstractUniform;set(F)V", ordinal = 3))
-	//#else
+	//#elif MC >= 1.15
 	//$ // 1.21.2 öncesi ışık haritası işlemcide hesaplanır; gece görüşü 8. yerel değişkendir (her ataması).
 	//$ @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "updateLightTexture", at = @At("STORE"), index = 8)
+	//#else
+	//$ // 1.15 öncesi aynı hesap, gece görüşü 5. yerel değişkende.
+	//$ @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "updateLightTexture", at = @At("STORE"), index = 5)
 	//#endif
 	private float pclient$fullbright(float nightVision) {
 		float f = com.patron.pclient.platform.Hooks.fullbright();

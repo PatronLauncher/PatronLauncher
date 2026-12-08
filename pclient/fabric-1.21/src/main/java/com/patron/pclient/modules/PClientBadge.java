@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Player;
  * logo yalnızca PClient'ta görünür.
  */
 public final class PClientBadge extends Module {
+	//#if MC >= 1.16
 	private static final Style GLYPH = Style.EMPTY
 		//#if MC >= 1.21.9
 		.withFont(new FontDescription.Resource(com.patron.pclient.fabric.Mc.id("pclient", "badge")))
@@ -37,6 +38,7 @@ public final class PClientBadge extends Module {
 		//$ .withFont(com.patron.pclient.fabric.Mc.id("pclient", "badge"))
 		//#endif
 		.withColor(ChatFormatting.WHITE);
+	//#endif
 	private static final int SYNC_TICKS = 20 * 30;
 
 	private int ticks;
@@ -73,6 +75,7 @@ public final class PClientBadge extends Module {
 	//$ private static String name(PlayerInfo info) { return info.getProfile().getName(); }
 	//#endif
 
+	//#if MC >= 1.16
 	private static MutableComponent glyph() { return Component.literal("").setStyle(GLYPH); }
 
 	public static Component tab(PlayerInfo info, Component name) {
@@ -85,8 +88,17 @@ public final class PClientBadge extends Module {
 		if (name == null || !(entity instanceof Player) || !active() || !isUser(entity.getUUID())) return name;
 		return Component.empty().append(glyph()).append(" ").append(name);
 	}
+	//#else
+	//$ // 1.16 öncesi metin stili yazı tipi taşımaz: logo çizilemez, adlar olduğu gibi kalır (varlık bilgisi yine paylaşılır).
+	//$ public static Component tab(PlayerInfo info, Component name) { return name; }
+	//$
+	//$ public static Component nameTag(Entity entity, Component name) { return name; }
+	//#endif
 
 	public static Component chat(Component message) {
+		//#if MC < 1.16
+		//$ if (message != null) return message;
+		//#endif
 		ClientPacketListener net = Minecraft.getInstance().getConnection();
 		if (message == null || net == null || !active()) return message;
 		String head = head(message.getString());
@@ -108,6 +120,7 @@ public final class PClientBadge extends Module {
 
 	/** Renkleri ve tıklama olaylarını koruyarak logoyu verilen karakterin önüne ekler. */
 	public static Component insertAt(Component message, int at) {
+		//#if MC >= 1.16
 		MutableComponent out = Component.empty();
 		int[] offset = {0};
 		boolean[] placed = {false};
@@ -125,5 +138,8 @@ public final class PClientBadge extends Module {
 			return Optional.empty();
 		}, Style.EMPTY);
 		return out;
+		//#else
+		//$ return message;
+		//#endif
 	}
 }

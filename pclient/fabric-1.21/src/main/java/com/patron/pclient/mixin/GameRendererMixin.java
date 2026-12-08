@@ -13,7 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
 	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+	//#if MC >= 1.15
 	private void pclient$noHurtCam(PoseStack pose, float partialTick, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$noHurtCam(float partialTick, CallbackInfo ci) {
+	//#endif
 		if (!com.patron.pclient.platform.Hooks.cameraShake()) ci.cancel();
 	}
 

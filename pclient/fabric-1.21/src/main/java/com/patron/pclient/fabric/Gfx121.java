@@ -112,6 +112,11 @@ public final class Gfx121 implements Gfx {
 		//$ var b = m.transformPosition(new org.joml.Vector3f(x2, y2, 0f));
 		//$ g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)),
 		//$ 	(int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
+		//#elif MC < 1.15
+		//$ // 1.15 öncesi dönüşüm GL matris yığınında.
+		//$ float[] a = com.patron.pclient.legacy.PoseStack.apply(x1, y1), b = com.patron.pclient.legacy.PoseStack.apply(x2, y2);
+		//$ g.enableScissor((int) Math.floor(Math.min(a[0], b[0])), (int) Math.floor(Math.min(a[1], b[1])),
+		//$ 	(int) Math.ceil(Math.max(a[0], b[0])), (int) Math.ceil(Math.max(a[1], b[1])));
 		//#else
 		//$ var m = g.pose().last().pose();
 		//$ var a = new com.mojang.math.Vector4f(x1, y1, 0f, 1f);
@@ -162,8 +167,12 @@ public final class Gfx121 implements Gfx {
 	}
 
 	@Override public void styledText(Object line, int x, int y, int argb, boolean shadow) {
+		//#if MC >= 1.16
 		if (line instanceof String text) g.drawString(Minecraft.getInstance().font, text, x, y, argb, shadow);
 		else g.drawString(Minecraft.getInstance().font, (net.minecraft.util.FormattedCharSequence) line, x, y, argb, shadow);
+		//#else
+		//$ g.drawString(Minecraft.getInstance().font, String.valueOf(line), x, y, argb, shadow);
+		//#endif
 		submitted();
 	}
 	@Override public Fonts fonts() { return Fonts121.INSTANCE; }

@@ -24,7 +24,7 @@ public interface MinecraftSessionAccessor {
 
 	//#if MC >= 1.18
 	@Mutable @Accessor("userApiService") void pclient$setUserApiService(UserApiService service);
-	//#else
+	//#elif MC >= 1.16
 	//$ @Mutable @Accessor("socialInteractionsService") void pclient$setSocialInteractionsService(com.mojang.authlib.minecraft.SocialInteractionsService service);
 	//#endif
 

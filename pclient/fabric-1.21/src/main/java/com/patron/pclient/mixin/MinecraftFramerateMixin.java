@@ -19,8 +19,10 @@
 //$ 		if (mc.level == null && mc.screen != null)
 //#if MC >= 1.19
 //$ 			cir.setReturnValue(Hooks.menuFramerate(mc.options.framerateLimit().get(), mc.getWindow().getRefreshRate()));
-//#else
+//#elif MC >= 1.15
 //$ 			cir.setReturnValue(Hooks.menuFramerate(mc.options.framerateLimit, mc.getWindow().getRefreshRate()));
+//#else
+//$ 			cir.setReturnValue(Hooks.menuFramerate(mc.options.framerateLimit, com.patron.pclient.fabric.Mc.refreshRate()));
 //#endif
 //$ 		if (WarmStart.hidden()) {
 //$ 			cir.setReturnValue(WarmStart.HIDDEN_FPS);

@@ -26,6 +26,8 @@
 		"KeyboardHandlerMixin",
 //#if MC < 1.19
 		//$ "Legacy118Accessors$Fps",
+//#endif
+//#if MC < 1.19 && MC >= 1.16
 		//$ "Legacy118Accessors$Presets",
 //#endif
 		"LightmapMixin",
@@ -33,7 +35,9 @@
 		"MinecraftSessionAccessor",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
+//#if MC >= 1.15
 		"OverlayTextureAccessor",
+//#endif
 //#if MC >= 1.20.5
 		"PacketDecoderMixin",
 //#endif

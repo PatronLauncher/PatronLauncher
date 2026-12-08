@@ -102,11 +102,43 @@ public final class Mc {
 		return (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16);
 	}
 
+	//#if MC < 1.15
+	//$ /** Pencerenin bulunduğu ekranın yenileme hızı (1.15 öncesi Window bunu vermez). */
+	//$ public static int refreshRate() {
+	//$ 	long monitor = org.lwjgl.glfw.GLFW.glfwGetPrimaryMonitor();
+	//$ 	var mode = monitor == 0 ? null : org.lwjgl.glfw.GLFW.glfwGetVideoMode(monitor);
+	//$ 	return mode == null ? 60 : mode.refreshRate();
+	//$ }
+	//#endif
+
+	/** Oyunun ağ protokol sürümü (sunucu uyumluluğu için). */
+	public static int protocolVersion() {
+		//#if MC >= 1.15
+		return net.minecraft.SharedConstants.getProtocolVersion();
+		//#else
+		//$ return net.minecraft.SharedConstants.getCurrentVersion().getProtocolVersion();
+		//#endif
+	}
+
 	/** Metin rengi: 1.17'den beri Style.withColor sayı alır, öncesinde TextColor. */
 	//#if MC >= 1.17
 	public static int rgb(int c) { return c; }
-	//#else
+	//#elif MC >= 1.16
 	//$ public static net.minecraft.network.chat.TextColor rgb(int c) { return net.minecraft.network.chat.TextColor.fromRgb(c); }
+	//#else
+	//$ /** 1.16 öncesi metin yalnızca 16 sohbet rengini bilir: en yakını seçilir. */
+	//$ public static net.minecraft.ChatFormatting rgb(int c) {
+	//$ 	net.minecraft.ChatFormatting best = net.minecraft.ChatFormatting.WHITE;
+	//$ 	long bestDistance = Long.MAX_VALUE;
+	//$ 	for (net.minecraft.ChatFormatting f : net.minecraft.ChatFormatting.values()) {
+	//$ 		Integer v = f.getColor();
+	//$ 		if (v == null) continue;
+	//$ 		long dr = ((v >> 16) & 0xFF) - ((c >> 16) & 0xFF), dg = ((v >> 8) & 0xFF) - ((c >> 8) & 0xFF), db = (v & 0xFF) - (c & 0xFF);
+	//$ 		long d = dr * dr + dg * dg + db * db;
+	//$ 		if (d < bestDistance) { bestDistance = d; best = f; }
+	//$ 	}
+	//$ 	return best;
+	//$ }
 	//#endif
 
 	/** Oyun modunun uzun görünen adı ("Hayatta Kalma Modu"); 1.17 öncesinde kısa ad. */

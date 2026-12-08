@@ -3,12 +3,16 @@ package com.patron.pclient.fabric;
 import com.patron.pclient.platform.Fonts;
 import java.util.ArrayList;
 import java.util.List;
+//#if MC >= 1.16
 import net.minecraft.ChatFormatting;
+//#endif
 import net.minecraft.client.Minecraft;
+//#if MC >= 1.16
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
+//#endif
 
 /** Minecraft 1.21.11 yazı tipi ölçüleri. */
 public final class Fonts121 implements Fonts {
@@ -20,6 +24,7 @@ public final class Fonts121 implements Fonts {
 
 	@Override public int lineHeight() { return Minecraft.getInstance().font.lineHeight; }
 
+	//#if MC >= 1.16
 	@Override public String substrByWidth(String s, int maxWidth) { return Minecraft.getInstance().font.plainSubstrByWidth(s, maxWidth); }
 
 	@Override public List<String> split(String s, int maxWidth) {
@@ -69,4 +74,15 @@ public final class Fonts121 implements Fonts {
 		if (style.isUnderlined()) b.append("§n");
 		if (style.isItalic()) b.append("§o");
 	}
+	//#else
+	//$ // 1.16 öncesi: biçim zaten § kodlarıyla String'de taşınır; bölme de String üzerinde yapılır.
+	//$ @Override public String substrByWidth(String s, int maxWidth) { return Minecraft.getInstance().font.substrByWidth(s, maxWidth); }
+	//$
+	//$ @Override public List<String> split(String s, int maxWidth) { return new ArrayList<>(Minecraft.getInstance().font.split(s, maxWidth)); }
+	//$
+	//$ @Override public List<Object> splitStyled(Object text, int maxWidth) {
+	//$ 	String source = text instanceof net.minecraft.network.chat.Component c ? c.getColoredString() : String.valueOf(text);
+	//$ 	return new ArrayList<>(Minecraft.getInstance().font.split(source, maxWidth));
+	//$ }
+	//#endif
 }

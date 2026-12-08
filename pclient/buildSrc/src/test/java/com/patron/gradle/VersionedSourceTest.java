@@ -103,4 +103,12 @@ class VersionedSourceTest {
 		String src = "if (mc.gui.screen() != null) mc().gui.setScreen(null); mc.gui.screenshot(); x.gui.screen()";
 		assertEquals("if (mc.screen != null) mc().setScreen(null); mc.gui.screenshot(); x.screen", VersionedSource.replace(src, swap));
 	}
+
+	@Test
+	void groupKeysReuseCapturedText() {
+		Map<String, String> swap = new java.util.LinkedHashMap<>();
+		swap.put("group:([\\w.]+)\\.blockPosition\\(\\)", "new BlockPos($1)");
+		String src = "a(mc.player.blockPosition().getX(), p.blockPosition()); cost $1";
+		assertEquals("a(new BlockPos(mc.player).getX(), new BlockPos(p)); cost $1", VersionedSource.replace(src, swap));
+	}
 }

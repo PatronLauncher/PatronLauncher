@@ -10,7 +10,9 @@ import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 1.16
 import net.minecraft.util.FormattedCharSequence;
+//#endif
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -39,6 +41,7 @@ public final class GuiGraphics {
 
 	public int guiHeight() { return Minecraft.getInstance().getWindow().getGuiScaledHeight(); }
 
+	//#if MC >= 1.15
 	public net.minecraft.client.renderer.MultiBufferSource.BufferSource bufferSource() { return Minecraft.getInstance().renderBuffers().bufferSource(); }
 
 	/** Toplu çizimleri (ör. oyuncu modeli) gönderir; diğer çizimler zaten anında yapılır. */
@@ -49,6 +52,12 @@ public final class GuiGraphics {
 	}
 
 	public void fill(int x1, int y1, int x2, int y2, int argb) { GuiComponent.fill(pose, x1, y1, x2, y2, argb); }
+	//#else
+	//$ /** 1.15 öncesi toplu çizim yok: her şey anında çizilir. */
+	//$ public void flush() {}
+	//$
+	//$ public void fill(int x1, int y1, int x2, int y2, int argb) { GuiComponent.fill(x1, y1, x2, y2, argb); }
+	//#endif
 
 	public void fillGradient(int x1, int y1, int x2, int y2, int top, int bottom) { Access.gradient(pose, x1, y1, x2, y2, top, bottom); }
 
@@ -59,6 +68,7 @@ public final class GuiGraphics {
 		fill(x + w - 1, y + 1, x + w, y + h - 1, argb);
 	}
 
+	//#if MC >= 1.16
 	public int drawString(Font font, String text, int x, int y, int argb, boolean shadow) {
 		return shadow ? font.drawShadow(pose, text, x, y, argb) : font.draw(pose, text, x, y, argb);
 	}
@@ -70,13 +80,27 @@ public final class GuiGraphics {
 	public int drawString(Font font, Component text, int x, int y, int argb, boolean shadow) {
 		return drawString(font, text.getVisualOrderText(), x, y, argb, shadow);
 	}
+	//#else
+	//$ // 1.16 öncesi: metin GL matris yığınına göre çizilir; biçim § kodlarıyla taşınır.
+	//$ public int drawString(Font font, String text, int x, int y, int argb, boolean shadow) {
+	//$ 	return shadow ? font.drawShadow(text, x, y, argb) : font.draw(text, x, y, argb);
+	//$ }
+	//$
+	//$ public int drawString(Font font, Component text, int x, int y, int argb, boolean shadow) {
+	//$ 	return drawString(font, text.getColoredString(), x, y, argb, shadow);
+	//$ }
+	//#endif
 
 	/** Dokudan bir bölge: (x, y) konumunda w×h, kaynakta (u, v)'den regionW×regionH, doku texW×texH. */
 	public void blit(ResourceLocation id, int x, int y, int w, int h, float u, float v, int regionW, int regionH, int texW, int texH) {
 		bind(id);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
+		//#if MC >= 1.16
 		GuiComponent.blit(pose, x, y, w, h, u, v, regionW, regionH, texW, texH);
+		//#else
+		//$ GuiComponent.blit(x, y, w, h, u, v, regionW, regionH, texW, texH);
+		//#endif
 		RenderSystem.disableBlend();
 	}
 
@@ -84,12 +108,19 @@ public final class GuiGraphics {
 	public void blit(int x, int y, int z, int w, int h, TextureAtlasSprite sprite) {
 		//#if MC >= 1.19.4
 		bind(sprite.atlasLocation());
-		//#else
+		//#elif MC >= 1.15
 		//$ bind(sprite.atlas().location());
+		//#else
+		//$ // 1.14: parça atlasını bilmez; PClient bunu yalnızca etki simgeleri için kullanır.
+		//$ bind(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_MOB_EFFECTS);
 		//#endif
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
+		//#if MC >= 1.16
 		GuiComponent.blit(pose, x, y, z, w, h, sprite);
+		//#else
+		//$ GuiComponent.blit(x, y, z, w, h, sprite);
+		//#endif
 		RenderSystem.disableBlend();
 	}
 
@@ -115,12 +146,17 @@ public final class GuiGraphics {
 		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(stack, x, y);
 		//$ view.popPose();
 		//$ RenderSystem.applyModelViewMatrix();
-		//#else
+		//#elif MC >= 1.15
 		//$ // 1.16: sabit işlevli matris yığını.
 		//$ RenderSystem.pushMatrix();
 		//$ RenderSystem.multMatrix(pose.last().pose());
 		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(stack, x, y);
 		//$ RenderSystem.popMatrix();
+		//#else
+		//$ // 1.14: dönüşüm zaten GL matris yığınında; eşya ışığı arayüz için açılıp kapatılır.
+		//$ com.mojang.blaze3d.platform.Lighting.turnOnGui();
+		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateItem(stack, x, y);
+		//$ com.mojang.blaze3d.platform.Lighting.turnOff();
 		//#endif
 	}
 
@@ -164,10 +200,14 @@ public final class GuiGraphics {
 		static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom); }
 		//#elif MC >= 1.17
 		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom, 0); }
-		//#else
+		//#elif MC >= 1.16
 		//$ // 1.16: korumalı örnek yöntemi.
 		//$ private static final Access INSTANCE = new Access();
 		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { INSTANCE.fillGradient(pose, x1, y1, x2, y2, top, bottom); }
+		//#else
+		//$ // 1.16 öncesi: dönüşüm GL matris yığınında, yöntem dönüşüm almaz.
+		//$ private static final Access INSTANCE = new Access();
+		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { INSTANCE.fillGradient(x1, y1, x2, y2, top, bottom); }
 		//#endif
 	}
 }

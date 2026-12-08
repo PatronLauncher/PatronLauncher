@@ -45,8 +45,10 @@ public final class Pose2D {
 	public static void rotate(GuiGraphics g, float radians) {
 		//#if MC >= 1.21.6
 		g.pose().rotate(radians);
-		//#else
+		//#elif MC >= 1.15
 		//$ g.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians));
+		//#else
+		//$ g.pose().rotateZ(radians);
 		//#endif
 	}
 }

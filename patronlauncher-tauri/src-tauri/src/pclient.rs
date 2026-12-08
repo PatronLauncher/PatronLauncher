@@ -38,7 +38,14 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.18.2", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.17.1", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.16.5", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "1.14.4", loader: FABRIC_LOADER, ready: true },
 ];
+/// Sodium ve Lithium'un hiç yayımlanmadığı sürümler: performans modları sorulmaz, oyun içi öneri gösterilmez.
+const NO_PERFORMANCE: &[&str] = &["1.14.4"];
+
+fn performance_available(minecraft: &str) -> bool {
+    !NO_PERFORMANCE.contains(&minecraft)
+}
 pub const PROFILE_NAME: &str = "PClient";
 /// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
 /// Sabit tutulur: ilk açılış Fabric sunucusundan sürüm listesi beklemez.
@@ -64,6 +71,7 @@ const JAR_1_19_4: &[u8] = include_bytes!("../resources/pclient/1.19.4/PClient.ja
 const JAR_1_18_2: &[u8] = include_bytes!("../resources/pclient/1.18.2/PClient.jar");
 const JAR_1_17_1: &[u8] = include_bytes!("../resources/pclient/1.17.1/PClient.jar");
 const JAR_1_16_5: &[u8] = include_bytes!("../resources/pclient/1.16.5/PClient.jar");
+const JAR_1_14_4: &[u8] = include_bytes!("../resources/pclient/1.14.4/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
 
 /// Minecraft sürümü için derlenmiş PClient; o sürüm için PClient yoksa None.
@@ -82,6 +90,7 @@ fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
         "1.18.2" => Some(JAR_1_18_2),
         "1.17.1" => Some(JAR_1_17_1),
         "1.16.5" => Some(JAR_1_16_5),
+        "1.14.4" => Some(JAR_1_14_4),
         _ => None,
     }
 }
@@ -139,7 +148,7 @@ pub struct ReleaseInfo {
     pub ready: bool,
     pub installed: bool,
     pub selected: bool,
-    /// "installed", "declined" ya da henüz sorulmadıysa None.
+    /// "installed", "declined", sürüm için performans modu yoksa "unavailable", henüz sorulmadıysa None.
     pub performance: Option<&'static str>,
 }
 
@@ -226,6 +235,9 @@ fn performance_ready(root: &Path, minecraft: &str) -> bool {
 }
 
 fn performance_state(root: &Path, stored: &Stored, minecraft: &str) -> Option<&'static str> {
+    if !performance_available(minecraft) {
+        return Some("unavailable");
+    }
     match stored.performance.get(minecraft)? {
         // Dosyalar silinmişse oyuncuya yeniden sorulur.
         PerformanceChoice::Installed => (stored.performance_revision.get(minecraft) == Some(&PERFORMANCE_REVISION)
@@ -503,6 +515,7 @@ fn write_support(root: &Path) -> Result<()> {
 /// Performans modlarını indirir. Biri başarısız olursa karar kaydedilmez, oyuncuya yeniden sorulur.
 pub fn install_performance(root: &Path, minecraft: &str) -> Result<()> {
     ready_release(minecraft)?;
+    anyhow::ensure!(performance_available(minecraft), "Sodium ve Lithium, Minecraft {minecraft} için yayımlanmadı.");
     let dir = performance_dir(root, minecraft);
     fs::create_dir_all(&dir)?;
     for (project, name, required) in PERFORMANCE_MODS {
@@ -569,7 +582,8 @@ fn sync_performance(root: &Path, profile: &crate::model::Profile) -> Result<()> 
     }
     let dir = game_dir(root).join("pclient");
     fs::create_dir_all(&dir)?;
-    let body = serde_json::to_vec(&serde_json::json!({ "hide_notice": stored.performance_notice_hidden }))?;
+    let hide = stored.performance_notice_hidden || !performance_available(&profile.version);
+    let body = serde_json::to_vec(&serde_json::json!({ "hide_notice": hide }))?;
     crate::profiles::atomic_write(&dir.join("performance.json"), &body)
 }
 
@@ -878,7 +892,8 @@ mod tests {
         assert_eq!(minecraft_range(jar_for("1.18.2").unwrap()), "~1.18.2");
         assert_eq!(minecraft_range(jar_for("1.17.1").unwrap()), "~1.17.1");
         assert_eq!(minecraft_range(jar_for("1.16.5").unwrap()), "~1.16.5");
-        assert!(jar_for("1.14.4").is_none());
+        assert_eq!(minecraft_range(jar_for("1.14.4").unwrap()), "~1.14.4");
+        assert!(jar_for("1.12.2").is_none());
         for r in RELEASES {
             assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);
         }
@@ -942,10 +957,29 @@ mod tests {
         assert_eq!(releases(&root)[0].performance, Some("declined"));
         assert!(!dir.exists());
         assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
-        assert!(decline_performance(&root, "1.14.4").is_err());
+        assert!(decline_performance(&root, "1.12.2").is_err());
 
         hide_performance_notice(&root, true).unwrap();
         assert!(performance_notice_hidden(&root));
+        sync_performance(&root, &profile).unwrap();
+        let notice: serde_json::Value =
+            serde_json::from_slice(&fs::read(game_dir(&root).join("pclient/performance.json")).unwrap()).unwrap();
+        assert_eq!(notice["hide_notice"], true);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn versions_without_performance_mods_never_ask_or_show_the_notice() {
+        let root = temp();
+        let list = releases(&root);
+        let old = list.iter().find(|r| r.minecraft == "1.14.4").unwrap();
+        assert_eq!(old.performance, Some("unavailable"));
+        assert_eq!(list[0].performance, None);
+        // Ağa çıkmadan reddedilir; karar kaydedilmez.
+        assert!(install_performance(&root, "1.14.4").is_err());
+        assert!(read(&root).performance.get("1.14.4").is_none());
+        let profile = profile_for("1.14.4");
+        install(&root, &profile).unwrap();
         sync_performance(&root, &profile).unwrap();
         let notice: serde_json::Value =
             serde_json::from_slice(&fs::read(game_dir(&root).join("pclient/performance.json")).unwrap()).unwrap();
@@ -1078,14 +1112,14 @@ mod tests {
     fn only_ready_releases_can_be_selected() {
         let root = temp();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
-        assert!(select(&root, "1.14.4").is_err());
+        assert!(select(&root, "1.12.2").is_err());
         assert!(select(&root, "9.9").is_err());
         select(&root, MINECRAFT).unwrap();
         let list = releases(&root);
         assert_eq!(list.iter().filter(|r| r.selected).count(), 1);
         assert!(list.iter().all(|r| !r.installed));
         // Elle bozulmuş bir kayıt varsayılana döner.
-        write(&root, &Stored { minecraft: Some("1.14.4".into()), ..Default::default() }).unwrap();
+        write(&root, &Stored { minecraft: Some("1.12.2".into()), ..Default::default() }).unwrap();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
         fs::remove_dir_all(root).unwrap();
     }

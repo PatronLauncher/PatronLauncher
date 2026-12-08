@@ -2,7 +2,9 @@ package com.patron.pclient.modules;
 
 import com.patron.pclient.fabric.Pose2D;
 import com.mojang.blaze3d.vertex.PoseStack;
+//#if MC >= 1.15
 import com.patron.pclient.mixin.OverlayTextureAccessor;
+//#endif
 import com.patron.pclient.module.Category;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
@@ -226,6 +228,7 @@ public final class InterfaceModules {
 
 		private void apply(int argb) {
 			if (argb == applied) return;
+			//#if MC >= 1.15
 			var renderer = Minecraft.getInstance().gameRenderer;
 			if (renderer == null) return;
 			var texture = ((OverlayTextureAccessor) renderer.overlayTexture()).pclient$texture();
@@ -234,6 +237,8 @@ public final class InterfaceModules {
 			for (int y = 0; y < RED_ROWS; y++)
 				for (int x = 0; x < SIZE; x++) com.patron.pclient.fabric.Mc.setArgb(pixels, x, y, argb);
 			texture.upload();
+			//#endif
+			// 1.15 öncesi hasar rengi doku değil sabit GL rengidir: modül orada etkisiz.
 			applied = argb;
 		}
 	}

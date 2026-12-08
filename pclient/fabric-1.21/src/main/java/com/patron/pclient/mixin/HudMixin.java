@@ -33,9 +33,12 @@ public abstract class HudMixin {
 	//#elif MC >= 1.19
 	//$ @Inject(method = "render", at = @At(value = "INVOKE",
 	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;III)V"))
-	//#else
+	//#elif MC >= 1.16
 	//$ @Inject(method = "render", at = @At(value = "INVOKE",
 	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;I)V"))
+	//#else
+	//$ @Inject(method = "render", at = @At(value = "INVOKE",
+	//$ 	target = "Lnet/minecraft/client/gui/components/ChatComponent;render(I)V"))
 	//#endif
 	//#if MC >= 1.21
 	private void pclient$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
@@ -44,10 +47,14 @@ public abstract class HudMixin {
 	//#elif MC >= 1.19
 	//$ private void pclient$hud(com.mojang.blaze3d.vertex.PoseStack pose, float delta, CallbackInfo ci) {
 	//$ 	GuiGraphics graphics = GuiGraphics.of(pose);
-	//#else
+	//#elif MC >= 1.16
 	//$ private void pclient$hud(com.mojang.blaze3d.vertex.PoseStack pose, float delta, CallbackInfo ci) {
 	//$ 	// 1.19 öncesi bu noktada yığın sohbet için ekranın altına kaydırılmıştır; HUD kendi temiz yığınıyla çizilir.
 	//$ 	GuiGraphics graphics = GuiGraphics.of(new com.mojang.blaze3d.vertex.PoseStack());
+	//#else
+	//$ private void pclient$hud(float delta, CallbackInfo ci) {
+	//$ 	// 1.16 öncesi dönüşüm GL yığınında; sohbet kendi kaydırmasını kendi içinde yapar.
+	//$ 	GuiGraphics graphics = GuiGraphics.of(com.patron.pclient.legacy.PoseStack.GL);
 	//#endif
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -66,8 +73,10 @@ public abstract class HudMixin {
 	private void pclient$crosshair(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
 	//#elif MC >= 1.20
 	//$ private void pclient$crosshair(GuiGraphics graphics, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.16
 	//$ private void pclient$crosshair(com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
+	//#else
+	//$ private void pclient$crosshair(CallbackInfo ci) {
 	//#endif
 		if (com.patron.pclient.platform.Hooks.customCrosshair()) ci.cancel();
 	}
@@ -77,9 +86,12 @@ public abstract class HudMixin {
 	@Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
 	//#if MC >= 1.20
 	private void pclient$scoreboardStart(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.16
 	//$ private void pclient$scoreboardStart(com.mojang.blaze3d.vertex.PoseStack pose, Objective objective, CallbackInfo ci) {
 	//$ 	GuiGraphics graphics = GuiGraphics.of(pose);
+	//#else
+	//$ private void pclient$scoreboardStart(Objective objective, CallbackInfo ci) {
+	//$ 	GuiGraphics graphics = GuiGraphics.of(com.patron.pclient.legacy.PoseStack.GL);
 	//#endif
 		if (InterfaceModules.Scoreboard.hidden()) ci.cancel();
 		else pclient$scoreboardScaled = InterfaceModules.Scoreboard.begin(graphics);
@@ -88,9 +100,12 @@ public abstract class HudMixin {
 	@Inject(method = "displayScoreboardSidebar", at = @At("RETURN"))
 	//#if MC >= 1.20
 	private void pclient$scoreboardEnd(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
-	//#else
+	//#elif MC >= 1.16
 	//$ private void pclient$scoreboardEnd(com.mojang.blaze3d.vertex.PoseStack pose, Objective objective, CallbackInfo ci) {
 	//$ 	GuiGraphics graphics = GuiGraphics.of(pose);
+	//#else
+	//$ private void pclient$scoreboardEnd(Objective objective, CallbackInfo ci) {
+	//$ 	GuiGraphics graphics = GuiGraphics.of(com.patron.pclient.legacy.PoseStack.GL);
 	//#endif
 		if (pclient$scoreboardScaled) com.patron.pclient.fabric.Pose2D.pop(graphics);
 		pclient$scoreboardScaled = false;

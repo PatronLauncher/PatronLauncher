@@ -10,8 +10,8 @@ export type PClientRelease = {
   ready: boolean;
   installed: boolean;
   selected: boolean;
-  /** Bu sürüm için performans modları kararı; null: henüz sorulmadı. */
-  performance: "installed" | "declined" | null;
+  /** Bu sürüm için performans modları kararı; null: henüz sorulmadı, "unavailable": sürüm için mod yok. */
+  performance: "installed" | "declined" | "unavailable" | null;
 };
 type Request = { minecraft: string; done: (proceed: boolean) => void };
 

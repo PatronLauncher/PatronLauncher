@@ -67,7 +67,11 @@ public final class MinimapModule extends HudModule {
 			row = 0;
 		}
 		if (row >= TEX) return;
+		//#if MC >= 1.16
 		boolean ceiling = level.dimensionType().hasCeiling();
+		//#else
+		//$ boolean ceiling = level.dimension.isHasCeiling();
+		//#endif
 		int rows = ceiling ? 8 : 16, startY = mc.player.getBlockY() + 2;
 		for (int n = 0; n < rows && row < TEX; n++, row++) scanRow(level, row, ceiling, startY);
 		// Tur bitti: doku çizim sırasında (görüntü iş parçacığında) güncellenir.

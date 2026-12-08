@@ -403,7 +403,11 @@ public final class DevShots {
 			var server = mc.getSingleplayerServer();
 			double tntX = p.getX() + 3, tntY = p.getY() + 1, tntZ = p.getZ() - 4;
 			if (server != null) server.execute(() -> {
+				//#if MC >= 1.16
 				var world = server.overworld();
+				//#else
+				//$ var world = server.getLevel(net.minecraft.world.level.dimension.DimensionType.OVERWORLD);
+				//#endif
 				var tnt = new net.minecraft.world.entity.item.PrimedTnt(world, tntX, tntY, tntZ, null);
 				tnt.setFuse(400);
 				world.addFreshEntity(tnt);
@@ -644,9 +648,14 @@ public final class DevShots {
 		}
 		//#if MC < 1.20.2
 		//$ // Döndürülmüş modelde gölge kalmamalı (ışık modelle döner).
+		//#if MC >= 1.15
 		//$ if (SHOTS.get(i).name.equals("52-title-profile") && PlayerModel120.last != null) {
 		//$ 	// Model dört açıda da aydınlık olmalı (0, 90, 180, 270 derece).
 		//$ 	if (t == 4 || t == 9 || t == 14 || t == 19) PlayerModel120.last.devRotate((t - 4) / 5 * 90f);
+		//#else
+		//$ if (SHOTS.get(i).name.equals("52-title-profile") && PlayerModel114.last != null) {
+		//$ 	if (t == 4 || t == 9 || t == 14 || t == 19) PlayerModel114.last.devRotate((t - 4) / 5 * 90f);
+		//#endif
 		//$ 	if (t == 7 || t == 12 || t == 17 || t == 22) grab("52-rot" + ((t - 7) / 5 * 90) + ".png", msg -> {});
 		//$ }
 		//#endif

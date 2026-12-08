@@ -55,7 +55,13 @@ public final class VersionedSource {
 		String out = source;
 		for (Map.Entry<String, String> w : words.entrySet()) {
 			// "regex:" önekli anahtar düzenli ifadedir: çağrı biçimi değişiklikleri için (ör. mc.gui.screen() → mc.screen).
+			// "group:" önekli anahtar da düzenli ifadedir, değerdeki $1 gibi gruplar yakalanan metni taşır
+			// (ör. p.blockPosition() → new BlockPos(p)).
 			String key = w.getKey();
+			if (key.startsWith(GROUP)) {
+				out = out.replaceAll(key.substring(GROUP.length()), w.getValue());
+				continue;
+			}
 			String pattern = key.startsWith(REGEX) ? key.substring(REGEX.length()) : "\\b" + Pattern.quote(key) + "\\b";
 			out = out.replaceAll(pattern, Matcher.quoteReplacement(w.getValue()));
 		}
@@ -63,6 +69,7 @@ public final class VersionedSource {
 	}
 
 	private static final String REGEX = "regex:";
+	private static final String GROUP = "group:";
 
 	/** Kaynağı verilen Minecraft sürümü için işler. */
 	public static String process(String source, String mc) {

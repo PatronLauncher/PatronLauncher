@@ -14,7 +14,11 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//#if MC >= 1.15
 import net.minecraft.server.packs.repository.Pack;
+//#else
+//$ import net.minecraft.server.packs.repository.UnopenedPack;
+//#endif
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -160,7 +164,11 @@ public final class WorldInfoModules {
 		private List<String> names(boolean preview) {
 			if (preview) return List.of("PClient PvP 16x", "Faithful 32x");
 			List<String> out = new ArrayList<>();
+			//#if MC >= 1.15
 			for (Pack p : Minecraft.getInstance().getResourcePackRepository().getSelectedPacks()) {
+			//#else
+			//$ for (UnopenedPack p : Minecraft.getInstance().getResourcePackRepository().getSelected()) {
+			//#endif
 				String id = p.getId();
 				if (id.equals("vanilla") || id.startsWith("fabric") || id.equals("high_contrast") || id.startsWith("minecraft:")) continue;
 				out.add(0, p.getTitle().getString());

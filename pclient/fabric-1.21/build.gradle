@@ -16,6 +16,8 @@ def targets = [
 	'1.17.1' : [api: '0.4.0+cf39a74318', loader: 'fabric-resource-loader-v0', loaderVersion: '0.4.10+f09604ce18', sodium: 'mc1.17.1-0.3.4', java: 16],
 	// 1.16.5 normalde Java 8 ister; PClient profili launcher'da Java 17 ile açılır (kullanıcı kararı), jar Java 16 sınıf sürümünde.
 	'1.16.5' : [api: '0.4.0+3cc0f0907d', loader: 'fabric-resource-loader-v0', loaderVersion: '0.4.8+3cc0f0907d', sodium: 'mc1.16.5-0.2.0', java: 16],
+	// 1.14.4 de Java 17 ile açılır; Sodium bu sürüme hiç çıkmadı (derlemede de gerekmez).
+	'1.14.4' : [api: '0.1.2+de26dc4942', loader: 'fabric-resource-loader-v0', loaderVersion: '0.1.5+4ea4772942', sodium: null, java: 16],
 ]
 def mc = (project.findProperty('mc') ?: project.mc121_version).toString()
 // 26.x sürümleri fabric katmanında derlenir (-Pmc bütün projelere gider): bu katman o zaman varsayılan sürümle kalır.
@@ -36,6 +38,18 @@ def older = { String v -> com.patron.gradle.VersionedSource.compare(mc, v) < 0 }
 // daha eski sürümler yine //#if ile ayrılır. Kaynaktaki GuiGraphics içe aktarımı uyum sınıfına yönlenir.
 def legacy = older('1.20')
 def legacyOut = layout.buildDirectory.dir('legacy')
+// 1.15 öncesi (PoseStack/RenderSystem yok, çizim sabit işlevli OpenGL): src/legacy114 altındaki uyum sınıfları da derlenir.
+// Varlık konumu alanlarda (x/y/z), metin bileşenleri değiştirilebilir (MutableComponent yok), istemci dünyası MultiPlayerLevel.
+def legacy114 = older('1.15')
+def legacy114Renames = legacy114 ? ['com.mojang.blaze3d.vertex.PoseStack': 'com.patron.pclient.legacy.PoseStack',
+	'com.mojang.blaze3d.systems.RenderSystem': 'com.patron.pclient.legacy.RenderSystem',
+	'group:\\b(p|v|other|tnt)\\.getX\\(\\)': '$1.x', 'group:\\b(p|v|other|tnt)\\.getY\\(\\)': '$1.y',
+	'group:\\b(p|v|other|tnt)\\.getZ\\(\\)': '$1.z',
+	'group:([\\w.]+)\\.blockPosition\\(\\)': 'new net.minecraft.core.BlockPos($1)',
+	'group:\\b(\\w+)\\.isDeadOrDying\\(\\)': '(!$1.isAlive())', isShiftKeyDown: 'isSneaking',
+	'regex:\\.getWindow\\(\\)\\.getWindow\\(\\)': '.window.getWindow()', 'regex:(?<!window)\\.getWindow\\(\\)': '.window',
+	'regex:\\.withColor\\(com\\.patron\\.pclient\\.fabric\\.Mc\\.rgb\\(': '.setColor(com.patron.pclient.fabric.Mc.rgb(', ClientLevel: 'MultiPlayerLevel', MutableComponent: 'Component', Frustum: 'Culler',
+	'regex:\\b(?:net\\.minecraft\\.network\\.chat\\.)?TextComponent\\.EMPTY\\.copy\\(\\)': 'new net.minecraft.network.chat.TextComponent("")'] : [:]
 def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.PreprocessTask) {
 	source = file('src/main')
 	minecraft = mc
@@ -64,16 +78,18 @@ def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.Preproc
 			'regex:\\b(?:com\\.mojang\\.blaze3d\\.platform\\.)?InputConstants\\.KEY_RSHIFT\\b': 'org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT',
 			'regex:\\b(?:com\\.mojang\\.blaze3d\\.platform\\.)?InputConstants\\.KEY_': 'org.lwjgl.glfw.GLFW.GLFW_KEY_',
 			'regex:\\b(?:com\\.mojang\\.blaze3d\\.platform\\.)?InputConstants\\.MOUSE_BUTTON_': 'org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_',
-			'regex:\\b(?:com\\.mojang\\.blaze3d\\.platform\\.)?InputConstants\\.PRESS\\b': 'org.lwjgl.glfw.GLFW.GLFW_PRESS'] : [:])
+			'regex:\\b(?:com\\.mojang\\.blaze3d\\.platform\\.)?InputConstants\\.PRESS\\b': 'org.lwjgl.glfw.GLFW.GLFW_PRESS'] : [:]) +
+		legacy114Renames
 }
 def preprocessLegacy = tasks.register('preprocessLegacy', com.patron.gradle.PreprocessTask) {
 	source = file('src/legacy')
 	minecraft = mc
 	defaultMinecraft = '1.19.4'
 	output = legacyOut
-	renames = [:]
+	renames = legacy114Renames
 }
-sourceSets.main.java.srcDirs = [versioned.map { new File(it.asFile, 'java') }] + (legacy ? [legacyOut.map { new File(it.asFile, 'java') }] : [])
+sourceSets.main.java.srcDirs = [versioned.map { new File(it.asFile, 'java') }] + (legacy ? [legacyOut.map { new File(it.asFile, 'java') }] : []) +
+	(legacy114 ? [file('src/legacy114/java')] : [])
 sourceSets.main.resources.srcDirs = [versioned.map { new File(it.asFile, 'resources') }]
 tasks.named('compileJava') { dependsOn preprocess; if (legacy) dependsOn preprocessLegacy }
 tasks.named('processResources') { dependsOn preprocess }
@@ -95,7 +111,7 @@ dependencies {
 	include "net.fabricmc.fabric-api:fabric-api-base:${target.api}"
 	include "net.fabricmc.fabric-api:${target.loader}:${target.loaderVersion}"
 	// Sodium yalnızca derlemede: görüntü ayarlarına PClient bölümünü ekleyen sınıf Sodium yüklüyse çağrılır.
-	modCompileOnly "maven.modrinth:sodium:${target.sodium}"
+	if (target.sodium) modCompileOnly "maven.modrinth:sodium:${target.sodium}"
 	// Geliştirme: gradle runClient -Psodium ile Sodium da yüklenir. Sodium'un içine gömdüğü Fabric API parçaları
 	// geliştirme ortamında açılmadığı için ayrıca eklenir (oyuncunun kurduğu Sodium bunları kendisi getirir).
 	if (project.hasProperty('sodium') && mc == '1.21.11') {

@@ -55,9 +55,15 @@ public final class RenderLimitMixins {
 		private void pclient$limit(BlockEntity blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay overlay, CallbackInfoReturnable<Object> cir) {
 			if (skip(blockEntity)) cir.setReturnValue(null);
 		}
-		//#else
+		//#elif MC >= 1.15
 		//$ @Inject(method = "render", at = @At("HEAD"), cancellable = true)
 		//$ private void pclient$limit(BlockEntity blockEntity, float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, CallbackInfo ci) {
+		//$ 	if (skip(blockEntity)) ci.cancel();
+		//$ }
+		//#else
+		//$ // 1.15 öncesi giriş noktası render(varlık, kısmi kare, kırılma aşaması).
+		//$ @Inject(method = "render(Lnet/minecraft/world/level/block/entity/BlockEntity;FI)V", at = @At("HEAD"), cancellable = true)
+		//$ private void pclient$limit(BlockEntity blockEntity, float partialTick, int destroyStage, CallbackInfo ci) {
 		//$ 	if (skip(blockEntity)) ci.cancel();
 		//$ }
 		//#endif
@@ -90,9 +96,12 @@ public final class RenderLimitMixins {
 		@Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true)
 		//#if MC >= 1.20
 		private void pclient$ping(GuiGraphics g, int width, int x, int y, PlayerInfo info, CallbackInfo ci) {
-		//#else
+		//#elif MC >= 1.16
 		//$ private void pclient$ping(com.mojang.blaze3d.vertex.PoseStack pose, int width, int x, int y, PlayerInfo info, CallbackInfo ci) {
 		//$ 	GuiGraphics g = GuiGraphics.of(pose);
+		//#else
+		//$ private void pclient$ping(int width, int x, int y, PlayerInfo info, CallbackInfo ci) {
+		//$ 	GuiGraphics g = GuiGraphics.of(com.patron.pclient.legacy.PoseStack.GL);
 		//#endif
 			if (InterfaceModules.TabPing.draw(g, width, x, y, info)) ci.cancel();
 		}
@@ -111,11 +120,17 @@ public final class RenderLimitMixins {
 		private void pclient$badge(Entity entity, CallbackInfoReturnable<net.minecraft.network.chat.Component> cir) {
 			cir.setReturnValue(com.patron.pclient.modules.PClientBadge.nameTag(entity, cir.getReturnValue()));
 		}
-		//#else
+		//#elif MC >= 1.16
 		//$ // 1.21.2 öncesi etiket metni doğrudan renderNameTag'e verilir.
 		//$ @ModifyVariable(method = "renderNameTag", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		//$ private net.minecraft.network.chat.Component pclient$badge(net.minecraft.network.chat.Component name, Entity entity) {
 		//$ 	return com.patron.pclient.modules.PClientBadge.nameTag(entity, name);
+		//$ }
+		//#else
+		//$ // 1.16 öncesi etiket metni renk kodlu düz metindir.
+		//$ @ModifyVariable(method = "renderNameTag", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+		//$ private String pclient$badge(String name, Entity entity) {
+		//$ 	return com.patron.pclient.modules.PClientBadge.nameTag(entity, new net.minecraft.network.chat.TextComponent(name)).getColoredString();
 		//$ }
 		//#endif
 	}
@@ -155,9 +170,14 @@ public final class RenderLimitMixins {
 		//#if MC >= 1.21.9
 		@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 		private void pclient$begin(float partialTick, PoseStack pose, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo ci) {
-		//#else
+		//#elif MC >= 1.15
 		//$ @Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 		//$ private void pclient$begin(float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
+		//#else
+		//$ // 1.15 öncesi el çizimi render(kısmi kare) içinde, dönüşüm GL yığınında.
+		//$ @Inject(method = "render(F)V", at = @At("HEAD"))
+		//$ private void pclient$begin(float partialTick, CallbackInfo ci) {
+		//$ 	PoseStack pose = PoseStack.GL;
 		//#endif
 			pclient$pushed = InterfaceModules.HandView.begin(pose);
 		}
@@ -165,9 +185,13 @@ public final class RenderLimitMixins {
 		//#if MC >= 1.21.9
 		@Inject(method = "renderHandsWithItems", at = @At("RETURN"))
 		private void pclient$end(float partialTick, PoseStack pose, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo ci) {
-		//#else
+		//#elif MC >= 1.15
 		//$ @Inject(method = "renderHandsWithItems", at = @At("RETURN"))
 		//$ private void pclient$end(float partialTick, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, LocalPlayer player, int light, CallbackInfo ci) {
+		//#else
+		//$ @Inject(method = "render(F)V", at = @At("RETURN"))
+		//$ private void pclient$end(float partialTick, CallbackInfo ci) {
+		//$ 	PoseStack pose = PoseStack.GL;
 		//#endif
 			if (pclient$pushed) pose.popPose();
 			pclient$pushed = false;

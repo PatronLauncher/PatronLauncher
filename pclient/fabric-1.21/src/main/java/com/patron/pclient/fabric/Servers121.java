@@ -58,7 +58,7 @@ final class Servers121 {
 		//$ 	if (!data.pinged) return State.INITIAL;
 		//$ 	if (data.ping == -2L) return State.PINGING;
 		//$ 	if (data.ping < 0) return State.UNREACHABLE;
-		//$ 	return data.protocol == SharedConstants.getProtocolVersion() ? State.SUCCESSFUL : State.INCOMPATIBLE;
+		//$ 	return data.protocol == Mc.protocolVersion() ? State.SUCCESSFUL : State.INCOMPATIBLE;
 		//$ }
 		//$ @Override public void resetPing() { data.pinged = false; }
 		//#endif
@@ -70,8 +70,15 @@ final class Servers121 {
 		//#else
 		//$ // 1.19 öncesi oyuncu sayısı yalnızca "çevrimiçi/en çok" çevirisinin bağımsız değişkenlerinde durur.
 		//$ private int[] players() {
+		//#if MC >= 1.15
 		//$ 	if (data.status instanceof net.minecraft.network.chat.TranslatableComponent t && t.getArgs().length == 2
 		//$ 		&& t.getArgs()[0] instanceof Integer on && t.getArgs()[1] instanceof Integer max) return new int[] { on, max };
+		//#else
+		//$ 	// 1.15 öncesi durum renk kodlu "çevrimiçi/en çok" metnidir.
+		//$ 	String plain = data.status == null ? "" : net.minecraft.ChatFormatting.stripFormatting(data.status);
+		//$ 	java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([0-9]+)/([0-9]+)$").matcher(plain == null ? "" : plain.trim());
+		//$ 	if (m.matches()) return new int[] { Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)) };
+		//#endif
 		//$ 	return null;
 		//$ }
 		//$ @Override public boolean hasPlayers() { return players() != null; }
@@ -79,8 +86,14 @@ final class Servers121 {
 		//$ @Override public int max() { int[] p = players(); return p == null ? 0 : p[1]; }
 		//#endif
 		@Override public Object motd() { return data.motd; }
+		//#if MC >= 1.15
 		@Override public String motdText() { return data.motd == null ? "" : data.motd.getString(); }
 		@Override public String version() { return data.version == null ? null : data.version.getString(); }
+		//#else
+		//$ // 1.15 öncesi MOTD ve sürüm renk kodlu düz metin.
+		//$ @Override public String motdText() { return data.motd == null ? "" : net.minecraft.ChatFormatting.stripFormatting(data.motd); }
+		//$ @Override public String version() { return data.version == null ? null : net.minecraft.ChatFormatting.stripFormatting(data.version); }
+		//#endif
 		//#if MC >= 1.19
 		@Override public byte[] icon() { return data.getIconBytes(); }
 		//#else
@@ -141,8 +154,13 @@ final class Servers121 {
 			//$ d.pinged = true;
 			//$ d.ping = -2L;
 			//#endif
+			//#if MC >= 1.15
 			d.motd = Component.empty();
 			d.status = Component.empty();
+			//#else
+			//$ d.motd = "";
+			//$ d.status = "";
+			//#endif
 			PING_POOL.submit(() -> {
 				try {
 					//#if MC >= 1.20.5
@@ -153,15 +171,25 @@ final class Servers121 {
 					pinger.pingServer(d, () -> {}, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
 					//#elif MC >= 1.20.5
 					//$ pinger.pingServer(d, () -> {}, done);
-					//#else
+					//#elif MC >= 1.15
 					//$ pinger.pingServer(d, () -> {});
+					//#else
+					//$ pinger.pingServer(d);
 					//#endif
 				} catch (UnknownHostException e) {
 					unreachable(d);
+					//#if MC >= 1.15
 					d.motd = Component.literal(L.t("servers.unknownHost"));
+					//#else
+					//$ d.motd = L.t("servers.unknownHost");
+					//#endif
 				} catch (Exception e) {
 					unreachable(d);
+					//#if MC >= 1.15
 					d.motd = Component.literal(L.t("servers.cantConnect"));
+					//#else
+					//$ d.motd = L.t("servers.cantConnect");
+					//#endif
 				}
 			});
 		}

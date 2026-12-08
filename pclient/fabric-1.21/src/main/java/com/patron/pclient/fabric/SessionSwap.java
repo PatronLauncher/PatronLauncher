@@ -22,9 +22,12 @@ import net.minecraft.client.multiplayer.chat.report.ReportingContext;
 final class SessionSwap {
 	//#if MC >= 1.18
 	private record Prepared(User user, UserApiService api, boolean local) {}
-	//#else
+	//#elif MC >= 1.16
 	//$ // 1.18 öncesi hesap servisi yalnızca sosyal etkileşim (engelleme) servisidir.
 	//$ private record Prepared(User user, com.mojang.authlib.minecraft.SocialInteractionsService api, boolean local) {}
+	//#else
+	//$ // 1.16 öncesi hesaba bağlı servis yok.
+	//$ private record Prepared(User user, Object api, boolean local) {}
 	//#endif
 
 	private SessionSwap() {}
@@ -61,9 +64,12 @@ final class SessionSwap {
 		//#endif
 		//#if MC >= 1.18
 		UserApiService api = UserApiService.OFFLINE;
-		//#else
+		//#elif MC >= 1.16
 		//$ com.mojang.authlib.minecraft.SocialInteractionsService api = new com.mojang.authlib.minecraft.OfflineSocialInteractions();
+		//#else
+		//$ Object api = null;
 		//#endif
+		//#if MC >= 1.16
 		if (!local) {
 			try {
 				//#if MC >= 1.18
@@ -76,6 +82,7 @@ final class SessionSwap {
 				Platform.log().warn("Hesap servisleri başlatılamadı", e);
 			}
 		}
+		//#endif
 		return new Prepared(user, api, local);
 	}
 
@@ -88,7 +95,7 @@ final class SessionSwap {
 		a.pclient$setUser(user);
 		//#if MC >= 1.18
 		a.pclient$setUserApiService(api);
-		//#else
+		//#elif MC >= 1.16
 		//$ a.pclient$setSocialInteractionsService(api);
 		//#endif
 		//#if MC >= 1.20.2
