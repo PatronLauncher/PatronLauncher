@@ -37,6 +37,7 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.19.4", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.18.2", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.17.1", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "1.16.5", loader: FABRIC_LOADER, ready: true },
 ];
 pub const PROFILE_NAME: &str = "PClient";
 /// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
@@ -62,6 +63,7 @@ const JAR_1_20_1: &[u8] = include_bytes!("../resources/pclient/1.20.1/PClient.ja
 const JAR_1_19_4: &[u8] = include_bytes!("../resources/pclient/1.19.4/PClient.jar");
 const JAR_1_18_2: &[u8] = include_bytes!("../resources/pclient/1.18.2/PClient.jar");
 const JAR_1_17_1: &[u8] = include_bytes!("../resources/pclient/1.17.1/PClient.jar");
+const JAR_1_16_5: &[u8] = include_bytes!("../resources/pclient/1.16.5/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
 
 /// Minecraft sürümü için derlenmiş PClient; o sürüm için PClient yoksa None.
@@ -79,6 +81,7 @@ fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
         "1.19.4" => Some(JAR_1_19_4),
         "1.18.2" => Some(JAR_1_18_2),
         "1.17.1" => Some(JAR_1_17_1),
+        "1.16.5" => Some(JAR_1_16_5),
         _ => None,
     }
 }
@@ -874,7 +877,8 @@ mod tests {
         assert_eq!(minecraft_range(jar_for("26.1.2").unwrap()), "~26.1.2");
         assert_eq!(minecraft_range(jar_for("1.18.2").unwrap()), "~1.18.2");
         assert_eq!(minecraft_range(jar_for("1.17.1").unwrap()), "~1.17.1");
-        assert!(jar_for("1.16.5").is_none());
+        assert_eq!(minecraft_range(jar_for("1.16.5").unwrap()), "~1.16.5");
+        assert!(jar_for("1.14.4").is_none());
         for r in RELEASES {
             assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);
         }
@@ -938,7 +942,7 @@ mod tests {
         assert_eq!(releases(&root)[0].performance, Some("declined"));
         assert!(!dir.exists());
         assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
-        assert!(decline_performance(&root, "1.16.5").is_err());
+        assert!(decline_performance(&root, "1.14.4").is_err());
 
         hide_performance_notice(&root, true).unwrap();
         assert!(performance_notice_hidden(&root));
@@ -1074,14 +1078,14 @@ mod tests {
     fn only_ready_releases_can_be_selected() {
         let root = temp();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
-        assert!(select(&root, "1.16.5").is_err());
+        assert!(select(&root, "1.14.4").is_err());
         assert!(select(&root, "9.9").is_err());
         select(&root, MINECRAFT).unwrap();
         let list = releases(&root);
         assert_eq!(list.iter().filter(|r| r.selected).count(), 1);
         assert!(list.iter().all(|r| !r.installed));
         // Elle bozulmuş bir kayıt varsayılana döner.
-        write(&root, &Stored { minecraft: Some("1.16.5".into()), ..Default::default() }).unwrap();
+        write(&root, &Stored { minecraft: Some("1.14.4".into()), ..Default::default() }).unwrap();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
         fs::remove_dir_all(root).unwrap();
     }
