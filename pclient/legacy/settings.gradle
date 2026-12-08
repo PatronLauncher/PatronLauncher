@@ -1,0 +1,12 @@
+// Legacy Fabric katmanı (1.8.9, 1.12.2) ayrı bir Gradle yapısıdır: legacy-looming, Fabric Loom ile aynı sürümde
+// olmak zorunda ve ana yapıdaki Loom 1.19 ile aynı sınıf yolunda bulunamaz. Çekirdek kaynakları doğrudan derlenir.
+pluginManagement {
+	repositories {
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		maven { name = 'LegacyFabric'; url = 'https://maven.legacyfabric.net/' }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'pclient-legacy'

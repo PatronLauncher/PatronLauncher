@@ -1,0 +1,45 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'legacy-looming' version "${loom_version}"
+}
+
+// Hedef: gradle -p legacy build -Pmc=1.12.2 (varsayılan 1.8.9). İkisi de Java 8 ile açılır.
+def targets = [
+	'1.8.9' : [yarn: 604],
+	'1.12.2': [yarn: 604],
+]
+def mc = (findProperty('mc') ?: '1.8.9').toString()
+def target = targets[mc]
+if (target == null) throw new GradleException("Bilinmeyen Legacy hedef: $mc")
+
+base { archivesName = "PClient-$mc" }
+layout.buildDirectory = file("build/$mc")
+
+dependencies {
+	minecraft "com.mojang:minecraft:$mc"
+	mappings(legacy.yarn(mc, target.yarn.toString()))
+	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+	compileOnly 'com.google.code.gson:gson:2.2.4'
+}
+
+sourceSets.main {
+	java.srcDir '../core/src/main/java'
+	resources.srcDir '../core/src/main/resources'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 8
+	it.options.encoding = 'UTF-8'
+	it.options.compilerArgs << '-Xlint:-options'
+}
+
+processResources {
+	inputs.property 'version', project.version
+	inputs.property 'minecraft', mc
+	filesMatching('fabric.mod.json') { expand version: project.version, minecraft: "~$mc" }
+}
+
+// Geliştirme istemcisi Java 8 ile açılır (LWJGL 2 yeni Java'larda çalışmaz): -Pdevjava=<java.exe>
+if (findProperty('devjava')) {
+	tasks.withType(JavaExec).configureEach { executable = findProperty('devjava').toString() }
+}
