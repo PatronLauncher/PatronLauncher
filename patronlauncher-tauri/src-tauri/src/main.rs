@@ -9,6 +9,7 @@ mod appearance;
 mod auth;
 mod background;
 mod catalog;
+mod chat_media;
 mod cli;
 mod commands;
 mod content;
@@ -55,6 +56,14 @@ mod verified;
 mod warm;
 use tauri::{Emitter, Manager};
 /// Sistem tepsisi simgesi (bir kez oluşturulur): tıklayınca pencere açılır, menüden tamamen kapatılır.
+/// Ana pencereyi görünür yapıp öne getirir (tepsi tıklaması ya da ikinci kez açma denemesi).
+fn show_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
 fn tray<R: tauri::Runtime, M: Manager<R>>(app: &M) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -66,13 +75,7 @@ fn tray<R: tauri::Runtime, M: Manager<R>>(app: &M) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
-    let show = |app: &tauri::AppHandle<R>| {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
-    };
+    let show = |app: &tauri::AppHandle<R>| show_main(app);
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip(if turkish { "PatronLauncher arka planda çalışıyor" } else { "PatronLauncher is running in the background" })
         .menu(&menu)
@@ -108,7 +111,17 @@ fn main() {
             std::process::exit(1);
         }
     }
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if !uninstall_mode {
+        // Tek kopya: launcher zaten açıksa (başka bir sürümün exe'si bile olsa) ikinci açılış yeni süreç başlatmaz,
+        // açık olan pencere öne gelir. Aynı veri klasörünü iki sürecin birden yazması ve iki hazır oyun engellenir.
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == background::ARG) {
+                show_main(app);
+            }
+        }));
+    }
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             if uninstall_mode {
