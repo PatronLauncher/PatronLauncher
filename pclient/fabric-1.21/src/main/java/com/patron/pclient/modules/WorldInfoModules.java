@@ -48,7 +48,7 @@ public final class WorldInfoModules {
 			int n = 0;
 			for (int i = 0; i < inv.getContainerSize(); i++) {
 				ItemStack s = inv.getItem(i);
-				for (Item it : items) if (s.is(it)) n += s.getCount();
+				for (Item it : items) if (s.getItem() == it) n += s.getCount();
 			}
 			return n;
 		}

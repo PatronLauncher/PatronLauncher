@@ -95,7 +95,7 @@ public final class MinimapModule extends HudModule {
 			MapColor.Brightness b = MapColor.Brightness.NORMAL;
 			if (s.getFluidState().is(FluidTags.WATER)) {
 				int depth = 0;
-				while (depth < 12 && level.getBlockState(pos.setY(y - depth - 1)).getFluidState().is(FluidTags.WATER)) depth++;
+				while (depth < 12 && level.getBlockState(pos.set(pos.getX(), y - depth - 1, pos.getZ())).getFluidState().is(FluidTags.WATER)) depth++;
 				b = depth > 7 ? MapColor.Brightness.LOW : depth > 3 ? MapColor.Brightness.NORMAL : MapColor.Brightness.HIGH;
 			} else if (prevHeight[i] != Integer.MIN_VALUE && j > 0) {
 				b = y > prevHeight[i] ? MapColor.Brightness.HIGH : y < prevHeight[i] ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;

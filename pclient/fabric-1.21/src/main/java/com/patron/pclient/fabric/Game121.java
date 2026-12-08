@@ -29,7 +29,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ServerData;
+//#if MC >= 1.17
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+//#endif
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -190,7 +192,12 @@ public final class Game121 implements Game {
 	}
 
 	@Override public boolean isValidAddress(String address) {
+		//#if MC >= 1.17
 		return net.minecraft.client.multiplayer.resolver.ServerAddress.isValidAddress(address);
+		//#else
+		//$ // 1.16'da adres ayrıştırma SRV sorgusu yapar (ağ); burada yalnızca biçim denetlenir.
+		//$ return address != null && address.matches("[A-Za-z0-9._-]{1,253}(:\\d{1,5})?");
+		//#endif
 	}
 
 	@Override public String currentServer() {
@@ -236,17 +243,20 @@ public final class Game121 implements Game {
 	@Override public void connect(String address, ScreenRef parent) {
 		// Ebeveyn verilmezse (hazır oyuna "sunucuya katıl") geri dönüş o anki ekrana olur.
 		var back = Screens121.unwrap(parent);
-		startConnecting(back != null ? back : mc().screen, ServerAddress.parseString(address), newServerData(address, address));
+		startConnecting(back != null ? back : mc().screen, address, newServerData(address, address));
 	}
 
 	/** Sunucuya bağlanma (1.20.5'ten beri aktarım durumu parametresi var). */
-	private static void startConnecting(net.minecraft.client.gui.screens.Screen parent, ServerAddress address, ServerData data) {
+	private static void startConnecting(net.minecraft.client.gui.screens.Screen parent, String address, ServerData data) {
 		//#if MC >= 1.20.5
-		ConnectScreen.startConnecting(parent, mc(), address, data, false, null);
+		ConnectScreen.startConnecting(parent, mc(), ServerAddress.parseString(address), data, false, null);
 		//#elif MC >= 1.20
-		//$ ConnectScreen.startConnecting(parent, mc(), address, data, false);
+		//$ ConnectScreen.startConnecting(parent, mc(), ServerAddress.parseString(address), data, false);
+		//#elif MC >= 1.17
+		//$ ConnectScreen.startConnecting(parent, mc(), ServerAddress.parseString(address), data);
 		//#else
-		//$ ConnectScreen.startConnecting(parent, mc(), address, data);
+		//$ // 1.16: bağlantı ekranı adresi kendisi çözer (SRV dahil, arka planda).
+		//$ mc().setScreen(new ConnectScreen(parent, mc(), data));
 		//#endif
 	}
 
@@ -260,7 +270,12 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void playChime(float pitch, float volume) {
+		//#if MC >= 1.17
 		mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, pitch, volume));
+		//#else
+		//$ // Ametist 1.17'de geldi; en yakın ses nota bloğu çanı.
+		//$ mc().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, pitch, volume));
+		//#endif
 	}
 
 	@Override public void grabMouse() { mc().mouseHandler.grabMouse(); }
@@ -275,7 +290,7 @@ public final class Game121 implements Game {
 		return new ItemStack(Mc.item(Mc.id(id)));
 	}
 
-	@Override public String gameModeName(String mode) { return GameType.byName(mode).getLongDisplayName().getString(); }
+	@Override public String gameModeName(String mode) { return Mc.gameModeName(GameType.byName(mode)); }
 
 	@Override public String difficultyName(String difficulty) { return Difficulty.byName(difficulty).getDisplayName().getString(); }
 
@@ -295,10 +310,14 @@ public final class Game121 implements Game {
 					//#if MC >= 1.20.5
 					boolean cheats = w.hasCommands(), playable = w.primaryActionActive() && !w.isLocked(), deletable = w.canDelete();
 					//#else
+					//#if MC >= 1.17
 					//$ boolean cheats = w.hasCheats(), playable = !w.isDisabled() && !w.isLocked(), deletable = !w.isLocked();
+					//#else
+					//$ boolean cheats = w.hasCheats(), playable = !w.isLocked(), deletable = !w.isLocked();
+					//#endif
 					//#endif
 					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, w.isLocked(),
-						playable, deletable, w.getGameMode().getLongDisplayName().getString(),
+						playable, deletable, Mc.gameModeName(w.getGameMode()),
 						//#if MC >= 1.19
 						w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
 						//#else
@@ -417,7 +436,7 @@ public final class Game121 implements Game {
 
 	@Override public void join(ServerEntry server, ScreenRef parent) {
 		ServerData d = Servers121.data(server);
-		startConnecting(Screens121.unwrap(parent), ServerAddress.parseString(d.ip), d);
+		startConnecting(Screens121.unwrap(parent), d.ip, d);
 	}
 
 	@Override public List<ModInfo> mods() {
@@ -627,7 +646,11 @@ public final class Game121 implements Game {
 		projMatrix.transform(projVec);
 		float px = projVec.x, py = projVec.y, pw = projVec.w;
 		//#else
+		//#if MC >= 1.17
 		//$ var m = renderer.getProjectionMatrix(fov);
+		//#else
+		//$ var m = renderer.getProjectionMatrix(cam, 0f, true);
+		//#endif
 		//$ var q = cam.rotation().copy();
 		//$ q.conj();
 		//$ m.multiply(q);

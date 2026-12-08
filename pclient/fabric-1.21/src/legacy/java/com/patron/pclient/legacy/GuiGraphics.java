@@ -73,7 +73,7 @@ public final class GuiGraphics {
 
 	/** Dokudan bir bölge: (x, y) konumunda w×h, kaynakta (u, v)'den regionW×regionH, doku texW×texH. */
 	public void blit(ResourceLocation id, int x, int y, int w, int h, float u, float v, int regionW, int regionH, int texW, int texH) {
-		RenderSystem.setShaderTexture(0, id);
+		bind(id);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		GuiComponent.blit(pose, x, y, w, h, u, v, regionW, regionH, texW, texH);
@@ -83,9 +83,9 @@ public final class GuiGraphics {
 	/** Atlas parçası (ör. etki simgesi). */
 	public void blit(int x, int y, int z, int w, int h, TextureAtlasSprite sprite) {
 		//#if MC >= 1.19.4
-		RenderSystem.setShaderTexture(0, sprite.atlasLocation());
+		bind(sprite.atlasLocation());
 		//#else
-		//$ RenderSystem.setShaderTexture(0, sprite.atlas().location());
+		//$ bind(sprite.atlas().location());
 		//#endif
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
@@ -93,10 +93,20 @@ public final class GuiGraphics {
 		RenderSystem.disableBlend();
 	}
 
+	/** Çizilecek dokuyu seçer (1.17'den beri gölgelendiriciye verilir, öncesinde doğrudan bağlanır). */
+	private static void bind(ResourceLocation id) {
+		//#if MC >= 1.17
+		RenderSystem.setShaderTexture(0, id);
+		//#else
+		//$ Minecraft.getInstance().getTextureManager().bind(id);
+		//$ RenderSystem.color4f(1f, 1f, 1f, 1f);
+		//#endif
+	}
+
 	public void renderFakeItem(ItemStack stack, int x, int y) {
 		//#if MC >= 1.19.4
 		Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(pose, stack, x, y);
-		//#else
+		//#elif MC >= 1.17
 		//$ // 1.19.4 öncesi eşya çizimi dönüşümü model-görünüm yığınından alır.
 		//$ var view = RenderSystem.getModelViewStack();
 		//$ view.pushPose();
@@ -105,6 +115,12 @@ public final class GuiGraphics {
 		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(stack, x, y);
 		//$ view.popPose();
 		//$ RenderSystem.applyModelViewMatrix();
+		//#else
+		//$ // 1.16: sabit işlevli matris yığını.
+		//$ RenderSystem.pushMatrix();
+		//$ RenderSystem.multMatrix(pose.last().pose());
+		//$ Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(stack, x, y);
+		//$ RenderSystem.popMatrix();
 		//#endif
 	}
 
@@ -146,8 +162,12 @@ public final class GuiGraphics {
 	private static final class Access extends GuiComponent {
 		//#if MC >= 1.19.4
 		static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom); }
-		//#else
+		//#elif MC >= 1.17
 		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { fillGradient(pose, x1, y1, x2, y2, top, bottom, 0); }
+		//#else
+		//$ // 1.16: korumalı örnek yöntemi.
+		//$ private static final Access INSTANCE = new Access();
+		//$ static void gradient(PoseStack pose, int x1, int y1, int x2, int y2, int top, int bottom) { INSTANCE.fillGradient(pose, x1, y1, x2, y2, top, bottom); }
 		//#endif
 	}
 }

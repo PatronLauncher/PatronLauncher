@@ -8,7 +8,9 @@
 //$ import com.patron.pclient.platform.Keys;
 //$ import com.patron.pclient.platform.PlayerModel;
 //$ import net.minecraft.client.Minecraft;
+//#if MC >= 1.17
 //$ import net.minecraft.client.model.geom.ModelLayers;
+//#endif
 //$ import net.minecraft.client.renderer.texture.OverlayTexture;
 //$ import net.minecraft.client.resources.DefaultPlayerSkin;
 //$
@@ -36,16 +38,29 @@
 //$ 	 * görünür. Yönlü ışıkta açıya göre yüzler kararıyordu (0, 90, 180, 270 derecede ölçüldü).
 //$ 	 */
 //$ 	private static void lights() {
+//#if MC >= 1.17
 //$ 		com.mojang.blaze3d.systems.RenderSystem.setShaderLights(LIGHT_0, LIGHT_1);
+//#else
+//$ 		// 1.16 sabit işlevli ışık: düz (önden) ışık; Unshaded normalleri öne çevirir.
+//$ 		Lighting.setupForFlatItems();
+//#endif
 //$ 	}
 //$
 //$ 	private net.minecraft.client.model.PlayerModel<?> model(boolean slimArms) {
+//#if MC >= 1.17
 //$ 		var models = Minecraft.getInstance().getEntityModels();
 //$ 		if (slimArms) {
 //$ 			if (slim == null) slim = new net.minecraft.client.model.PlayerModel<>(models.bakeLayer(ModelLayers.PLAYER_SLIM), true);
 //$ 			return slim;
 //$ 		}
 //$ 		if (wide == null) wide = new net.minecraft.client.model.PlayerModel<>(models.bakeLayer(ModelLayers.PLAYER), false);
+//#else
+//$ 		if (slimArms) {
+//$ 			if (slim == null) slim = new net.minecraft.client.model.PlayerModel<>(0f, true);
+//$ 			return slim;
+//$ 		}
+//$ 		if (wide == null) wide = new net.minecraft.client.model.PlayerModel<>(0f, false);
+//#endif
 //$ 		return wide;
 //$ 	}
 //$
@@ -111,7 +126,11 @@
 //$ 		pose.mulPose(Axis.YP.rotationDegrees(rotationY));
 //$ 		// Işıklar modelle birlikte döner: hangi açıdan bakılırsa bakılsın model önden görüldüğü gibi aydınlanır
 //$ 		// (sabit ışıkta döndürülen yüz gölgede kalıyordu).
+//#if MC >= 1.17
 //$ 		if (PLAIN_BUFFER) Lighting.setupForEntityInInventory();
+//#else
+//$ 		if (PLAIN_BUFFER) Lighting.setupFor3DItems();
+//#endif
 //$ 		else lights();
 //$ 		pose.pushPose();
 //$ 		pose.scale(1f, 1f, -1f);
@@ -143,8 +162,10 @@
 //$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer uv2(int u, int v) { out.uv2(u, v); return this; }
 //$ 		@Override public com.mojang.blaze3d.vertex.VertexConsumer normal(float x, float y, float z) { out.normal(LIGHT_0.x(), LIGHT_0.y(), LIGHT_0.z()); return this; }
 //$ 		@Override public void endVertex() { out.endVertex(); }
+//#if MC >= 1.17
 //$ 		@Override public void defaultColor(int r, int g, int b, int a) { out.defaultColor(r, g, b, a); }
 //$ 		@Override public void unsetDefaultColor() { out.unsetDefaultColor(); }
+//#endif
 //$ 	}
 //$
 //$ 	@Override public boolean mouseClicked(double mx, double my, int button) {

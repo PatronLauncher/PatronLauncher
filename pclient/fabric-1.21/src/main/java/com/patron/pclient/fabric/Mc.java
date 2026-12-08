@@ -102,11 +102,29 @@ public final class Mc {
 		return (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16);
 	}
 
+	/** Metin rengi: 1.17'den beri Style.withColor sayı alır, öncesinde TextColor. */
+	//#if MC >= 1.17
+	public static int rgb(int c) { return c; }
+	//#else
+	//$ public static net.minecraft.network.chat.TextColor rgb(int c) { return net.minecraft.network.chat.TextColor.fromRgb(c); }
+	//#endif
+
+	/** Oyun modunun uzun görünen adı ("Hayatta Kalma Modu"); 1.17 öncesinde kısa ad. */
+	public static String gameModeName(net.minecraft.world.level.GameType mode) {
+		//#if MC >= 1.17
+		return mode.getLongDisplayName().getString();
+		//#else
+		//$ return mode.getDisplayName().getString();
+		//#endif
+	}
+
 	public static int minY(Level level) {
 		//#if MC >= 1.21.2
 		return level.getMinY();
-		//#else
+		//#elif MC >= 1.17
 		//$ return level.getMinBuildHeight();
+		//#else
+		//$ return 0;
 		//#endif
 	}
 
@@ -117,8 +135,10 @@ public final class Mc {
 			new net.minecraft.world.entity.PositionMoveRotation(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO, 0f, 0f), java.util.Set.of());
 		//#elif MC >= 1.19.4
 		//$ return new ClientboundPlayerPositionPacket(0, 0, 0, 0f, 0f, java.util.Set.of(), teleportId);
-		//#else
+		//#elif MC >= 1.17
 		//$ return new ClientboundPlayerPositionPacket(0, 0, 0, 0f, 0f, java.util.Set.of(), teleportId, false);
+		//#else
+		//$ return new ClientboundPlayerPositionPacket(0, 0, 0, 0f, 0f, java.util.Set.of(), teleportId);
 		//#endif
 	}
 }

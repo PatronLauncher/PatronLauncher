@@ -48,7 +48,7 @@ public abstract class ChatComponentMixin {
 		Component badged = com.patron.pclient.modules.PClientBadge.chat(message);
 		Component decorated = InterfaceModules.ChatPlus.decorate(badged, repeat);
 		String time = com.patron.pclient.platform.Hooks.chatTimePrefix();
-		return time == null || decorated == null ? decorated : Component.literal(time).withStyle(s -> s.withColor(com.patron.pclient.platform.Hooks.chatTimeColor())).append(decorated.copy());
+		return time == null || decorated == null ? decorated : Component.literal(time).withStyle(s -> s.withColor(com.patron.pclient.fabric.Mc.rgb(com.patron.pclient.platform.Hooks.chatTimeColor()))).append(decorated.copy());
 	}
 
 	//#if MC >= 1.20.5

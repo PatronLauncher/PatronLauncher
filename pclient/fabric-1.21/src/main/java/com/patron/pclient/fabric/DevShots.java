@@ -417,8 +417,13 @@ public final class DevShots {
 			list.add(new com.patron.pclient.modules.Waypoints.Waypoint("Maden", p.getBlockX() - 30, p.getBlockY(), p.getBlockZ() + 40,
 				com.patron.pclient.modules.Waypoints.dimension(), 0xFFFFD43B));
 			// Hedef bilgisi ve pusula için kamerayı biraz aşağı ve kuzeydoğuya çevir.
+			//#if MC >= 1.17
 			p.setYRot(-150f);
 			p.setXRot(25f);
+			//#else
+			//$ p.yRot = -150f;
+			//$ p.xRot = 25f;
+			//#endif
 		}
 		if (w == 80) grab("21-hud-ingame.png", msg -> PClientFabric.LOG.info("devshot 21-hud-ingame.png"));
 		if (w == 85) PClientFabric.LOG.info("devshot fps {}", Mc.fps());
@@ -657,8 +662,10 @@ public final class DevShots {
 		Minecraft mc = Minecraft.getInstance();
 		//#if MC >= 1.21.6
 		Screenshot.grab(new File(DIR), name, mc.getMainRenderTarget(), 1, done);
-		//#else
+		//#elif MC >= 1.17
 		//$ Screenshot.grab(new File(DIR), name, mc.getMainRenderTarget(), done);
+		//#else
+		//$ Screenshot.grab(new File(DIR), name, mc.getWindow().getWidth(), mc.getWindow().getHeight(), mc.getMainRenderTarget(), done);
 		//#endif
 	}
 }
