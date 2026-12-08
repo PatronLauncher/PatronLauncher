@@ -1,5 +1,8 @@
 package com.patron.pclient.gui;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.patron.pclient.bridge.Bridge;
 import com.patron.pclient.platform.Async;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Platform;
@@ -25,7 +28,8 @@ import org.w3c.dom.Node;
 
 /**
  * Sohbetteki hareketli GIF'ler. GIF sitenin vekilinden indirilir (oyuncunun adresi GIF sağlayıcısına gitmez), kareler
- * küçültülüp tek bir dikey şerit dokuya dizilir ve çizilirken zamana göre kare seçilir. Yalnızca ekranda görünen
+ * küçültülüp tek bir dikey şerit dokuya dizilir ve çizilirken zamana göre kare seçilir. Önce launcher indirip karelere
+ * ayırır (oyunun Java sürümünden bağımsız, boyut sınırı yok); launcher'a ulaşılamazsa oyun kendisi indirip çözer. Yalnızca ekranda görünen
  * mesajlar yüklenir; bellek için kare ve boyut sınırı vardır, en eski kullanılan GIF'ler bırakılır.
  */
 public final class ChatGifs {
@@ -86,14 +90,19 @@ public final class ChatGifs {
 		Async.io(() -> {
 			Strip s;
 			try {
-				s = decode(PcTextures.download(url));
-			} catch (OutOfMemoryError e) {
-				throw new IOException("GIF belleğe sığmadı");
+				s = fromLauncher(Bridge.post("/v1/gif", body(url), 30_000).get().getAsJsonObject());
+			} catch (Exception viaLauncher) {
+				Platform.log().info("GIF launcher üzerinden alınamadı, oyun kendisi indiriyor: {}", String.valueOf(viaLauncher.getMessage()));
+				try {
+					s = decode(PcTextures.download(url));
+				} catch (OutOfMemoryError e) {
+					throw new IOException("GIF belleğe sığmadı");
+				}
 			}
 			return new Object[] { Platform.textures().prepare(s.image), s.w, s.h, s.ends };
 		}).whenComplete((r, error) -> {
 			if (error != null || r == null) {
-				Platform.log().debug("GIF yüklenemedi: {}", url, error);
+				Platform.log().warn("GIF yüklenemedi: {}", String.valueOf(error));
 				FAILED.add(url);
 				PENDING.remove(url);
 				return;
@@ -141,6 +150,25 @@ public final class ChatGifs {
 			this.h = h;
 			this.ends = ends;
 		}
+	}
+
+	private static JsonObject body(String url) {
+		JsonObject o = new JsonObject();
+		o.addProperty("url", url);
+		return o;
+	}
+
+	/** Launcher'ın hazırladığı şerit: { png (base64, dikey şerit), w, h, ends (ms, birikimli) }. */
+	static Strip fromLauncher(JsonObject o) throws IOException {
+		byte[] png = java.util.Base64.getDecoder().decode(o.get("png").getAsString());
+		BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+		int w = o.get("w").getAsInt(), h = o.get("h").getAsInt();
+		JsonArray arr = o.getAsJsonArray("ends");
+		int[] ends = new int[arr.size()];
+		for (int i = 0; i < ends.length; i++) ends[i] = arr.get(i).getAsInt();
+		if (image == null || ends.length == 0 || w <= 0 || h <= 0 || image.getWidth() != w || image.getHeight() != h * ends.length)
+			throw new IOException("GIF şeridi bozuk");
+		return new Strip(image, w, h, ends);
 	}
 
 	/** GIF karelerini (konum ve bırakma kurallarıyla) birleştirir, küçültür ve dikey şeride dizer. */

@@ -429,6 +429,10 @@ fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
             let size = parsed["size"].as_u64().unwrap_or(64).clamp(32, 1024) as u32;
             icon_png(&text_field(&parsed, "url")?, size)
         }
+        // Sohbet GIF'i: launcher indirir ve karelere ayırır, oyun yalnızca hazır şeridi çizer.
+        ("POST", "/v1/gif") => crate::chat_media::strip_from_url(&text_field(&parsed, "url")?),
+        // Sohbet emojileri: Twemoji atlası launcher'da tek kopya; oyun bir kez alır.
+        ("GET", "/v1/emoji") => Ok(crate::chat_media::emoji_atlas().clone()),
         ("GET", "/v1/news") => news(bridge),
         // PatronLauncher hesabı (site hesabı): oyun içi hesap menüsü durumu gösterir, girişi launcher yürütür.
         // Arkadaşlar ve mesajlar: sitenin sosyal uçlarına aracı ve anlık olayların uzun sorgusu.

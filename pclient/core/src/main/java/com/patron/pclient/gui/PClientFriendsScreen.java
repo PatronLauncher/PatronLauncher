@@ -694,7 +694,7 @@ public final class PClientFriendsScreen extends PcScreen {
 		g.fill(x1, y, x1 + 1, y + 11, Theme.accent());
 		String who = m.mine() ? L.t("friends.you") : Social.activeDisplay();
 		String text = L.t("friends.replyingTo", who) + " — " + (m.gifUrl() != null ? "GIF" : m.body());
-		Theme.scaledText(g, Theme.ellipsize(text, (int) ((x2 - x1 - 22) / 0.75f)), x1 + 5, y + 2, 0.75f, Theme.MUTED, false);
+		ChatEmoji.drawScaled(g, ChatEmoji.ellipsize(text, (int) ((x2 - x1 - 22) / 0.75f)), x1 + 5, y + 2, 0.75f, Theme.MUTED);
 		boolean hov = hit(x2 - 12, y - 1, x2, y + 11, () -> Social.reply(null));
 		Theme.scaledText(g, "✕", x2 - 9, y + 2, 0.75f, hov ? Theme.TEXT : Theme.MUTED, false);
 		if (hov) tipNow(L.t("friends.cancelReply"));
@@ -725,7 +725,7 @@ public final class PClientFriendsScreen extends PcScreen {
 			}
 			int room = right - (x1 + 29) - 2;
 			g.text(Theme.ellipsize(c.display(), room), x1 + 29, y + 3, Theme.TEXT, false);
-			Theme.scaledText(g, Theme.ellipsize(c.preview(), (int) (room / 0.75f)), x1 + 29, y + 14, 0.75f, Theme.MUTED, false);
+			ChatEmoji.drawScaled(g, ChatEmoji.ellipsize(c.preview(), (int) (room / 0.75f)), x1 + 29, y + 14, 0.75f, Theme.MUTED);
 			if (badge > 0) {
 				Theme.notched(g, x2 - 10 - badge, y + 7, x2 - 8, y + 17, 2, c.muted() ? 0x40FFFFFF : Theme.accent());
 				g.text(String.valueOf(c.unread()), x2 - 6 - badge, y + 8, Theme.TEXT, false);
@@ -761,9 +761,10 @@ public final class PClientFriendsScreen extends PcScreen {
 				cw = Math.max(16, Math.round(gw * scale));
 				ch = Math.max(16, Math.round(gh * scale));
 			} else {
-				lines = font().split(m.body(), maxW - 10);
+				// Emojiler renkli resim olarak çizilir (ChatEmoji); satır bölme ve genişlik onları da sayar.
+				lines = ChatEmoji.wrap(m.body(), maxW - 10);
 				cw = 0;
-				for (String l : lines) cw = Math.max(cw, font().width(l));
+				for (String l : lines) cw = Math.max(cw, ChatEmoji.width(l));
 				ch = lines.size() * 10;
 			}
 			int w = cw + 10, h = ch + 6;
@@ -785,7 +786,7 @@ public final class PClientFriendsScreen extends PcScreen {
 			} else {
 				int ly = y + 3;
 				for (String l : lines) {
-					g.text(l, bx1 + 5, ly, Theme.TEXT, false);
+					ChatEmoji.draw(g, l, bx1 + 5, ly, Theme.TEXT);
 					ly += 10;
 				}
 			}
@@ -804,11 +805,11 @@ public final class PClientFriendsScreen extends PcScreen {
 				String who = q.mine() ? L.t("friends.you") : other;
 				String qt = who + ": " + (q.deleted() ? L.t("friends.deleted") : q.body());
 				int room = (int) ((maxW - 6) / 0.7f);
-				String fit = Theme.ellipsize(qt, room);
-				int qw = (int) Math.ceil(font().width(fit) * 0.7f) + 6;
+				String fit = ChatEmoji.ellipsize(qt, room);
+				int qw = (int) Math.ceil(ChatEmoji.width(fit) * 0.7f) + 6;
 				int qx = mine ? x2 - qw : x1;
 				g.fill(qx, y + 1, qx + 1, y + 9, Theme.withAlpha(Theme.accent(), 0xA0));
-				Theme.scaledText(g, fit, qx + 4, y + 2, 0.7f, Theme.MUTED, false);
+				ChatEmoji.drawScaled(g, fit, qx + 4, y + 2, 0.7f, Theme.MUTED);
 			}
 			y -= 4;
 		}

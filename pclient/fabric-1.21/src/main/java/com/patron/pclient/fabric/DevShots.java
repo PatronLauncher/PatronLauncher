@@ -179,15 +179,32 @@ public final class DevShots {
 		}
 	}
 
+	/** Emoji atlası köprü olmadan, launcher kaynaklarından yüklenir. */
+	private static void devEmoji() {
+		try {
+			var dir = java.nio.file.Path.of(System.getProperty("user.dir")).toAbsolutePath();
+			while (dir != null && !java.nio.file.Files.isDirectory(dir.resolve("patronlauncher-tauri"))) dir = dir.getParent();
+			if (dir == null) return;
+			dir = dir.resolve("patronlauncher-tauri/src-tauri/resources/emoji");
+			var img = javax.imageio.ImageIO.read(dir.resolve("atlas.png").toFile());
+			var lines = java.nio.file.Files.readAllLines(dir.resolve("index.txt"));
+			var keys = com.patron.pclient.gui.ChatEmoji.keysOf(lines.subList(1, lines.size()));
+			com.patron.pclient.gui.ChatEmoji.install(com.patron.pclient.platform.Platform.textures().prepare(img), img.getWidth(), img.getHeight(), keys, 45, 32);
+		} catch (Exception e) {
+			com.patron.pclient.platform.Platform.log().warn("Geliştirme emoji atlası yüklenemedi: {}", String.valueOf(e));
+		}
+	}
+
 	private static void chatDemo(Minecraft mc, boolean report) {
 		try {
 			var social = com.patron.pclient.bridge.Social.class;
-			var hello = new com.patron.pclient.bridge.Social.Message(1, "justt2", "Selam! Akşam sunucuya giriyor musun?", 1);
+			devEmoji();
+			var hello = new com.patron.pclient.bridge.Social.Message(1, "justt2", "Selam! 😀 Akşam sunucuya giriyor musun? 🇹🇷❤️👍🏽", 1);
 			var reply = new com.patron.pclient.bridge.Social.Message(2, "me", "Evet, 9 gibi oradayım. Yeni haritayı denemek lazım", 2, false,
 				new com.patron.pclient.bridge.Social.Quote(1, "justt2", "Selam! Akşam sunucuya giriyor musun?", false), null);
 			var gone = new com.patron.pclient.bridge.Social.Message(3, "justt2", "", 3, true, null, null);
 			var gif = new com.patron.pclient.bridge.Social.Message(4, "justt2", "", 4, false, null, "https://invalid.invalid/demo.gif");
-			var last = new com.patron.pclient.bridge.Social.Message(5, "justt2", "Bu da bildirilecek örnek bir mesaj.", 5);
+			var last = new com.patron.pclient.bridge.Social.Message(5, "justt2", "Bu da bildirilecek örnek bir mesaj. 😀🔥 🇹🇷 ❤️ 👍🏽 👨‍👩‍👧", 5);
 			set(social, "active", "justt2");
 			set(social, "activeDisplay", "justt2");
 			set(social, "canSend", true);

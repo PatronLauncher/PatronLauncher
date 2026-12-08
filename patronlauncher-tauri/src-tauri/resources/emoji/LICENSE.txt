@@ -1,0 +1,3 @@
+Emoji graphics: Twemoji 17.0.3 by Twitter, Inc and other contributors (https://github.com/jdecked/twemoji).
+Licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Changes: the 72x72 PNGs were scaled to 32x32 and packed into one atlas (atlas.png); skin-tone variants were left out.

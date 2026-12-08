@@ -24,6 +24,28 @@ class ChatGifsTest {
 	}
 
 	@Test
+	void launcherStripIsReadWithItsFrameTimes() throws Exception {
+		BufferedImage img = new BufferedImage(20, 30, BufferedImage.TYPE_INT_ARGB);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		assertTrue(ImageIO.write(img, "png", out));
+		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+		o.addProperty("png", java.util.Base64.getEncoder().encodeToString(out.toByteArray()));
+		o.addProperty("w", 20);
+		o.addProperty("h", 10);
+		com.google.gson.JsonArray ends = new com.google.gson.JsonArray();
+		for (int e : new int[] { 50, 150, 270 }) ends.add(new com.google.gson.JsonPrimitive(e));
+		o.add("ends", ends);
+		ChatGifs.Strip s = ChatGifs.fromLauncher(o);
+		assertEquals(20, s.w);
+		assertEquals(10, s.h);
+		org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] { 50, 150, 270 }, s.ends);
+		assertEquals(30, s.image.getHeight());
+		// Kare sayısı şeritle uyuşmuyorsa reddedilir.
+		o.addProperty("h", 7);
+		assertThrows(java.io.IOException.class, () -> ChatGifs.fromLauncher(o));
+	}
+
+	@Test
 	void bigGifsAreScaledDownKeepingTheShape() throws Exception {
 		BufferedImage img = new BufferedImage(480, 240, BufferedImage.TYPE_INT_RGB);
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
