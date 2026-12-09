@@ -6,9 +6,11 @@
 	"description": "PatronLauncher'ın oyun içi istemcisi.",
 	"authors": ["Patron"],
 	"license": "AGPL-3.0-only",
+	"icon": "assets/pclient/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"client": ["com.patron.pclient.legacy189.PClientLegacy"]
+		"client": ["com.patron.pclient.lf.PClientLegacy"]
 	},
-	"depends": { "fabricloader": ">=0.20.1", "minecraft": "${minecraft}" }
+	"mixins": ["pclient.mixins.json"],
+	"depends": { "fabricloader": ">=0.20.1", "minecraft": "${minecraft}", "java": ">=8" }
 }

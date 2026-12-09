@@ -43,3 +43,16 @@ processResources {
 if (findProperty('devjava')) {
 	tasks.withType(JavaExec).configureEach { executable = findProperty('devjava').toString() }
 }
+
+// Geliştirme: -Pdevshots=<klasör> ekran görüntülerini otomatik alır (DevShots189).
+loom {
+	runs {
+		client {
+			if (project.hasProperty('devshots')) {
+				vmArg "-Dpclient.devshots=${project.property('devshots')}"
+				// Modern sürümlerin çekimleriyle aynı boyut (karşılaştırma için).
+				programArgs '--width', '1280', '--height', '720'
+			}
+		}
+	}
+}

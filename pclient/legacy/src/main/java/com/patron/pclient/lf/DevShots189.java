@@ -1,0 +1,121 @@
+package com.patron.pclient.lf;
+
+import com.patron.pclient.gui.HudEditorScreen;
+import com.patron.pclient.gui.ModuleSettingsScreen;
+import com.patron.pclient.gui.ModulesScreen;
+import com.patron.pclient.gui.PClientCreateWorldScreen;
+import com.patron.pclient.gui.PClientHomeScreen;
+import com.patron.pclient.gui.PClientModsScreen;
+import com.patron.pclient.gui.PClientMusicScreen;
+import com.patron.pclient.gui.PClientPauseScreen;
+import com.patron.pclient.gui.PClientServerEditScreen;
+import com.patron.pclient.gui.PClientServersScreen;
+import com.patron.pclient.gui.PClientThemesScreen;
+import com.patron.pclient.gui.PClientTitleScreen;
+import com.patron.pclient.gui.PClientWorldsScreen;
+import com.patron.pclient.module.ModuleManager;
+import com.patron.pclient.platform.NewWorld;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.world.SelectWorldScreen;
+import net.minecraft.client.util.ScreenshotUtils;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * Geliştirme: gradle -p legacy runClient -Pdevshots=<klasör> PClient ekranlarını sırayla açıp ekran görüntüsü alır,
+ * sonra düz bir dünyada HUD'u çeker ve oyunu kapatır. Normal oyunda hiçbir şey yapmaz.
+ */
+public final class DevShots189 {
+	private static final String DIR = System.getProperty("pclient.devshots");
+	private static int tick = -1;
+
+	private static final class Shot {
+		final String name;
+		final Supplier<Screen> screen;
+
+		Shot(String name, Supplier<Screen> screen) {
+			this.name = name;
+			this.screen = screen;
+		}
+	}
+
+	private static final List<Shot> SHOTS = Arrays.asList(
+		new Shot("00-title", () -> HostScreen189.of(new PClientTitleScreen())),
+		new Shot("01-home", () -> HostScreen189.of(new PClientHomeScreen())),
+		new Shot("02-modules", () -> HostScreen189.of(new ModulesScreen(ModulesScreen.Tab.MODULES))),
+		new Shot("03-settings", () -> HostScreen189.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS))),
+		new Shot("04-module-zoom", () -> HostScreen189.of(new ModuleSettingsScreen(ModuleManager.byId("zoom"), null))),
+		new Shot("05-hud-editor", () -> HostScreen189.of(new HudEditorScreen(null))),
+		new Shot("06-music", () -> HostScreen189.of(new PClientMusicScreen(null))),
+		new Shot("07-themes", () -> HostScreen189.of(new PClientThemesScreen(null))),
+		new Shot("08-mods", () -> HostScreen189.of(new PClientModsScreen(null))),
+		new Shot("09-pause", () -> HostScreen189.of(new PClientPauseScreen())),
+		new Shot("10-worlds", () -> HostScreen189.of(new PClientWorldsScreen(new PClientTitleScreen()))),
+		new Shot("11-create-world", () -> HostScreen189.of(new PClientCreateWorldScreen(null))),
+		new Shot("12-servers", () -> HostScreen189.of(new PClientServersScreen(new PClientTitleScreen()))),
+		new Shot("13-server-add", () -> HostScreen189.of(PClientServerEditScreen.add(null, d -> {}))),
+		new Shot("14-vanilla-select-world", () -> new SelectWorldScreen(null)),
+		new Shot("15-vanilla-multiplayer", () -> new MultiplayerScreen(null)));
+
+	private DevShots189() {}
+
+	public static boolean active() { return DIR != null; }
+
+	private static void shot(MinecraftClient mc, String name) {
+		ScreenshotUtils.saveScreenshot(new File(DIR), name + ".png", mc.width, mc.height, mc.getFramebuffer());
+		PClientLegacy.LOG.info("devshot " + name + " -> " + (mc.currentScreen == null ? "oyun" : mc.currentScreen instanceof HostScreen189
+			? ((HostScreen189) mc.currentScreen).screen().getClass().getSimpleName() : mc.currentScreen.getClass().getSimpleName()));
+	}
+
+	public static void tick() {
+		if (DIR == null) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		mc.options.pauseOnLostFocus = false;
+		if (tick < 0) {
+			if (!(mc.currentScreen instanceof HostScreen189)) return;
+			tick = 0;
+		}
+		tick++;
+		int phase = tick - 60;
+		if (phase < 0) return;
+		int i = phase / 25, t = phase % 25;
+		if (i < SHOTS.size()) {
+			if (t == 0) mc.setScreen(SHOTS.get(i).screen.get());
+			if (t == 22) shot(mc, SHOTS.get(i).name);
+			return;
+		}
+		int w = phase - SHOTS.size() * 25;
+		if (w == 0) {
+			for (String id : new String[] { "fps", "cps", "ping", "clock", "coords", "keystrokes", "armor", "effects", "direction" }) {
+				com.patron.pclient.module.Module m = ModuleManager.byId(id);
+				if (m != null) m.setEnabled(true);
+			}
+			Worlds189.create(new NewWorld("PClient Test " + System.currentTimeMillis(), "1", "creative", "peaceful", "flat", true, false, false));
+		}
+		if (mc.world == null || mc.player == null) return;
+		if (tick < 0) return;
+		inWorld(mc);
+	}
+
+	private static int worldTick;
+
+	private static void inWorld(MinecraftClient mc) {
+		worldTick++;
+		if (worldTick == 120) {
+			mc.setScreen(null);
+		}
+		if (worldTick == 160) shot(mc, "20-hud");
+		if (worldTick == 170) mc.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen());
+		if (worldTick == 195) shot(mc, "21-pause-ingame");
+		if (worldTick == 200) mc.setScreen(null);
+		if (worldTick == 230) {
+			PClientLegacy.LOG.info("devshot bitti");
+			mc.scheduleStop();
+		}
+	}
+}

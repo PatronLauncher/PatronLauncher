@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.patron.pclient.lf.mixin",
+	"compatibilityLevel": "JAVA_8",
+	"client": [
+		"CameraAccessor",
+		"GameRendererMixin",
+		"InGameHudMixin",
+		"KeyBindingMixin",
+		"MinecraftClientMixin",
+		"ParticleManagerMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

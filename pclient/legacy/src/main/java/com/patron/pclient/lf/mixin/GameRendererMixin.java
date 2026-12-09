@@ -1,0 +1,73 @@
+package com.patron.pclient.lf.mixin;
+
+import com.patron.pclient.lf.World189;
+import com.patron.pclient.platform.Hooks;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.entity.Entity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Yakınlaştırma (FOV), hasar sarsıntısı, serbest bakış, fullbright ve iz düşüm için karenin ara değeri. */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+	@Unique private float pclient$yaw, pclient$pitch, pclient$prevYaw, pclient$prevPitch;
+	@Unique private Entity pclient$swapped;
+
+	@Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
+	private void pclient$frame(float tickDelta, long limit, CallbackInfo ci) { World189.tickDelta = tickDelta; }
+
+	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	private void pclient$zoom(float tickDelta, boolean changingFov, CallbackInfoReturnable<Float> cir) {
+		cir.setReturnValue(Hooks.zoomFov(cir.getReturnValueF()));
+	}
+
+	@Inject(method = "bobViewWhenHurt", at = @At("HEAD"), cancellable = true)
+	private void pclient$hurt(float tickDelta, CallbackInfo ci) {
+		if (!Hooks.cameraShake()) ci.cancel();
+	}
+
+	/** Serbest bakışta fare hareketi oyuncuyu döndürmez, kamerayı döndürür. */
+	@Redirect(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;increaseTransforms(FF)V"), require = 2)
+	private void pclient$turn(net.minecraft.entity.player.ClientPlayerEntity player, float dx, float dy) {
+		if (!Hooks.freelookTurn(dx, dy)) player.increaseTransforms(dx, dy);
+	}
+
+	/** Kamera yerleşirken varlığın bakışı geçici olarak serbest bakış açısı olur; sonra geri alınır. */
+	@Inject(method = "transformCamera", at = @At("HEAD"))
+	private void pclient$freelookStart(float tickDelta, CallbackInfo ci) {
+		Entity e = MinecraftClient.getInstance().getCameraEntity();
+		if (e == null || !Hooks.freelook()) return;
+		pclient$swapped = e;
+		pclient$yaw = e.yaw;
+		pclient$pitch = e.pitch;
+		pclient$prevYaw = e.prevYaw;
+		pclient$prevPitch = e.prevPitch;
+		e.yaw = e.prevYaw = Hooks.freelookYaw();
+		e.pitch = e.prevPitch = Hooks.freelookPitch();
+	}
+
+	@Inject(method = "transformCamera", at = @At("RETURN"))
+	private void pclient$freelookEnd(float tickDelta, CallbackInfo ci) {
+		Entity e = pclient$swapped;
+		if (e == null) return;
+		pclient$swapped = null;
+		e.yaw = pclient$yaw;
+		e.pitch = pclient$pitch;
+		e.prevYaw = pclient$prevYaw;
+		e.prevPitch = pclient$prevPitch;
+	}
+
+	/** Fullbright: ışık haritası parlaklığı (gamma) yükseltilir. */
+	@Redirect(method = "updateLightmap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;gamma:F"))
+	private float pclient$gamma(GameOptions options) {
+		float boost = Hooks.fullbright();
+		return boost > 0 ? Math.max(options.gamma, boost * 15f) : options.gamma;
+	}
+}
