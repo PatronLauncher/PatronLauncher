@@ -46,6 +46,29 @@ pub const QUILT: Flavor = Flavor {
     prefix: "quilt-loader",
     dir: "quilt",
 };
+/// Legacy Fabric: Fabric'in desteklemediği 1.13.2 ve öncesi sürümler için aynı yükleyici (meta biçimi aynı).
+/// Kütüphaneler repo.legacyfabric.net'e yönlendirilir; LWJGL 2 kütüphanelerini de kendisi verir.
+pub const LEGACY_FABRIC: Flavor = Flavor {
+    name: "Legacy Fabric",
+    meta: "https://meta.legacyfabric.net/v2",
+    hosts: &["meta.legacyfabric.net", "maven.legacyfabric.net", "repo.legacyfabric.net", "maven.fabricmc.net"],
+    mains: &[
+        "net.fabricmc.loader.impl.launch.knot.KnotClient",
+        "net.fabricmc.loader.launch.knot.KnotClient",
+    ],
+    prefix: "fabric-loader",
+    dir: "legacy-fabric",
+};
+/// Fabric profili için yükleyici kaynağı: 1.13.2 ve öncesi (Fabric'in hiç desteklemediği sürümler) Legacy Fabric'ten gelir.
+pub fn fabric_for(mc: &str) -> &'static Flavor {
+    let mut parts = mc.split('.');
+    let legacy = parts.next() == Some("1")
+        && parts
+            .next()
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_some_and(|minor| minor <= 13);
+    if legacy { &LEGACY_FABRIC } else { &FABRIC }
+}
 #[derive(Debug, Serialize)]
 pub struct LoaderVersions {
     pub versions: Vec<LoaderVersion>,
@@ -67,9 +90,9 @@ pub fn identifier(id: &str) -> Result<()> {
 pub fn approved_url(url: &str) -> bool {
     approved_for(&FABRIC, url)
 }
-/// Fabric veya Quilt kütüphanesi için izinli adres.
+/// Fabric, Legacy Fabric veya Quilt kütüphanesi için izinli adres.
 pub fn approved_any(url: &str) -> bool {
-    approved_for(&FABRIC, url) || approved_for(&QUILT, url)
+    approved_for(&FABRIC, url) || approved_for(&LEGACY_FABRIC, url) || approved_for(&QUILT, url)
 }
 fn approved_for(flavor: &Flavor, url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|u| {
@@ -215,6 +238,31 @@ fn library(flavor: &Flavor, lib: &Value) -> Result<Value> {
         json!({"name":name,"patronlauncher_fabric":true,"downloads":{"artifact":{"path":path,"url":url,"sha1":hash}}}),
     )
 }
+/// Önbellekteki yükleyici profilinde yerel dosya özetinin alanı.
+const NATIVES_SHA1: &str = "patronlauncher_natives_sha1";
+/// Yükleyici kütüphanesine Windows yerel dosyasını ekler: "<ad>-natives-windows.jar", aynı depodan.
+fn natives(flavor: &Flavor, lib: &Value, normalized: &mut Value, vanilla: &Value) -> Result<()> {
+    let name = lib["name"].as_str().context("Fabric kütüphane adı eksik")?;
+    let (path, _) = coordinate(&format!("{name}:natives-windows"))?;
+    let base = lib["url"].as_str().context("Fabric Maven adresi eksik")?;
+    let url = reqwest::Url::parse(base)?.join(&path)?.to_string();
+    if !approved_for(flavor, &url) {
+        bail!("Fabric kütüphane adresi geçersiz.");
+    }
+    normalized["natives"] = json!({"windows": "natives-windows"});
+    // Yerel dosya taşıyan kütüphanenin (lwjgl-platform) ana jar'ı boştur; Legacy Fabric deposunda hiç yoktur.
+    normalized["downloads"].as_object_mut().unwrap().remove("artifact");
+    // Özet, önbellekteki yükleyici profiline ana jar'ın "sha1"'i gibi yazılır (prepare_for).
+    let hash = lib
+        .get(NATIVES_SHA1)
+        .map(|v| sha1(v.as_str().context("Fabric SHA-1 özeti geçersiz")?))
+        .transpose()?;
+    normalized["downloads"]["classifiers"] = json!({"natives-windows": {"path": path, "url": url, "sha1": hash}});
+    if let Some(extract) = vanilla.get("extract") {
+        normalized["extract"] = extract.clone();
+    }
+    Ok(())
+}
 /// Deliberately merge only loader-owned fields. Java/downloads/assets stay vanilla-owned.
 pub fn merge(vanilla: &Value, child: &Value, mc: &str) -> Result<Value> {
     merge_for(&FABRIC, vanilla, child, mc)
@@ -252,22 +300,31 @@ pub fn merge_for(flavor: &Flavor, vanilla: &Value, child: &Value, mc: &str) -> R
         }
         result["arguments"][kind] = json!(args);
     }
+    let vanilla_libs = vanilla["libraries"]
+        .as_array()
+        .context("Vanilla kütüphaneleri eksik")?;
     let mut libs = vec![];
     let mut keys = HashSet::new();
     for lib in child["libraries"]
         .as_array()
         .context("Fabric kütüphaneleri eksik")?
     {
-        let normalized = library(flavor, lib)?;
+        let mut normalized = library(flavor, lib)?;
         let (_, key) = coordinate(normalized["name"].as_str().unwrap())?;
+        // Yerine geçtiği vanilla kütüphanesi yerel dosya (natives) taşıyorsa aynısı yükleyicinin deposundan alınır
+        // (Legacy Fabric'in LWJGL 2'si): yoksa oyun yerel kütüphaneyi bulamaz.
+        if let Some(native) = vanilla_libs.iter().find(|v| {
+            v["natives"]["windows"].is_string()
+                && crate::game::allowed(v.get("rules"))
+                && v["name"].as_str().and_then(|n| coordinate(n).ok()).is_some_and(|(_, k)| k == key)
+        }) {
+            natives(flavor, lib, &mut normalized, native)?;
+        }
         if keys.insert(key) {
             libs.push(normalized);
         }
     }
-    for lib in vanilla["libraries"]
-        .as_array()
-        .context("Vanilla kütüphaneleri eksik")?
-    {
+    for lib in vanilla_libs {
         let name = lib["name"]
             .as_str()
             .context("Vanilla kütüphane adı eksik")?;
@@ -311,6 +368,25 @@ pub fn prepare(
 ) -> Result<Value> {
     prepare_for(&FABRIC, root, profile, vanilla, cancel)
 }
+/// Özeti olmayan indirme için depodaki "<url>.sha1" okunur.
+fn fill_sha1(flavor: &Flavor, client: &Client, data: &mut Value) -> Result<()> {
+    if !data["sha1"].is_null() {
+        return Ok(());
+    }
+    let url = format!("{}.sha1", data["url"].as_str().context("Fabric indirme adresi eksik")?);
+    if !approved_for(flavor, &url) {
+        bail!("Fabric özet adresi reddedildi.");
+    }
+    let response = client.get(&url).send()?.error_for_status()?;
+    let mut bytes = vec![];
+    response.take(513).read_to_end(&mut bytes)?;
+    if bytes.len() > 512 {
+        bail!("Fabric özet dosyası çok büyük.");
+    }
+    let text = std::str::from_utf8(&bytes)?;
+    data["sha1"] = json!(sha1(text.split_whitespace().next().unwrap_or(""))?);
+    Ok(())
+}
 pub fn prepare_for(
     flavor: &'static Flavor,
     root: &Path,
@@ -335,20 +411,11 @@ pub fn prepare_for(
         if lib["patronlauncher_fabric"] != true {
             continue;
         }
-        let data = &mut lib["downloads"]["artifact"];
-        if data["sha1"].is_null() {
-            let url = format!("{}.sha1", data["url"].as_str().unwrap());
-            if !approved_for(flavor, &url) {
-                bail!("Fabric özet adresi reddedildi.");
-            }
-            let response = client.get(&url).send()?.error_for_status()?;
-            let mut bytes = vec![];
-            response.take(513).read_to_end(&mut bytes)?;
-            if bytes.len() > 512 {
-                bail!("Fabric özet dosyası çok büyük.");
-            }
-            let text = std::str::from_utf8(&bytes)?;
-            data["sha1"] = json!(sha1(text.split_whitespace().next().unwrap_or(""))?);
+        if lib["downloads"].get("artifact").is_some() {
+            fill_sha1(flavor, &client, &mut lib["downloads"]["artifact"])?;
+        }
+        if lib["downloads"]["classifiers"]["natives-windows"].is_object() {
+            fill_sha1(flavor, &client, &mut lib["downloads"]["classifiers"]["natives-windows"])?;
         }
         if let Some(raw_lib) = raw["libraries"]
             .as_array_mut()
@@ -356,7 +423,13 @@ pub fn prepare_for(
             .iter_mut()
             .find(|r| r["name"] == lib["name"])
         {
-            raw_lib["sha1"] = lib["downloads"]["artifact"]["sha1"].clone();
+            if let Some(hash) = lib["downloads"].get("artifact").map(|a| a["sha1"].clone()) {
+                raw_lib["sha1"] = hash;
+            }
+            let natives = &lib["downloads"]["classifiers"]["natives-windows"]["sha1"];
+            if natives.is_string() {
+                raw_lib[NATIVES_SHA1] = natives.clone();
+            }
         }
     }
     let id = raw["id"].as_str().unwrap();
@@ -401,6 +474,38 @@ mod tests {
             merged["libraries"][0]["downloads"]["artifact"]["path"],
             "org/ow2/asm/asm/9.8/asm-9.8.jar"
         );
+    }
+    #[test]
+    fn old_minecraft_versions_use_legacy_fabric() {
+        assert_eq!(fabric_for("1.8.9").name, "Legacy Fabric");
+        assert_eq!(fabric_for("1.12.2").name, "Legacy Fabric");
+        assert_eq!(fabric_for("1.13.2").name, "Legacy Fabric");
+        assert_eq!(fabric_for("1.14.4").name, "Fabric");
+        assert_eq!(fabric_for("1.21.11").name, "Fabric");
+        assert_eq!(fabric_for("26.3").name, "Fabric");
+        assert!(approved_any("https://repo.legacyfabric.net/legacyfabric/org/lwjgl/lwjgl/lwjgl/2.9.4/lwjgl-2.9.4.jar"));
+    }
+    #[test]
+    fn replaced_native_library_keeps_its_windows_natives() {
+        let vanilla = json!({"id":"1.8.9","arguments":{"jvm":[],"game":[]},"libraries":[
+            {"name":"org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209","natives":{"windows":"natives-windows"},
+             "extract":{"exclude":["META-INF/"]},"downloads":{"classifiers":{"natives-windows":{"url":"https://libraries.minecraft.net/x.jar"}}}},
+            {"name":"com.google.code.gson:gson:2.2.4","downloads":{"artifact":{"url":"https://libraries.minecraft.net/gson.jar"}}}]});
+        let child = json!({"id":"fabric-loader-0.20.1-1.8.9","inheritsFrom":"1.8.9",
+            "mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient","libraries":[
+            {"name":"org.lwjgl.lwjgl:lwjgl-platform:2.9.4+legacyfabric.18","url":"https://maven.legacyfabric.net/"}]});
+        let merged = merge_for(&LEGACY_FABRIC, &vanilla, &child, "1.8.9").unwrap();
+        let libs = merged["libraries"].as_array().unwrap();
+        assert_eq!(libs.len(), 2);
+        let lwjgl = &libs[0];
+        assert_eq!(lwjgl["natives"]["windows"], "natives-windows");
+        assert_eq!(lwjgl["extract"]["exclude"], json!(["META-INF/"]));
+        assert_eq!(
+            lwjgl["downloads"]["classifiers"]["natives-windows"]["url"],
+            "https://maven.legacyfabric.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.18/lwjgl-platform-2.9.4+legacyfabric.18-natives-windows.jar"
+        );
+        assert!(lwjgl["downloads"].get("artifact").is_none());
+        assert!(libs[1]["natives"].is_null());
     }
     #[test]
     fn rejects_wrong_inheritance_and_malformed_arguments() {

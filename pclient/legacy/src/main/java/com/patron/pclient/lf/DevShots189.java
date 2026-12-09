@@ -67,7 +67,11 @@ public final class DevShots189 {
 	public static boolean active() { return DIR != null; }
 
 	private static void shot(MinecraftClient mc, String name) {
+		//#if MC >= 1.12
+		//$ ScreenshotUtils.method_12154(new File(DIR), name + ".png", mc.width, mc.height, mc.getFramebuffer());
+		//#else
 		ScreenshotUtils.saveScreenshot(new File(DIR), name + ".png", mc.width, mc.height, mc.getFramebuffer());
+		//#endif
 		PClientLegacy.LOG.info("devshot " + name + " -> " + (mc.currentScreen == null ? "oyun" : mc.currentScreen instanceof HostScreen189
 			? ((HostScreen189) mc.currentScreen).screen().getClass().getSimpleName() : mc.currentScreen.getClass().getSimpleName()));
 	}

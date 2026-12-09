@@ -171,7 +171,11 @@ public final class Gfx189 implements Gfx {
 		GlStateManager.pushMatrix();
 		GlStateManager.enableRescaleNormal();
 		DiffuseLighting.enable();
+		//#if MC >= 1.12
+		//$ mc().getItemRenderer().method_12461((ItemStack) stack, x, y);
+		//#else
 		mc().getItemRenderer().renderInGuiWithOverrides((ItemStack) stack, x, y);
+		//#endif
 		DiffuseLighting.disable();
 		GlStateManager.disableRescaleNormal();
 		GlStateManager.disableDepthTest();

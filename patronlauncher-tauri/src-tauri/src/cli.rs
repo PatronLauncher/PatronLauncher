@@ -7,7 +7,8 @@ enum Mode {
     SmokeLaunch(String),
     SmokeLaunchFabric(String, Option<String>),
     /// Launcher'ın PClient profiliyle aynı kurulumu (Fabric + gömülü PClient jar) başlatır.
-    SmokePClient,
+    /// İsteğe bağlı Minecraft sürümü (yoksa varsayılan PClient sürümü).
+    SmokePClient(Option<String>),
     /// Başka yükleyiciyle başlatır veya yalnızca kurar (ağ ve Java gerektirir).
     SmokeLoader {
         mc: String,
@@ -57,7 +58,13 @@ fn parse(args: &[String]) -> Result<Option<Mode>> {
                 install_only: args[0] == "--smoke-install",
             }))
         }
-        "--smoke-pclient" if args.len() == 1 => Ok(Some(Mode::SmokePClient)),
+        "--smoke-pclient" if args.len() <= 2 => {
+            let mc = args.get(1).cloned();
+            if let Some(v) = &mc {
+                crate::fabric::identifier(v)?;
+            }
+            Ok(Some(Mode::SmokePClient(mc)))
+        }
         "--smoke-launch" => {
             if args.len() < 2 {
                 bail!("Minecraft sürümünü belirtin.");
@@ -93,7 +100,7 @@ pub fn run(args: &[String]) -> Result<bool> {
     let root = model::data_root();
     crate::migration::ensure_for_root(&root)?;
     let _lock = crate::core::lock::acquire(&root)?;
-    let fabric = matches!(&mode, Mode::SmokeLaunchFabric(..) | Mode::SmokePClient);
+    let fabric = matches!(&mode, Mode::SmokeLaunchFabric(..) | Mode::SmokePClient(_));
     let requested_loader = match &mode {
         Mode::SmokeLaunchFabric(_, v) => v.clone(),
         _ => None,
@@ -137,10 +144,10 @@ pub fn run(args: &[String]) -> Result<bool> {
                 runtime::install(&root, major, &AtomicBool::new(false), |s| println!("{s}"))?;
             println!("Java hazır: {}", path.display());
         }
-        Mode::SmokeLaunch(_) | Mode::SmokeLaunchFabric(..) | Mode::SmokePClient => {
-            let pclient = matches!(&mode, Mode::SmokePClient);
+        Mode::SmokeLaunch(_) | Mode::SmokeLaunchFabric(..) | Mode::SmokePClient(_) => {
+            let pclient = matches!(&mode, Mode::SmokePClient(_));
             let version_id = match &mode {
-                Mode::SmokeLaunch(v) | Mode::SmokeLaunchFabric(v, _) => v.clone(),
+                Mode::SmokeLaunch(v) | Mode::SmokeLaunchFabric(v, _) | Mode::SmokePClient(Some(v)) => v.clone(),
                 _ => crate::pclient::MINECRAFT.to_string(),
             };
             let version = game::versions(&root)?
@@ -160,7 +167,8 @@ pub fn run(args: &[String]) -> Result<bool> {
                     model::Loader::Vanilla
                 },
                 loader_version: if fabric {
-                    Some(crate::fabric::resolve(
+                    Some(crate::fabric::resolve_for(
+                        crate::fabric::fabric_for(&version.id),
                         &version.id,
                         requested_loader.as_deref(),
                     )?)
@@ -170,6 +178,7 @@ pub fn run(args: &[String]) -> Result<bool> {
             };
             if pclient {
                 // Launcher'daki PClient başlatmasıyla aynı gizli profil ve klasör.
+                crate::pclient::select(&root, &version.id)?;
                 profile = crate::pclient::prepare(&root)?;
             }
             let state = model::State {
@@ -196,8 +205,13 @@ mod tests {
     fn cli_flags_parse_without_initializing_a_webview() {
         use super::*;
         assert_eq!(parse(&[]).unwrap(), None);
-        assert_eq!(parse(&["--smoke-pclient".into()]).unwrap(), Some(Mode::SmokePClient));
-        assert!(parse(&["--smoke-pclient".into(), "x".into()]).is_err());
+        assert_eq!(parse(&["--smoke-pclient".into()]).unwrap(), Some(Mode::SmokePClient(None)));
+        assert_eq!(
+            parse(&["--smoke-pclient".into(), "1.8.9".into()]).unwrap(),
+            Some(Mode::SmokePClient(Some("1.8.9".into())))
+        );
+        assert!(parse(&["--smoke-pclient".into(), "../x".into()]).is_err());
+        assert!(parse(&["--smoke-pclient".into(), "a".into(), "b".into()]).is_err());
         assert_eq!(
             parse(&["--install-java".into(), "21".into()]).unwrap(),
             Some(Mode::InstallJava(21))

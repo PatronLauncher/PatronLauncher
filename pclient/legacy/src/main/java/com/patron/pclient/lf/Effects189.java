@@ -20,6 +20,10 @@ final class Effects189 {
 
 	/** Etkinin çekirdekteki adı ("minecraft:speed"). */
 	static synchronized String name(StatusEffect effect) {
+		//#if MC >= 1.12
+		//$ Identifier id = StatusEffect.REGISTRY.getIdentifier(effect);
+		//$ return id != null ? id.getNamespace() + ":" + id.getPath() : "minecraft:effect_" + StatusEffect.getIndex(effect);
+		//#else
 		if (names == null) {
 			names = new HashMap<>();
 			for (Identifier id : StatusEffect.method_10923()) {
@@ -29,5 +33,6 @@ final class Effects189 {
 		}
 		String name = names.get(effect.id);
 		return name != null ? name : "minecraft:effect_" + effect.id;
+		//#endif
 	}
 }

@@ -156,9 +156,13 @@ pub struct App {
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
     let account = state.account()?;
+    let minecraft = crate::pclient::selected(root).minecraft;
+    if !crate::pclient::warm_supported(minecraft) {
+        return None;
+    }
     Some(crate::warm::Key {
         account: Some(account.id),
-        minecraft: crate::pclient::selected(root).minecraft.into(),
+        minecraft: minecraft.into(),
         memory_mb: state.memory_mb,
         java_path: state.java_path.clone(),
         inputs: crate::pclient::inputs_fingerprint(root),
@@ -1873,7 +1877,7 @@ impl App {
                 };
                 let java = game::java_major(&self.root, &mc);
                 let java = if matches!(target, crate::crash::Target::Pclient { .. }) {
-                    crate::pclient::java_major(crate::pclient::PROFILE_ID, java)
+                    crate::pclient::java_major(crate::pclient::PROFILE_ID, &mc, java)
                 } else {
                     java
                 };

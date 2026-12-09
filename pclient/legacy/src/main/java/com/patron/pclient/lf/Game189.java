@@ -57,7 +57,11 @@ import java.util.stream.Collectors;
 public final class Game189 implements Game {
 	private static MinecraftClient mc() { return MinecraftClient.getInstance(); }
 
+	//#if MC >= 1.12
+	//$ @Override public String minecraftVersion() { return "1.12.2"; }
+	//#else
 	@Override public String minecraftVersion() { return "1.8.9"; }
+	//#endif
 	@Override public Path gameDir() { return mc().runDirectory.toPath(); }
 	@Override public String languageCode() { return mc().options.language.toLowerCase(Locale.ROOT); }
 	@Override public String clipboard() { return Screen.getClipboard(); }
@@ -124,7 +128,11 @@ public final class Game189 implements Game {
 	@Override public String dimension() {
 		ClientWorld w = mc().world;
 		if (w == null) return "";
+		//#if MC >= 1.12
+		//$ int type = w.dimension.getDimensionType().getId();
+		//#else
 		int type = w.dimension.getType();
+		//#endif
 		return type == -1 ? "minecraft:the_nether" : type == 1 ? "minecraft:the_end" : "minecraft:overworld";
 	}
 
@@ -166,7 +174,11 @@ public final class Game189 implements Game {
 	}
 
 	@Override public void playChime(float pitch, float volume) {
+		//#if MC >= 1.12
+		//$ mc().getSoundManager().play(PositionedSoundInstance.method_12521(net.minecraft.sound.Sounds.BLOCK_NOTE_HARP, pitch));
+		//#else
 		mc().getSoundManager().play(PositionedSoundInstance.master(new Identifier("note.harp"), pitch));
+		//#endif
 	}
 
 	@Override public void grabMouse() { mc().closeScreen(); }
@@ -194,7 +206,11 @@ public final class Game189 implements Game {
 				Path saves = gameDir().resolve("saves");
 				for (LevelSummary w : list) {
 					Path icon = saves.resolve(w.getFileName()).resolve("icon.png");
+					//#if MC >= 1.12
+					//$ String mode = w.method_261() == null ? "survival" : w.method_261().getGameModeName();
+					//#else
 					String mode = w.getGameMode() == null ? "survival" : w.getGameMode().getName();
+					//#endif
 					out.add(new WorldInfo(w.getFileName(), w.getDisplayName(), w.getLastPlayed(), w.isHardcore(), w.cheatsEnabled(), false,
 						true, true, gameModeName(mode), "", "", Files.isRegularFile(icon) ? icon : null));
 				}

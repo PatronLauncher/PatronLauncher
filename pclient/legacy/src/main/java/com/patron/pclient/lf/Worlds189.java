@@ -54,7 +54,11 @@ final class Worlds189 {
 			return false;
 		}
 		boolean hardcore = "hardcore".equals(w.mode);
+		//#if MC >= 1.12
+		//$ net.minecraft.world.GameMode mode = net.minecraft.world.GameMode.setGameModeWithString("creative".equals(w.mode) ? "creative" : "survival");
+		//#else
 		LevelInfo.GameMode mode = LevelInfo.GameMode.byName("creative".equals(w.mode) ? "creative" : "survival");
+		//#endif
 		LevelInfo info = new LevelInfo(seed(w.seed), mode, w.structures, hardcore, type(w.type));
 		if (w.cheats && !hardcore) info.enableCommands();
 		if (w.bonusChest && !hardcore) info.setBonusChest();

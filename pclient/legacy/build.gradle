@@ -22,10 +22,21 @@ dependencies {
 	compileOnly 'com.google.code.gson:gson:2.2.4'
 }
 
-sourceSets.main {
-	java.srcDir '../core/src/main/java'
-	resources.srcDir '../core/src/main/resources'
+// Uyarlama kaynağı 1.8.9 için yazılır; diğer sürümlerin farkları //#if MC ... blokları ile (bkz. VersionedSource).
+def versioned = layout.buildDirectory.dir('versioned')
+def preprocess = tasks.register('preprocessVersioned', com.patron.gradle.PreprocessTask) {
+	source = file('src/main')
+	minecraft = mc
+	defaultMinecraft = '1.8.9'
+	output = versioned
+	renames = [:]
 }
+sourceSets.main {
+	java.srcDirs = [versioned.map { new File(it.asFile, 'java') }, '../core/src/main/java']
+	resources.srcDirs = [versioned.map { new File(it.asFile, 'resources') }, '../core/src/main/resources']
+}
+tasks.named('compileJava') { dependsOn preprocess }
+tasks.named('processResources') { dependsOn preprocess }
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 8

@@ -33,8 +33,15 @@ public abstract class InGameHudMixin {
 	}
 
 	/** Özel nişangah açıkken oyunun nişangahı çizilmez. */
+	//#if MC >= 1.12
+	//$ @Inject(method = "method_12164", at = @At("HEAD"), cancellable = true)
+	//$ private void pclient$crosshair(float tickDelta, net.minecraft.client.util.Window window, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+	//$ 	if (Hooks.customCrosshair()) ci.cancel();
+	//$ }
+	//#else
 	@Inject(method = "showCrosshair", at = @At("HEAD"), cancellable = true)
 	private void pclient$crosshair(CallbackInfoReturnable<Boolean> cir) {
 		if (Hooks.customCrosshair()) cir.setReturnValue(false);
 	}
+	//#endif
 }

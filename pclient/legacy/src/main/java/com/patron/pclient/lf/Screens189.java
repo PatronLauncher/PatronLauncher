@@ -61,6 +61,10 @@ public final class Screens189 implements Screens {
 	}
 
 	@Override public void playClick() {
+		//#if MC >= 1.12
+		//$ mc().getSoundManager().play(PositionedSoundInstance.method_12521(net.minecraft.sound.Sounds.UI_BUTTON_CLICK, 1.0F));
+		//#else
 		mc().getSoundManager().play(PositionedSoundInstance.master(new Identifier("gui.button.press"), 1.0F));
+		//#endif
 	}
 }

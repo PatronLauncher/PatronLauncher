@@ -82,7 +82,7 @@ fn expected(root: &Path, c: &Combination, v: &Version) -> Result<Vec<File>> {
     if net::digest_file(&net::safe_join(root, &metadata)?, false)? != v.sha1 {
         bail!("Sürüm JSON bütünlüğü bozuk.")
     }
-    let mut meta: Value = serde_json::from_slice(&bytes)?;
+    let mut meta = crate::game::modern_arguments(serde_json::from_slice(&bytes)?);
     if c.loader != Loader::Vanilla {
         let (path, raw) =
             crate::loaders::child(root, c.loader, &c.mc, c.loader_version.as_deref().unwrap_or(""))?;

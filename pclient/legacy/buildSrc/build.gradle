@@ -1,0 +1,8 @@
+// Ana derlemenin sürüm koşullu kaynak ön işlemcisi (pclient/buildSrc) burada da derlenir; ayrı derleme olduğu için paylaşılamaz.
+plugins { id 'java' }
+
+dependencies { implementation gradleApi() }
+
+sourceSets.main.java.srcDirs = ['../../buildSrc/src/main/java']
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 17; it.options.encoding = 'UTF-8' }

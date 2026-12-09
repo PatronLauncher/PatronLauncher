@@ -53,6 +53,8 @@ try {
     $pclient121 = @('1.21.11', '1.21.8', '1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.17.1', '1.16.5', '1.14.4')
     # fabric katmanından (26.3 varsayılan) -Pmc ile derlenen diğer 26.x sürümleri.
     $pclient26 = @('26.2', '26.1.2')
+    # Legacy Fabric ile ayrı derleme (pclient/legacy, Java 8 hedefli).
+    $pclientLegacy = @('1.12.2', '1.8.9')
     if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
         # JAVA_HOME geçerli bir JDK'yı göstermiyorsa (ör. sonu \bin) yalnızca bu işlem için düzeltilir.
         $validHome = $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/javac.exe') -PathType Leaf)
@@ -71,6 +73,10 @@ try {
                 Invoke-Native $gradle @(':fabric-1.21:build', "-Pmc=$mc", '--console=plain', '-q')
                 if ($LASTEXITCODE -ne 0) { throw "PClient $mc derlemesi başarısız: $LASTEXITCODE" }
             }
+            foreach ($mc in $pclientLegacy) {
+                Invoke-Native $gradle @('-p', 'legacy', 'build', "-Pmc=$mc", '--console=plain', '-q')
+                if ($LASTEXITCODE -ne 0) { throw "PClient $mc derlemesi başarısız: $LASTEXITCODE" }
+            }
         } finally { Pop-Location }
         # Her Minecraft sürümünün kendi jar'ı: 26.3 → resources/pclient/PClient.jar, 1.21.x → resources/pclient/<sürüm>/.
         $jars = @(@{ Libs = 'fabric/build/libs'; Target = $pclientJar })
@@ -79,6 +85,9 @@ try {
         }
         foreach ($mc in $pclient121) {
             $jars += @{ Libs = "fabric-1.21/build/$mc/libs"; Target = (Join-Path $appRoot "src-tauri/resources/pclient/$mc/PClient.jar") }
+        }
+        foreach ($mc in $pclientLegacy) {
+            $jars += @{ Libs = "legacy/build/$mc/libs"; Target = (Join-Path $appRoot "src-tauri/resources/pclient/$mc/PClient.jar") }
         }
         foreach ($jar in $jars) {
             $built = Get-ChildItem -LiteralPath (Join-Path $pclientRoot $jar.Libs) -Filter 'PClient-*.jar' |

@@ -33,7 +33,11 @@ public abstract class MinecraftClientMixin {
 	private Screen pclient$replace(Screen screen) { return VanillaMenus189.replace(screen); }
 
 	/** Yakınlaştırırken tekerlek oranı değiştirir, eşya seçimi değişmez. */
+	//#if MC >= 1.12
+	//$ @Redirect(method = "tickMouse", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
+	//#else
 	@Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
+	//#endif
 	private void pclient$scroll(PlayerInventory inventory, int amount) {
 		if (!Hooks.zoomScroll(Math.signum(amount))) inventory.scrollInHotbar(amount);
 	}

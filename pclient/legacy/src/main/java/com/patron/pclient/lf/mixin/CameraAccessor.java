@@ -14,4 +14,10 @@ public interface CameraAccessor {
 
 	@Accessor("PROJECTION_MATRIX")
 	static FloatBuffer pclient$projectionMatrix() { throw new AssertionError(); }
+	//#if MC >= 1.12
+
+	//$ /** Kameranın oyuncu gözüne göre konumu (1.8.9'da Camera.getPosition() herkese açık). */
+	//$ @Accessor("position")
+	//$ static net.minecraft.util.math.Vec3d pclient$position() { throw new AssertionError(); }
+	//#endif
 }

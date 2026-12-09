@@ -39,9 +39,12 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.17.1", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.16.5", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.14.4", loader: FABRIC_LOADER, ready: true },
+    // Legacy Fabric (pclient/legacy): Fabric profili bu sürümlerde Legacy Fabric'ten kurulur (fabric::fabric_for).
+    Release { minecraft: "1.12.2", loader: FABRIC_LOADER, ready: true },
+    Release { minecraft: "1.8.9", loader: FABRIC_LOADER, ready: true },
 ];
 /// Sodium ve Lithium'un hiç yayımlanmadığı sürümler: performans modları sorulmaz, oyun içi öneri gösterilmez.
-const NO_PERFORMANCE: &[&str] = &["1.14.4"];
+const NO_PERFORMANCE: &[&str] = &["1.14.4", "1.12.2", "1.8.9"];
 
 fn performance_available(minecraft: &str) -> bool {
     !NO_PERFORMANCE.contains(&minecraft)
@@ -52,8 +55,16 @@ pub const PROFILE_NAME: &str = "PClient";
 pub const FABRIC_LOADER: &str = "0.20.1";
 /// PClient'in eski sürümleri (1.16.5, 1.14.4) Java 8 yerine Java 17 ile açılır: mod Java 16+ sözdizimiyle derlenir
 /// (kullanıcı kararı 2026-12-07). İstisna yalnızca PClient profili içindir; diğer profiller sürümün istediği Java'yı alır.
-pub fn java_major(profile: Uuid, wanted: u32) -> u32 {
-    if profile == PROFILE_ID && wanted < 16 { 17 } else { wanted }
+/// Legacy Fabric sürümleri (1.8.9, 1.12.2) Java 8'de kalır: PClient Java 8 için derlenir, LWJGL 2 yeni Java'larda bozulur.
+pub fn java_major(profile: Uuid, minecraft: &str, wanted: u32) -> u32 {
+    if profile == PROFILE_ID && wanted < 16 && !LEGACY_FABRIC_RELEASES.contains(&minecraft) { 17 } else { wanted }
+}
+/// Legacy Fabric ile açılan PClient sürümleri (pclient/legacy).
+const LEGACY_FABRIC_RELEASES: &[&str] = &["1.8.9", "1.12.2"];
+/// Hazır bekleyen oyun (gizli pencereyle önceden açma) yalnızca pencereyi gizleyebilen sürümlerde: LWJGL 2 kullanan
+/// Legacy Fabric sürümlerinde pencere gizlenemez, oyun launcher açılır açılmaz görünürdü.
+pub fn warm_supported(minecraft: &str) -> bool {
+    !LEGACY_FABRIC_RELEASES.contains(&minecraft)
 }
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
@@ -72,6 +83,8 @@ const JAR_1_18_2: &[u8] = include_bytes!("../resources/pclient/1.18.2/PClient.ja
 const JAR_1_17_1: &[u8] = include_bytes!("../resources/pclient/1.17.1/PClient.jar");
 const JAR_1_16_5: &[u8] = include_bytes!("../resources/pclient/1.16.5/PClient.jar");
 const JAR_1_14_4: &[u8] = include_bytes!("../resources/pclient/1.14.4/PClient.jar");
+const JAR_1_12_2: &[u8] = include_bytes!("../resources/pclient/1.12.2/PClient.jar");
+const JAR_1_8_9: &[u8] = include_bytes!("../resources/pclient/1.8.9/PClient.jar");
 const JAR_NAME: &str = "PClient.jar";
 
 /// Minecraft sürümü için derlenmiş PClient; o sürüm için PClient yoksa None.
@@ -91,6 +104,8 @@ fn jar_for(minecraft: &str) -> Option<&'static [u8]> {
         "1.17.1" => Some(JAR_1_17_1),
         "1.16.5" => Some(JAR_1_16_5),
         "1.14.4" => Some(JAR_1_14_4),
+        "1.12.2" => Some(JAR_1_12_2),
+        "1.8.9" => Some(JAR_1_8_9),
         _ => None,
     }
 }
@@ -893,7 +908,9 @@ mod tests {
         assert_eq!(minecraft_range(jar_for("1.17.1").unwrap()), "~1.17.1");
         assert_eq!(minecraft_range(jar_for("1.16.5").unwrap()), "~1.16.5");
         assert_eq!(minecraft_range(jar_for("1.14.4").unwrap()), "~1.14.4");
-        assert!(jar_for("1.12.2").is_none());
+        assert_eq!(minecraft_range(jar_for("1.12.2").unwrap()), "~1.12.2");
+        assert_eq!(minecraft_range(jar_for("1.8.9").unwrap()), "~1.8.9");
+        assert!(jar_for("1.7.10").is_none());
         for r in RELEASES {
             assert_eq!(r.ready, jar_for(r.minecraft).is_some(), "{}", r.minecraft);
         }
@@ -957,7 +974,7 @@ mod tests {
         assert_eq!(releases(&root)[0].performance, Some("declined"));
         assert!(!dir.exists());
         assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
-        assert!(decline_performance(&root, "1.12.2").is_err());
+        assert!(decline_performance(&root, "1.7.10").is_err());
 
         hide_performance_notice(&root, true).unwrap();
         assert!(performance_notice_hidden(&root));
@@ -1102,24 +1119,34 @@ mod tests {
     #[test]
     fn old_pclient_versions_run_on_java_17() {
         // Java 8 isteyen eski sürümler PClient profilinde Java 17 ile açılır; 1.17.1 (16) ve yeniler olduğu gibi.
-        assert_eq!(java_major(PROFILE_ID, 8), 17);
-        assert_eq!(java_major(PROFILE_ID, 16), 16);
-        assert_eq!(java_major(PROFILE_ID, 21), 21);
-        assert_eq!(java_major(Uuid::nil(), 8), 8);
+        assert_eq!(java_major(PROFILE_ID, "1.16.5", 8), 17);
+        assert_eq!(java_major(PROFILE_ID, "1.17.1", 16), 16);
+        assert_eq!(java_major(PROFILE_ID, "1.21.11", 21), 21);
+        assert_eq!(java_major(Uuid::nil(), "1.16.5", 8), 8);
+        assert_eq!(java_major(PROFILE_ID, "1.8.9", 8), 8);
+        assert_eq!(java_major(PROFILE_ID, "1.12.2", 8), 8);
+    }
+
+    #[test]
+    fn legacy_fabric_versions_are_never_pre_started() {
+        assert!(!warm_supported("1.8.9"));
+        assert!(!warm_supported("1.12.2"));
+        assert!(warm_supported("1.14.4"));
+        assert!(warm_supported(MINECRAFT));
     }
 
     #[test]
     fn only_ready_releases_can_be_selected() {
         let root = temp();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
-        assert!(select(&root, "1.12.2").is_err());
+        assert!(select(&root, "1.7.10").is_err());
         assert!(select(&root, "9.9").is_err());
         select(&root, MINECRAFT).unwrap();
         let list = releases(&root);
         assert_eq!(list.iter().filter(|r| r.selected).count(), 1);
         assert!(list.iter().all(|r| !r.installed));
         // Elle bozulmuş bir kayıt varsayılana döner.
-        write(&root, &Stored { minecraft: Some("1.12.2".into()), ..Default::default() }).unwrap();
+        write(&root, &Stored { minecraft: Some("1.7.10".into()), ..Default::default() }).unwrap();
         assert_eq!(selected(&root).minecraft, MINECRAFT);
         fs::remove_dir_all(root).unwrap();
     }

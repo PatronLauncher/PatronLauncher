@@ -30,12 +30,21 @@ final class Player189 implements PlayerView {
 
 	/** 1.8.9'da boş yuva null'dur. */
 	static ItemInfo item(ItemStack s) {
+		//#if MC >= 1.12
+		//$ if (s == null || s.isEmpty()) return EMPTY;
+		//$ return new ItemInfo(s, false, s.isDamageable(), s.getMaxDamage(), s.getDamage(), s.getCount(), s.hasCustomName() ? s.getCustomName() : null);
+		//#else
 		if (s == null || s.getItem() == null) return EMPTY;
 		return new ItemInfo(s, false, s.isDamageable(), s.getMaxDamage(), s.getDamage(), s.count, s.getCustomName());
+		//#endif
 	}
 
 	static EffectInfo effect(StatusEffectInstance e) {
+		//#if MC >= 1.12
+		//$ StatusEffect type = e.getStatusEffect();
+		//#else
 		StatusEffect type = StatusEffect.STATUS_EFFECTS[e.getEffectId()];
+		//#endif
 		String name = type == null ? e.getTranslationKey() : I18n.translate(type.getTranslationKey());
 		return new EffectInfo(type == null ? "minecraft:unknown" : Effects189.name(type), name, e.getAmplifier(), e.getDuration(), false);
 	}
@@ -56,8 +65,15 @@ final class Player189 implements PlayerView {
 	@Override public String biome() {
 		World level = MinecraftClient.getInstance().world;
 		if (level == null) return "minecraft:plains";
+		//#if MC >= 1.12
+		//$ net.minecraft.world.biome.Biome b = level.getBiome(pos());
+		//$ String name = b.getName();
+		//$ net.minecraft.util.Identifier key = net.minecraft.world.biome.Biome.REGISTRY.getIdentifier(b);
+		//$ String id = key != null ? key.toString() : "minecraft:" + name.toLowerCase(Locale.ROOT).replace(' ', '_');
+		//#else
 		String name = level.getBiome(pos()).name;
 		String id = "minecraft:" + name.toLowerCase(Locale.ROOT).replace(' ', '_');
+		//#endif
 		BIOME_NAMES.put("biome." + id.replace(':', '.'), name);
 		return id;
 	}
@@ -88,15 +104,24 @@ final class Player189 implements PlayerView {
 	/** Zırh yuvaları: 0 ayak, 1 bacak, 2 göğüs, 3 kafa. */
 	@Override public ItemInfo slot(String slot) {
 		int i = slot.equals("head") ? 3 : slot.equals("chest") ? 2 : slot.equals("legs") ? 1 : 0;
+		//#if MC >= 1.12
+		//$ return item(p.inventory.getArmor(i));
+		//#else
 		return item(p.getArmorSlot(i));
+		//#endif
 	}
 
 	/** Modern sıra: ana el, ikinci el (1.8.9'da yok), ayak, bacak, göğüs, kafa. */
 	@Override public List<ItemInfo> equipment() {
 		List<ItemInfo> out = new ArrayList<>();
 		out.add(mainHand());
+		//#if MC >= 1.12
+		//$ out.add(item(p.getOffHandStack()));
+		//$ for (int i = 0; i < 4; i++) out.add(item(p.inventory.getArmor(i)));
+		//#else
 		out.add(EMPTY);
 		for (int i = 0; i < 4; i++) out.add(item(p.getArmorSlot(i)));
+		//#endif
 		return out;
 	}
 
@@ -107,7 +132,11 @@ final class Player189 implements PlayerView {
 	}
 
 	@Override public VehicleInfo vehicle() {
+		//#if MC >= 1.12
+		//$ Entity v = p.getVehicle();
+		//#else
 		Entity v = p.vehicle;
+		//#endif
 		if (v == null) return null;
 		boolean living = v instanceof LivingEntity;
 		LivingEntity l = living ? (LivingEntity) v : null;

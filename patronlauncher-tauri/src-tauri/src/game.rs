@@ -65,7 +65,13 @@ fn server_event(line: &str) -> Option<String> {
     Some(format!("{SERVER_CONNECT_STATUS}{host}:{port}"))
 }
 
+/// 1.13 öncesinden yalnızca PClient'ın da desteklediği PvP sürümleri listelenir.
+const LEGACY_RELEASES: &[&str] = &["1.8.9", "1.12.2"];
+
 fn supported(id: &str) -> bool {
+    if LEGACY_RELEASES.contains(&id) {
+        return true;
+    }
     if let Some(rest) = id.strip_prefix("1.") {
         rest.split('.')
             .next()
@@ -285,6 +291,31 @@ fn memory_args(memory_mb: u32) -> Vec<String> {
     args
 }
 
+/// 1.13 öncesi sürüm tanımlarında "arguments" yerine tek satırlık "minecraftArguments" bulunur. Yükleyicilerle
+/// birleştirme ve başlatma tek biçimle çalışsın diye resmi başlatıcının eski sürümlere verdiği JVM argümanlarıyla
+/// birlikte yeni biçime çevrilir. Yeni biçimdeki tanımlar olduğu gibi kalır.
+pub(crate) fn modern_arguments(mut metadata: Value) -> Value {
+    if metadata.get("arguments").is_some() {
+        return metadata;
+    }
+    let Some(old) = metadata["minecraftArguments"].as_str() else {
+        return metadata;
+    };
+    let game: Vec<Value> = old.split_whitespace().map(|a| Value::String(a.into())).collect();
+    metadata["arguments"] = serde_json::json!({
+        "game": game,
+        "jvm": [
+            {"rules": [{"action": "allow", "os": {"name": "windows"}}],
+             "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"},
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+        ]
+    });
+    metadata
+}
 fn join_arguments(game_arguments: &Value, server: &ServerTarget) -> Vec<String> {
     if game_arguments.to_string().contains("quickPlayMultiplayer") {
         let target = match server.port {
@@ -348,7 +379,7 @@ fn run(
         false,
         &cancel,
     )?;
-    let vanilla: Value = serde_json::from_slice(&fs::read(metadata_path)?)?;
+    let vanilla = modern_arguments(serde_json::from_slice(&fs::read(metadata_path)?)?);
     let vanilla_major = vanilla["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32;
     // Forge/NeoForge/OptiFine kurulum adımları Java gerektirir; yalnızca o an istenir.
     let processor_java = || runtime::require(root, &state.java_path, vanilla_major);
@@ -371,6 +402,7 @@ fn run(
     let loader_client = crate::forge::client()?;
     let major = crate::pclient::java_major(
         profile.id,
+        &profile.version,
         metadata["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32,
     );
     let java = if download_only {
@@ -764,7 +796,7 @@ pub fn java_status(root: &Path, custom: &str, version: &Version, profile: Option
     net::download(&net::client()?, &version.url, &path, &version.sha1, false)?;
     let metadata: Value = serde_json::from_slice(&fs::read(path)?)?;
     let wanted = metadata["javaVersion"]["majorVersion"].as_u64().unwrap_or(8) as u32;
-    let major = profile.map_or(wanted, |id| crate::pclient::java_major(id, wanted));
+    let major = profile.map_or(wanted, |id| crate::pclient::java_major(id, &version.id, wanted));
     Ok(runtime::detect(root, custom, major))
 }
 
@@ -874,7 +906,21 @@ mod tests {
         assert!(supported("1.13"));
         assert!(supported("1.21.11"));
         assert!(supported("26.3"));
-        assert!(!supported("1.12.2"));
+        assert!(supported("1.12.2"));
+        assert!(supported("1.8.9"));
+        assert!(!supported("1.12.1"));
+        assert!(!supported("1.7.10"));
+    }
+    #[test]
+    fn old_version_arguments_become_the_modern_shape() {
+        let old = json!({"id":"1.8.9","minecraftArguments":"--username ${auth_player_name} --gameDir ${game_directory}"});
+        let modern = super::modern_arguments(old);
+        assert_eq!(modern["arguments"]["game"], json!(["--username", "${auth_player_name}", "--gameDir", "${game_directory}"]));
+        let jvm = modern["arguments"]["jvm"].as_array().unwrap();
+        assert!(jvm.contains(&json!("-Djava.library.path=${natives_directory}")));
+        assert_eq!(&jvm[jvm.len() - 2..], &[json!("-cp"), json!("${classpath}")]);
+        let new = json!({"arguments":{"game":["--demo"],"jvm":[]},"minecraftArguments":"--ignored"});
+        assert_eq!(super::modern_arguments(new.clone()), new);
     }
     #[test]
     fn join_arguments_follow_quick_play_support() {

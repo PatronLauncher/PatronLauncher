@@ -58,7 +58,7 @@ pub fn status(root: &Path, p: &Profile, versions: &[Version]) -> InstallStatus {
             return UpdateAvailable;
         }
     }
-    let Ok(mut meta) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(mut meta) = serde_json::from_slice::<serde_json::Value>(&bytes).map(crate::game::modern_arguments) else {
         return UpdateAvailable;
     };
     if meta["downloads"]["client"]["size"]

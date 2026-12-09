@@ -29,7 +29,11 @@ public final class World189 {
 	static double[] cameraPos() {
 		Entity e = mc().getCameraEntity();
 		if (e == null) return null;
+		//#if MC >= 1.12
+		//$ Vec3d off = CameraAccessor.pclient$position();
+		//#else
 		Vec3d off = net.minecraft.client.render.Camera.getPosition();
+		//#endif
 		return new double[] { lerp(e.prevTickX, e.x) + off.x, lerp(e.prevTickY, e.y) + e.getEyeHeight() + off.y, lerp(e.prevTickZ, e.z) + off.z };
 	}
 
@@ -65,7 +69,11 @@ public final class World189 {
 		List<int[]> out = new ArrayList<>();
 		for (TntEntity t : TNT) {
 			int[] at = project(lerp(t.prevTickX, t.x), lerp(t.prevTickY, t.y) + 1.2, lerp(t.prevTickZ, t.z), screenWidth, screenHeight);
+			//#if MC >= 1.12
+			//$ if (at != null) out.add(new int[] { at[0], at[1], t.getRemainingFuse() });
+			//#else
 			if (at != null) out.add(new int[] { at[0], at[1], t.fuseTimer });
+			//#endif
 		}
 		return out;
 	}
