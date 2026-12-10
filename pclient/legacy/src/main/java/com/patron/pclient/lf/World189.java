@@ -77,4 +77,58 @@ public final class World189 {
 		}
 		return out;
 	}
+
+	/** 1.8.9'da F3+G yoktur: chunk sınırları PClient tarafından çizilir (1.12.2'deki görüntüyle aynı renkler). */
+	public static boolean chunkBorders;
+
+	/** Dünya çiziminin içinde (kamera dönüşümü uygulanmış) çağrılır. */
+	public static void renderChunkBorders() {
+		Entity e = mc().getCameraEntity();
+		if (!chunkBorders || e == null || mc().world == null) return;
+		double cx = lerp(e.prevTickX, e.x), cy = lerp(e.prevTickY, e.y), cz = lerp(e.prevTickZ, e.z);
+		double x0 = (Math.floor(e.x / 16.0) * 16.0) - cx, z0 = (Math.floor(e.z / 16.0) * 16.0) - cz;
+		double bottom = -cy, top = 256.0 - cy;
+		// Varlıklardan hemen sonra ışık haritası ve gölgelendirme hâlâ açıktır (Minecraft bir sonraki adımda kapatır).
+		mc().gameRenderer.disableLightmap();
+		net.minecraft.client.render.DiffuseLighting.disable();
+		com.mojang.blaze3d.platform.GlStateManager.disableTexture();
+		com.mojang.blaze3d.platform.GlStateManager.disableBlend();
+		com.mojang.blaze3d.platform.GlStateManager.disableFog();
+		org.lwjgl.opengl.GL11.glLineWidth(1f);
+		org.lwjgl.opengl.GL11.glBegin(org.lwjgl.opengl.GL11.GL_LINES);
+		// Komşu parçaların köşeleri: kırmızı dikey çizgiler.
+		org.lwjgl.opengl.GL11.glColor4f(1f, 0f, 0f, 1f);
+		for (int i = -16; i <= 32; i += 16)
+			for (int j = -16; j <= 32; j += 16) {
+				org.lwjgl.opengl.GL11.glVertex3d(x0 + i, bottom, z0 + j);
+				org.lwjgl.opengl.GL11.glVertex3d(x0 + i, top, z0 + j);
+			}
+		// Bulunduğun parçanın kenarları: her 2 blokta sarı dikey, her 2 blokta sarı yatay, her 16 blokta mavi yatay.
+		org.lwjgl.opengl.GL11.glColor4f(1f, 1f, 0f, 1f);
+		for (int k = 2; k < 16; k += 2) {
+			line(x0 + k, bottom, z0, x0 + k, top, z0);
+			line(x0 + k, bottom, z0 + 16, x0 + k, top, z0 + 16);
+			line(x0, bottom, z0 + k, x0, top, z0 + k);
+			line(x0 + 16, bottom, z0 + k, x0 + 16, top, z0 + k);
+		}
+		for (int y = 0; y <= 256; y += 2) {
+			double ly = y - cy;
+			if (y % 16 == 0) org.lwjgl.opengl.GL11.glColor4f(0.25f, 0.25f, 1f, 1f);
+			else org.lwjgl.opengl.GL11.glColor4f(1f, 1f, 0f, 1f);
+			line(x0, ly, z0, x0 + 16, ly, z0);
+			line(x0 + 16, ly, z0, x0 + 16, ly, z0 + 16);
+			line(x0 + 16, ly, z0 + 16, x0, ly, z0 + 16);
+			line(x0, ly, z0 + 16, x0, ly, z0);
+		}
+		org.lwjgl.opengl.GL11.glEnd();
+		org.lwjgl.opengl.GL11.glColor4f(1f, 1f, 1f, 1f);
+		com.mojang.blaze3d.platform.GlStateManager.color(1f, 1f, 1f, 1f);
+		com.mojang.blaze3d.platform.GlStateManager.enableFog();
+		com.mojang.blaze3d.platform.GlStateManager.enableTexture();
+	}
+
+	private static void line(double x1, double y1, double z1, double x2, double y2, double z2) {
+		org.lwjgl.opengl.GL11.glVertex3d(x1, y1, z1);
+		org.lwjgl.opengl.GL11.glVertex3d(x2, y2, z2);
+	}
 }

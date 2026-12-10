@@ -46,6 +46,11 @@ public final class Textures189 implements Textures {
 		return tex;
 	}
 
+	/** PClient'ın kendi dokusu (1.8.9/1.12.2 mod dokularını kaynak olarak yüklemez; ilk istekte jar'dan yüklenir). */
+	public static Identifier bundledId(String path) {
+		return ((Tex) com.patron.pclient.platform.Platform.textures().asset(path)).id;
+	}
+
 	private static Tex vanilla(Identifier id) {
 		try (InputStream in = mc().getResourceManager().getResource(id).getInputStream()) {
 			BufferedImage image = ImageIO.read(in);

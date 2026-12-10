@@ -70,4 +70,28 @@ public abstract class GameRendererMixin {
 		float boost = Hooks.fullbright();
 		return boost > 0 ? Math.max(options.gamma, boost * 15f) : options.gamma;
 	}
+
+	/** Bulantı ve portal titreşimi (görüntünün eğilip dalgalanması) kapatılır; etki oyunda sürer. */
+	@Redirect(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;timeInPortal:F"))
+	private float pclient$nausea(net.minecraft.entity.player.ClientPlayerEntity player) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : player.timeInPortal;
+	}
+
+	@Redirect(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;lastTimeInPortal:F"))
+	private float pclient$nauseaLast(net.minecraft.entity.player.ClientPlayerEntity player) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : player.lastTimeInPortal;
+	}
+	//#if MC >= 1.12
+
+	//$ /** Ölümsüzlük totemi canlandırması. */
+	//$ @Inject(method = "method_13845", at = @At("HEAD"), cancellable = true)
+	//$ private void pclient$totem(int x, int y, float tickDelta, CallbackInfo ci) {
+	//$ 	if (com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideTotem()) ci.cancel();
+	//$ }
+	//#else
+
+	/** 1.8.9'da F3+G yok: chunk sınırları varlıklardan sonra çizilir. */
+	@Inject(method = "renderWorld(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;renderEntities(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/CameraView;F)V", shift = At.Shift.AFTER))
+	private void pclient$chunkBorders(int pass, float tickDelta, long limit, CallbackInfo ci) { World189.renderChunkBorders(); }
+	//#endif
 }

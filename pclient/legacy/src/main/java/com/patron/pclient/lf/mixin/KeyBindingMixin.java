@@ -15,11 +15,19 @@ public abstract class KeyBindingMixin {
 	@Inject(method = "onKeyPressed", at = @At("HEAD"), cancellable = true)
 	private static void pclient$key(int code, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.currentScreen == null && mc.options != null && code == mc.options.sneakKey.getCode()) com.patron.pclient.lf.Crouch189.pressed();
 		if (code < 0) {
 			int button = code + 100;
 			if (button == 0 || button == 1) com.patron.pclient.modules.CpsModule.click(LwjglKeys.mouse(button));
 			return;
 		}
 		if (mc.currentScreen == null && mc.player != null && Hooks.onKey(LwjglKeys.toSdl(code))) ci.cancel();
+	}
+
+	/** Eğilme aç/kapat: eğilme tuşu basılı sayılır mı (oyun hareketi bu değeri okur). */
+	@Inject(method = "isPressed", at = @At("HEAD"), cancellable = true)
+	private void pclient$toggleCrouch(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.options != null && (Object) this == mc.options.sneakKey && com.patron.pclient.lf.Crouch189.toggle) cir.setReturnValue(com.patron.pclient.lf.Crouch189.down());
 	}
 }

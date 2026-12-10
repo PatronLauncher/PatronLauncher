@@ -3,12 +3,23 @@
 	"package": "com.patron.pclient.lf.mixin",
 	"compatibilityLevel": "JAVA_8",
 	"client": [
+		"BlockEntityRenderDispatcherMixin",
 		"CameraAccessor",
+		"ChatHudMixin",
+		"EntityRendererMixin",
 		"GameRendererMixin",
+		"HeldItemRendererMixin",
 		"InGameHudMixin",
+		"InteractionManagerMixin",
 		"KeyBindingMixin",
+		"LivingEntityRendererMixin",
 		"MinecraftClientMixin",
-		"ParticleManagerMixin"
+		"MinecraftSessionAccessor",
+		"ParticleManagerMixin",
+		"PlayerListHudMixin",
+		"TextRendererMixin",
+		"ToastMixin",
+		"WorldRendererMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

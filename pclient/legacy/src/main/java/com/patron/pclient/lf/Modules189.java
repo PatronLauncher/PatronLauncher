@@ -6,7 +6,7 @@ import com.patron.pclient.modules.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Minecraft 1.8.9'da kullanılan modüller (ModuleManager'a bu sırayla kaydedilir). */
+/** Minecraft 1.8.9 ve 1.12.2'de kullanılan modüller: diğer sürümlerle aynı liste ve sıra. */
 public final class Modules189 {
 	private Modules189() {}
 
@@ -22,7 +22,10 @@ public final class Modules189 {
 		out.add(new EffectsModule());
 		out.add(new ClockModule());
 		out.add(new SpeedModule());
+		out.add(new MinimapModule().fresh());
 		out.add(new DirectionModule().fresh());
+		out.add(new WorldInfoModules.TargetInfo().fresh());
+		out.add(new WorldInfoModules.ItemCounter().fresh());
 		out.add(new InfoModules.Combo().fresh());
 		out.add(new InfoModules.Reach().fresh());
 		out.add(new InfoModules.Saturation().fresh());
@@ -30,6 +33,7 @@ public final class Modules189 {
 		out.add(new InfoModules.Playtime().fresh());
 		out.add(new InfoModules.Stopwatch().fresh());
 		out.add(new InfoModules.Memory().fresh());
+		out.add(new WorldInfoModules.Packs().fresh());
 		out.add(new ExtraHudModules.Light().fresh());
 		out.add(new ExtraHudModules.Rotation().fresh());
 		out.add(new ExtraHudModules.WorldTime().fresh());
@@ -44,6 +48,10 @@ public final class Modules189 {
 		out.add(new InfoModules.ServerAddress().fresh());
 		out.add(new ExtraHudModules.Players().fresh());
 		out.add(new AutoTextModule().fresh());
+		out.add(new VisualModules.ChatTweaks().fresh());
+		out.add(new InterfaceModules.ChatPlus().fresh());
+		out.add(new InterfaceModules.TabPing().fresh());
+		out.add(new com.patron.pclient.modules.PClientBadge().fresh());
 		// Mekanik
 		out.add(new ToggleSprintModule());
 		out.add(new ZoomModule());
@@ -54,9 +62,20 @@ public final class Modules189 {
 		out.add(new FullbrightModule());
 		out.add(new VisualModules.Crosshair().fresh());
 		out.add(new VisualModules.NoHurtCam().fresh());
+		out.add(new VisualModules.LowFire().fresh());
 		out.add(new VisualModules.Hitboxes().fresh());
+		out.add(new VisualModules.ChunkBorders().fresh());
 		out.add(new VisualModules.ClearWeather().fresh());
+		out.add(new InterfaceModules.Scoreboard().fresh());
+		out.add(new InterfaceModules.BossBar().fresh());
+		out.add(new InterfaceModules.ScreenEffects().fresh());
+		out.add(new InterfaceModules.HideToasts().fresh());
+		out.add(new InterfaceModules.OwnName().fresh());
+		out.add(new InterfaceModules.BlockOutline().fresh());
+		out.add(new InterfaceModules.HitColor().fresh());
+		out.add(new InterfaceModules.HandView().fresh());
 		// Performans
+		out.add(new PerformanceModules.FpsBoost().fresh());
 		out.add(new PerformanceModules.Particles().fresh());
 		// Geliştirme aşamasındakiler
 		out.add(new SoonModule("schematics", "house", true));

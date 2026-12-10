@@ -112,9 +112,20 @@ public final class Game189 implements Game {
 	@Override public java.util.UUID playerUuid() { return mc().getSession().getProfile().getId(); }
 	@Override public void textInput(boolean on) {}
 
-	/** Hazır bekleyen oyun (hesap değiştirme) eski sürümlerde kullanılmaz: launcher oyunu doğru hesapla açar. */
+	/**
+	 * Oyun içinden hesap değiştirme (ve hazır bekleyen oyunun launcher'daki hesaba geçmesi). 1.8.9/1.12.2'de hesaba
+	 * bağlı ayrı servis yoktur; sunucuya katılırken oturumun jetonu kullanılır. Dünyadayken oturum değişmez.
+	 */
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) {
-		execute(done);
+		execute(() -> {
+			try {
+				if (mc().world == null)
+					((com.patron.pclient.lf.mixin.MinecraftSessionAccessor) mc()).pclient$setSession(
+						new net.minecraft.client.util.Session(name, uuid.replace("-", ""), token, local ? "legacy" : "mojang"));
+			} finally {
+				done.run();
+			}
+		});
 	}
 
 	@Override public String worldKey() {
@@ -329,9 +340,9 @@ public final class Game189 implements Game {
 
 	@Override public void setSprintDown(boolean down) { KeyBinding.setKeyPressed(mc().options.sprintKey.getCode(), down); }
 
-	/** 1.8.9'da "eğilme: aç/kapat" ayarı yok. */
-	@Override public boolean toggleCrouch() { return false; }
-	@Override public void setToggleCrouch(boolean on) {}
+	/** 1.8.9/1.12.2'de oyunun "eğilme: aç/kapat" ayarı yok; PClient aynı davranışı kendisi sağlar. */
+	@Override public boolean toggleCrouch() { return Crouch189.toggle; }
+	@Override public void setToggleCrouch(boolean on) { Crouch189.set(on); }
 
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
 		StatusEffect e = Effects189.byId(id);
@@ -366,13 +377,35 @@ public final class Game189 implements Game {
 	@Override public void actionBar(String text) { mc().inGameHud.setOverlayMessage(text, false); }
 
 	@Override public Object debugStatus(String entry) {
-		return "entity_hitboxes".equals(entry) ? (Object) mc().getEntityRenderManager().getRenderHitboxes() : null;
+		if ("entity_hitboxes".equals(entry)) return mc().getEntityRenderManager().getRenderHitboxes();
+		if ("chunk_borders".equals(entry)) return chunkBorders();
+		return null;
+	}
+
+	/** 1.12.2: F3+G görüntüsü (durum alanı gizli; değiştirip geri alınarak okunur). 1.8.9: PClient'ın kendi çizimi. */
+	private boolean chunkBorders() {
+		//#if MC >= 1.12
+		//$ boolean flipped = mc().debugRenderer.toggleChunkBorders();
+		//$ mc().debugRenderer.toggleChunkBorders();
+		//$ return !flipped;
+		//#else
+		return World189.chunkBorders;
+		//#endif
 	}
 
 	@Override public void forceDebug(String entry) { setDebugStatus(entry, Boolean.TRUE); }
 
 	@Override public void setDebugStatus(String entry, Object status) {
-		if ("entity_hitboxes".equals(entry) && status instanceof Boolean) mc().getEntityRenderManager().setRenderHitboxes((Boolean) status);
+		if (!(status instanceof Boolean)) return;
+		boolean on = (Boolean) status;
+		if ("entity_hitboxes".equals(entry)) mc().getEntityRenderManager().setRenderHitboxes(on);
+		if ("chunk_borders".equals(entry)) {
+			//#if MC >= 1.12
+			//$ if (chunkBorders() != on) mc().debugRenderer.toggleChunkBorders();
+			//#else
+			World189.chunkBorders = on;
+			//#endif
+		}
 	}
 
 	@Override public void clearWeather() {
@@ -381,8 +414,14 @@ public final class Game189 implements Game {
 		mc().world.setThunderGradient(0f);
 	}
 
-	/** 1.8.9'da saldırı bekleme süresi yok. */
-	@Override public float attackStrength() { return 1f; }
+	/** 1.8.9'da saldırı bekleme süresi yok (her vuruş tam güçtür). */
+	@Override public float attackStrength() {
+		//#if MC >= 1.12
+		//$ return mc().player == null ? 1f : mc().player.method_13275(0f);
+		//#else
+		return 1f;
+		//#endif
+	}
 	@Override public boolean chatScreenOpen() { return mc().currentScreen instanceof ChatScreen; }
 	@Override public boolean loading() { return false; }
 

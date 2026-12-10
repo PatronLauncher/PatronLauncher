@@ -10,6 +10,8 @@ import com.patron.pclient.platform.Hooks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.InGameHud;
 import org.spongepowered.asm.mixin.Mixin;
+import com.patron.pclient.modules.InterfaceModules;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -44,4 +46,52 @@ public abstract class InGameHudMixin {
 		if (Hooks.customCrosshair()) cir.setReturnValue(false);
 	}
 	//#endif
+
+	@Unique private boolean pclient$scoreboardScaled, pclient$bossScaled;
+
+	@Inject(method = "renderScoreboardObjective", at = @At("HEAD"), cancellable = true)
+	private void pclient$scoreboard(net.minecraft.scoreboard.ScoreboardObjective objective, net.minecraft.client.util.Window window, CallbackInfo ci) {
+		if (InterfaceModules.Scoreboard.hidden()) ci.cancel();
+		else pclient$scoreboardScaled = InterfaceModules.Scoreboard.begin();
+	}
+
+	@Inject(method = "renderScoreboardObjective", at = @At("RETURN"))
+	private void pclient$scoreboardEnd(net.minecraft.scoreboard.ScoreboardObjective objective, net.minecraft.client.util.Window window, CallbackInfo ci) {
+		if (pclient$scoreboardScaled) GlStateManager.popMatrix();
+		pclient$scoreboardScaled = false;
+	}
+
+	//#if MC >= 1.12
+	//$ /** 1.12.2'de boss çubukları ayrı bir sınıfta çizilir; HUD çizimindeki çağrısı sarılır. */
+	//$ @org.spongepowered.asm.mixin.injection.Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/BossBarHud;render()V"))
+	//$ private void pclient$boss(net.minecraft.client.gui.hud.BossBarHud bars) {
+	//$ 	if (InterfaceModules.BossBar.hidden()) return;
+	//$ 	boolean scaled = InterfaceModules.BossBar.begin();
+	//$ 	bars.render();
+	//$ 	if (scaled) GlStateManager.popMatrix();
+	//$ }
+	//#else
+	@Inject(method = "renderBossBar", at = @At("HEAD"), cancellable = true)
+	private void pclient$boss(CallbackInfo ci) {
+		if (InterfaceModules.BossBar.hidden()) ci.cancel();
+		else pclient$bossScaled = InterfaceModules.BossBar.begin();
+	}
+
+	@Inject(method = "renderBossBar", at = @At("RETURN"))
+	private void pclient$bossEnd(CallbackInfo ci) {
+		if (pclient$bossScaled) GlStateManager.popMatrix();
+		pclient$bossScaled = false;
+	}
+	//#endif
+
+	@Inject(method = "renderVignetteOverlay", at = @At("HEAD"), cancellable = true)
+	private void pclient$vignette(float brightness, net.minecraft.client.util.Window window, CallbackInfo ci) {
+		if (InterfaceModules.ScreenEffects.hideVignette()) ci.cancel();
+	}
+
+	/** Portal katmanı (yarn adı "renderNausea", Minecraft'ın portal dokusunu çizer). */
+	@Inject(method = "renderNausea", at = @At("HEAD"), cancellable = true)
+	private void pclient$portal(float strength, net.minecraft.client.util.Window window, CallbackInfo ci) {
+		if (InterfaceModules.ScreenEffects.hidePortal()) ci.cancel();
+	}
 }

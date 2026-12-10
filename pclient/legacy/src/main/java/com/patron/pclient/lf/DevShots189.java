@@ -116,10 +116,33 @@ public final class DevShots189 {
 		if (worldTick == 160) shot(mc, "20-hud");
 		if (worldTick == 170) mc.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen());
 		if (worldTick == 195) shot(mc, "21-pause-ingame");
-		if (worldTick == 200) mc.setScreen(null);
-		if (worldTick == 230) {
+		if (worldTick == 200) {
+			mc.setScreen(null);
+			allModules(true);
+			mc.player.sendChatMessage("/scoreboard objectives add pclient dummy PClient");
+			mc.player.sendChatMessage("/scoreboard objectives setdisplay sidebar pclient");
+			mc.player.sendChatMessage("/scoreboard players set test pclient 7");
+			mc.player.sendChatMessage("PClient devshot");
+			mc.player.sendChatMessage("PClient devshot");
+		}
+		if (worldTick == 260) shot(mc, "22-all-modules");
+		if (worldTick == 265) allModules(false);
+		if (worldTick == 290) {
 			PClientLegacy.LOG.info("devshot bitti");
 			mc.scheduleStop();
+		}
+	}
+
+	/** Tüm modülleri açıp (geliştirme aşamasındakiler hariç) çökme olmadan çizildiklerini görür; sonra eski hale döner. */
+	private static final java.util.Map<String, Boolean> BEFORE = new java.util.HashMap<>();
+
+	private static void allModules(boolean on) {
+		for (com.patron.pclient.module.Module m : ModuleManager.all()) {
+			if (m instanceof com.patron.pclient.modules.SoonModule) continue;
+			if (on) {
+				BEFORE.put(m.id, m.isEnabled());
+				m.setEnabled(true);
+			} else if (BEFORE.containsKey(m.id)) m.setEnabled(BEFORE.get(m.id));
 		}
 	}
 }
