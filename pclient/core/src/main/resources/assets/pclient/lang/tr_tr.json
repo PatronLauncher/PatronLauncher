@@ -175,6 +175,7 @@
 	"pclient.worlds.deleteConfirm": "Emin misin?",
 	"pclient.worlds.deleteFailed": "Dünya silinemedi.",
 	"pclient.worlds.locked": "Bu dünya şu anda başka bir oyunda açık.",
+	"pclient.worlds.tooNew": "Daha yeni bir sürümde oynandı: bu sürümde açılırsa bozulur.",
 	"pclient.worlds.hardcore": "Zorlu (Hardcore)",
 	"pclient.worlds.cheats": "Hileler açık",
 	"pclient.worlds.doubleClick": "Seçmek için tıkla, oynamak için çift tıkla.",

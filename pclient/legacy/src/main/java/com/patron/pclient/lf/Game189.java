@@ -222,8 +222,10 @@ public final class Game189 implements Game {
 					//#else
 					String mode = w.getGameMode() == null ? "survival" : w.getGameMode().getName();
 					//#endif
+					String[] version = Worlds189.version(saves.resolve(w.getFileName()));
+					boolean tooNew = version[1] != null;
 					out.add(new WorldInfo(w.getFileName(), w.getDisplayName(), w.getLastPlayed(), w.isHardcore(), w.cheatsEnabled(), false,
-						true, true, gameModeName(mode), "", "", Files.isRegularFile(icon) ? icon : null));
+						!tooNew, true, gameModeName(mode), version[0], tooNew ? version[1] : "", Files.isRegularFile(icon) ? icon : null));
 				}
 				return out;
 			} catch (Exception e) {
@@ -233,6 +235,11 @@ public final class Game189 implements Game {
 	}
 
 	@Override public void openWorld(String id, ScreenRef parent) {
+		// Daha yeni sürümün dünyası 1.8.9/1.12.2'de açılırsa parçaları yeniden üretilip üzerine yazılır: açılmaz.
+		if (Worlds189.version(gameDir().resolve("saves").resolve(id))[1] != null) {
+			mc().setScreen(Screens189.unwrap(parent));
+			return;
+		}
 		LevelStorageAccess save = mc().getCurrentSave();
 		net.minecraft.world.level.LevelProperties props = save.getLevelProperties(id);
 		mc().startIntegratedServer(id, props == null ? id : props.getLevelName(), null);

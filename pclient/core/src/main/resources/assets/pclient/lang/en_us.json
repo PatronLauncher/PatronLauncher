@@ -175,6 +175,7 @@
 	"pclient.worlds.deleteConfirm": "Are you sure?",
 	"pclient.worlds.deleteFailed": "Could not delete the world.",
 	"pclient.worlds.locked": "This world is open in another game.",
+	"pclient.worlds.tooNew": "Played in a newer version: opening it here would damage it.",
 	"pclient.worlds.hardcore": "Hardcore",
 	"pclient.worlds.cheats": "Cheats on",
 	"pclient.worlds.doubleClick": "Click to select, double-click to play.",

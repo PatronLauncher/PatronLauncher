@@ -67,4 +67,28 @@ final class Worlds189 {
 		mc.startIntegratedServer(id, w.name, info);
 		return true;
 	}
+
+	/** Bu sürümün dünya veri sürümü (1.8.9'da level.dat'ta yoktur; 1.9 ile eklendi). */
+	//#if MC >= 1.12
+	//$ private static final int DATA_VERSION = 1343;
+	//#else
+	private static final int DATA_VERSION = 0;
+	//#endif
+
+	/**
+	 * Dünyanın son oynandığı sürüm {ad, uyarı}: uyarı null değilse dünya bu sürümden yenidir ve açılmamalıdır.
+	 * Sürüm bilgisi 1.9'dan önce kaydedilmezdi; o dünyalar "≤ 1.8.9" görünür.
+	 */
+	static String[] version(java.nio.file.Path world) {
+		try (java.io.InputStream in = java.nio.file.Files.newInputStream(world.resolve("level.dat"))) {
+			net.minecraft.nbt.NbtCompound data = net.minecraft.nbt.NbtIo.readCompressed(in).getCompound("Data");
+			if (!data.contains("DataVersion")) return new String[] { "\u2264 1.8.9", null };
+			int dataVersion = data.getInt("DataVersion");
+			String name = data.contains("Version") ? data.getCompound("Version").getString("Name") : "";
+			boolean newer = dataVersion > DATA_VERSION;
+			return new String[] { name, newer ? com.patron.pclient.L.t("worlds.tooNew") : null };
+		} catch (Exception e) {
+			return new String[] { "", null };
+		}
+	}
 }
