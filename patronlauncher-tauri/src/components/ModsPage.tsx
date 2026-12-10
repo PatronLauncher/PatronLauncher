@@ -9,6 +9,12 @@ const ModContent=lazy(()=>import("./ModContent"));
 // Mod klasörü kullanan yükleyiciler; arama filtresi profilin yükleyicisine göre yapılır.
 const modLoaders = ["Fabric", "Quilt", "NeoForge", "Forge"];
 const usesMods = (loader?: string | null) => !!loader && modLoaders.includes(loader);
+// 1.13.2 ve öncesinin Fabric'i Legacy Fabric'tir; Modrinth o modları "legacy-fabric" diye etiketler.
+const legacyFabric = (mc?: string | null) => /^1\.([0-9]|1[0-3])(\.|$)/.test(mc ?? "");
+const searchLoader = (loader: string | null | undefined, mc: string | null | undefined) => {
+  const key = usesMods(loader) ? loader!.toLowerCase() : "fabric";
+  return key === "fabric" && legacyFabric(mc) ? "legacy-fabric" : key;
+};
 type Kind = "mod" | "resourcepack" | "shader" | "datapack" | "modpack";
 const kinds: [Kind, string][] = [
   ["mod", msg("Modlar")],
@@ -166,7 +172,7 @@ export default function ModsPage({
           sort,
           category: null,
           categories,
-          loader: kind === "mod" && loaderFilter ? (usesMods(current?.loader) ? current!.loader!.toLowerCase() : "fabric") : null,
+          loader: kind === "mod" && loaderFilter ? searchLoader(current?.loader, mc) : null,
           game_version: mc || null,
           environment: kind === "mod" ? environment || null : null,
           offset,
@@ -313,7 +319,7 @@ export default function ModsPage({
             query,
             sort: "downloads",
             category,
-            loader: kind === "mod" && loaderFilter ? (usesMods(current?.loader) ? current!.loader!.toLowerCase() : "fabric") : null,
+            loader: kind === "mod" && loaderFilter ? searchLoader(current?.loader, mc) : null,
             game_version: mc || null,
             environment: kind === "mod" ? environment || null : null,
             offset: 0,

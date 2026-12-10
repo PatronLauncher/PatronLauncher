@@ -433,7 +433,7 @@ fn update(root: &Path, mc: &str, project: &str, java: u32) -> anyhow::Result<boo
     let versions = crate::modrinth::ranked(
         crate::modrinth::Api.versions(project)?,
         mc,
-        crate::modrinth::loader_keys(crate::model::Loader::Fabric),
+        crate::modrinth::loader_keys(crate::model::Loader::Fabric, mc),
     );
     let Some(newest) = versions.first().filter(|v| v.id != current) else { return Ok(false) };
     crate::pclient_mods::remove(root, mc, project)?;

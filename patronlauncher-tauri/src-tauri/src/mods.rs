@@ -82,7 +82,7 @@ impl Plans {
 }
 pub fn supports(p: &Profile) -> Result<()> {
     ensure!(
-        !modrinth::loader_keys(p.loader).is_empty(),
+        !modrinth::loader_keys(p.loader, &p.version).is_empty(),
         "Bu profil mod desteklemiyor; Fabric, Quilt, NeoForge veya Forge profili oluştur."
     );
     Ok(())
@@ -266,7 +266,7 @@ pub fn resolve_selected(
         user: bool,
     ) -> Result<()> {
         ensure!(
-            modrinth::compatible(&v, &p.version, modrinth::loader_keys(p.loader)),
+            modrinth::compatible(&v, &p.version, modrinth::loader_keys(p.loader, &p.version)),
             "Mod/bağımlılık profilin Minecraft ve Fabric sürümüyle uyumsuz."
         );
         if let Some(e) = old.entries.iter().find(|e| e.project_id == v.project_id) {
@@ -307,13 +307,13 @@ pub fn resolve_selected(
                             ensure!(
                                 n.project_id == id
                                     && n.id == e.version_id
-                                    && modrinth::compatible(&n, &p.version, modrinth::loader_keys(p.loader))
+                                    && modrinth::compatible(&n, &p.version, modrinth::loader_keys(p.loader, &p.version))
                                     && e.enabled,
                                 "Kurulu bağımlılık uyumsuz veya devre dışı."
                             );
                             n
                         } else {
-                            modrinth::ranked(s.versions(&id)?, &p.version, modrinth::loader_keys(p.loader))
+                            modrinth::ranked(s.versions(&id)?, &p.version, modrinth::loader_keys(p.loader, &p.version))
                                 .into_iter()
                                 .find(|v| v.project_id == id)
                                 .context("Uyumlu bağımlılık yok.")?
@@ -364,7 +364,7 @@ pub fn resolve_selected(
     }
     for id in projects {
         modrinth::id(id)?;
-        let versions = modrinth::ranked(source.versions(id)?, &p.version, modrinth::loader_keys(p.loader));
+        let versions = modrinth::ranked(source.versions(id)?, &p.version, modrinth::loader_keys(p.loader, &p.version));
         let v = if let Some(selected) = version_id {
             ensure!(projects.len() == 1, "Belirli sürüm için tek mod seçin.");
             versions.into_iter().find(|v| v.id == selected)
@@ -901,7 +901,7 @@ mod tests {
         b.id = "beta".into();
         b.version_type = "beta".into();
         b.date_published = "2099".into();
-        assert_eq!(modrinth::ranked(vec![b, a.clone()], &p.version, modrinth::loader_keys(p.loader))[0].id, a.id);
+        assert_eq!(modrinth::ranked(vec![b, a.clone()], &p.version, modrinth::loader_keys(p.loader, &p.version))[0].id, a.id);
         let mut beta = a.clone();
         beta.id = "beta".into();
         beta.version_type = "beta".into();

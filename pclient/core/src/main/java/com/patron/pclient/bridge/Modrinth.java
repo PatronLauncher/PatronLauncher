@@ -52,6 +52,17 @@ public final class Modrinth {
 		}
 	}
 
+	/** 1.13.2 ve öncesi Legacy Fabric'tir: Modrinth o modları "legacy-fabric" diye etiketler. */
+	static boolean legacyFabric(String mc) { return mc != null && mc.matches("1\\.([0-9]|1[0-3])(\\..*)?"); }
+
+	/** Sürümde aranacak yükleyiciler (Modrinth "loaders" parametresi). */
+	static String loaders(Kind kind, String mc) {
+		return kind == Kind.MOD && legacyFabric(mc) ? "[\"legacy-fabric\",\"fabric\"]" : kind.loaders;
+	}
+
+	/** Arama filtresindeki mod yükleyici kategorisi. */
+	static String modCategory(String mc) { return legacyFabric(mc) ? "legacy-fabric" : "fabric"; }
+
 	public static final class Hit {
 		private final String id;
 		private final String title;
@@ -363,7 +374,7 @@ public final class Modrinth {
 				JsonArray facets = new JsonArray();
 				facets.add(facet("project_type:" + kind.type));
 				facets.add(facet("versions:" + gameVersion()));
-				if (kind == Kind.MOD) facets.add(facet("categories:fabric"));
+				if (kind == Kind.MOD) facets.add(facet("categories:" + modCategory(gameVersion())));
 				for (List<String> group : filters) facets.add(facet(group.stream().map(c -> "categories:" + c).toArray(String[]::new)));
 				JsonObject o = getJson(API + "search?limit=20&offset=" + offset + "&index=" + enc(index)
 					+ "&query=" + enc(query) + "&facets=" + enc(facets.toString())).getAsJsonObject();
@@ -447,7 +458,7 @@ public final class Modrinth {
 				JsonObject l = licenseJson instanceof JsonObject ? (JsonObject) licenseJson : null;
 				String license = l != null ? (text(l, "name").isEmpty() ? text(l, "id") : text(l, "name")) : "";
 				return new Project(text(o, "body"), gallery, license, shortDate(text(o, "published")), shortDate(text(o, "updated")), number(o, "followers"),
-					text(o, "source_url"), text(o, "issues_url"), text(o, "wiki_url"), text(o, "discord_url"), releases(hit.id, hit.kind.loaders, hit.kind == Kind.MOD ? ".jar" : ".zip"));
+					text(o, "source_url"), text(o, "issues_url"), text(o, "wiki_url"), text(o, "discord_url"), releases(hit.id, loaders(hit.kind, gameVersion()), hit.kind == Kind.MOD ? ".jar" : ".zip"));
 			} catch (IOException e) {
 				throw new IllegalStateException(e);
 			}
@@ -608,7 +619,7 @@ public final class Modrinth {
 		error = null;
 		return CompletableFuture.runAsync(() -> {
 			try {
-				Release chosen = release != null ? release : latest(hit.id, hit.kind.loaders, ".zip");
+				Release chosen = release != null ? release : latest(hit.id, loaders(hit.kind, gameVersion()), ".zip");
 				Remote remote = chosen.file;
 				String previous = installedFile(hit.id);
 				download(remote, folder(hit.kind), hit.id);

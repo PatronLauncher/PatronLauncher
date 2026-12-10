@@ -249,9 +249,11 @@ impl Source for Api {
     }
 }
 /// Profil yükleyicisinin Modrinth'te kabul ettiği yükleyici adları (Quilt, Fabric modlarını da yükler).
-pub fn loader_keys(loader: crate::model::Loader) -> &'static [&'static str] {
+/// 1.13.2 ve öncesinin Fabric profilleri Legacy Fabric kullanır; Modrinth'te o modlar "legacy-fabric" etiketlidir.
+pub fn loader_keys(loader: crate::model::Loader, mc: &str) -> &'static [&'static str] {
     use crate::model::Loader;
     match loader {
+        Loader::Fabric if crate::fabric::fabric_for(mc).name == crate::fabric::LEGACY_FABRIC.name => &["legacy-fabric", "fabric"],
         Loader::Fabric => &["fabric"],
         Loader::Quilt => &["quilt", "fabric"],
         Loader::NeoForge => &["neoforge"],
@@ -277,5 +279,18 @@ fn rank(s: &str) -> u8 {
         "beta" => 1,
         "alpha" => 2,
         _ => 3,
+    }
+}
+#[cfg(test)]
+mod loader_tests {
+    use super::loader_keys;
+    use crate::model::Loader;
+
+    #[test]
+    fn old_fabric_profiles_look_for_legacy_fabric_mods() {
+        assert_eq!(loader_keys(Loader::Fabric, "1.8.9"), &["legacy-fabric", "fabric"]);
+        assert_eq!(loader_keys(Loader::Fabric, "1.12.2"), &["legacy-fabric", "fabric"]);
+        assert_eq!(loader_keys(Loader::Fabric, "1.21.11"), &["fabric"]);
+        assert_eq!(loader_keys(Loader::Forge, "1.8.9"), &["forge"]);
     }
 }

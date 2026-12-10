@@ -734,7 +734,7 @@ pub async fn mods_versions(
     include_incompatible: bool,
 ) -> Result<serde_json::Value, String> {
     let p = mod_profile(&state, id).await?;
-    tauri::async_runtime::spawn_blocking(move||{use crate::modrinth::Source;let all=crate::modrinth::Api.versions(&project)?;let compatible=crate::modrinth::ranked(all.clone(),&p.version,crate::modrinth::loader_keys(p.loader));let incompatible:Vec<_>=if include_incompatible{all.into_iter().filter(|v|!crate::modrinth::compatible(v,&p.version,crate::modrinth::loader_keys(p.loader))).collect()}else{vec![]};Ok::<_,anyhow::Error>(serde_json::json!({"recommended":compatible.first().map(|v|&v.id),"compatible":compatible,"incompatible":incompatible}))}).await.map_err(|e|e.to_string())?.map_err(|e|format!("{e:#}"))
+    tauri::async_runtime::spawn_blocking(move||{use crate::modrinth::Source;let all=crate::modrinth::Api.versions(&project)?;let compatible=crate::modrinth::ranked(all.clone(),&p.version,crate::modrinth::loader_keys(p.loader,&p.version));let incompatible:Vec<_>=if include_incompatible{all.into_iter().filter(|v|!crate::modrinth::compatible(v,&p.version,crate::modrinth::loader_keys(p.loader,&p.version))).collect()}else{vec![]};Ok::<_,anyhow::Error>(serde_json::json!({"recommended":compatible.first().map(|v|&v.id),"compatible":compatible,"incompatible":incompatible}))}).await.map_err(|e|e.to_string())?.map_err(|e|format!("{e:#}"))
 }
 #[tauri::command]
 pub async fn mods_plan(
@@ -861,7 +861,7 @@ pub async fn mods_check_updates(
     id: uuid::Uuid,
 ) -> Result<serde_json::Value, String> {
     let p = mod_profile(&state, id).await?;
-    tauri::async_runtime::spawn_blocking(move||{use crate::modrinth::Source;let m=crate::mods::read(&crate::mods::directory(&crate::model::data_root(),&p)?)?;let mut out=vec![];for e in m.entries{let versions=crate::modrinth::ranked(crate::modrinth::Api.versions(&e.project_id)?,&p.version,crate::modrinth::loader_keys(p.loader));let current=versions.iter().find(|v|v.id==e.version_id);if let Some(v)=versions.first(){if v.id!=e.version_id&&current.is_none_or(|c|v.date_published>c.date_published){out.push(serde_json::json!({"project_id":e.project_id,"current":e.version_id,"update":v}));}}}Ok::<_,anyhow::Error>(serde_json::json!(out))}).await.map_err(|e|e.to_string())?.map_err(|e|format!("{e:#}"))
+    tauri::async_runtime::spawn_blocking(move||{use crate::modrinth::Source;let m=crate::mods::read(&crate::mods::directory(&crate::model::data_root(),&p)?)?;let mut out=vec![];for e in m.entries{let versions=crate::modrinth::ranked(crate::modrinth::Api.versions(&e.project_id)?,&p.version,crate::modrinth::loader_keys(p.loader,&p.version));let current=versions.iter().find(|v|v.id==e.version_id);if let Some(v)=versions.first(){if v.id!=e.version_id&&current.is_none_or(|c|v.date_published>c.date_published){out.push(serde_json::json!({"project_id":e.project_id,"current":e.version_id,"update":v}));}}}Ok::<_,anyhow::Error>(serde_json::json!(out))}).await.map_err(|e|e.to_string())?.map_err(|e|format!("{e:#}"))
 }
 #[tauri::command]
 pub async fn mods_create_fabric_profile(
