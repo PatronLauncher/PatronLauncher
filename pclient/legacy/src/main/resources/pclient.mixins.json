@@ -7,6 +7,7 @@
 		"CameraAccessor",
 		"ChatHudMixin",
 		"EntityRendererMixin",
+		"GameOptionsMixin",
 		"GameRendererMixin",
 		"HeldItemRendererMixin",
 		"InGameHudMixin",
@@ -21,5 +22,7 @@
 		"ToastMixin",
 		"WorldRendererMixin"
 	],
-	"injectors": { "defaultRequire": 1 }
+	"injectors": {
+		"defaultRequire": 1
+	}
 }

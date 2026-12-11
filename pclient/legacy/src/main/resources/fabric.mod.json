@@ -9,6 +9,7 @@
 	"icon": "assets/pclient/icon.png",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": ["com.patron.pclient.lf.PClientLegacyPreLaunch"],
 		"client": ["com.patron.pclient.lf.PClientLegacy"]
 	},
 	"mixins": ["pclient.mixins.json"],

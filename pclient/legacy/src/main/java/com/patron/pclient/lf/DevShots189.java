@@ -126,7 +126,11 @@ public final class DevShots189 {
 			mc.player.sendChatMessage("PClient devshot");
 		}
 		if (worldTick == 260) shot(mc, "22-all-modules");
-		if (worldTick == 265) allModules(false);
+		if (worldTick == 265) {
+			allModules(false);
+			// Ortak ayar eşitlemesi: oyunun kaydı options.txt'ye çevrilmeli.
+			mc.options.save();
+		}
 		if (worldTick == 290) {
 			PClientLegacy.LOG.info("devshot bitti");
 			mc.scheduleStop();
