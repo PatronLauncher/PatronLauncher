@@ -86,6 +86,8 @@ loom {
 			programArgs "--width", "1280", "--height", "720"
 			// Geliştirme: gradle runClient -Pdevshots=<klasör> ekran görüntülerini otomatik alır.
 			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
+			// -Pdevworld: ekran çekimlerini atlar, yalnızca dünya listesi ve oyun içi denetimler yapılır.
+			if (project.hasProperty('devworld')) vmArg "-Dpclient.devworld=true"
 		}
 	}
 }

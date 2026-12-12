@@ -29,7 +29,10 @@ public final class DevShots {
 
 	private record Shot(String name, Supplier<Screen> screen) {}
 
-	private static final List<Shot> SHOTS = List.of(
+	/** -Pdevworld: ekran çekimlerini atlar, yalnızca dünya listesi ve oyun içi denetimler yapılır. */
+	private static final boolean WORLD_ONLY = Boolean.getBoolean("pclient.devworld");
+
+	private static final List<Shot> ALL = List.of(
 		new Shot("00-title", () -> HostScreen.of(new com.patron.pclient.gui.PClientTitleScreen())),
 		new Shot("01-home", () -> HostScreen.of(new PClientHomeScreen())),
 		new Shot("09-pause", () -> HostScreen.of(new com.patron.pclient.gui.PClientPauseScreen())),
@@ -100,6 +103,9 @@ public final class DevShots {
 		new Shot("18-module-minimap", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("minimap"), null))),
 		new Shot("19-module-crosshair", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("crosshair"), null))),
 		new Shot("20-module-autotext", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("autotext"), null))));
+
+	private static final List<Shot> SHOTS = !WORLD_ONLY ? ALL
+		: ALL.stream().filter(s -> s.name.equals("10-worlds")).collect(java.util.stream.Collectors.toList());
 
 	private DevShots() {}
 
@@ -309,6 +315,9 @@ public final class DevShots {
 				var kind = screen.getClass().getDeclaredField("kind");
 				kind.setAccessible(true);
 				kind.setInt(screen, 1);
+				var hard = screen.getClass().getDeclaredField("difficulty");
+				hard.setAccessible(true);
+				hard.setInt(screen, 3);
 				var create = screen.getClass().getDeclaredMethod("create");
 				create.setAccessible(true);
 				create.invoke(screen);
@@ -384,10 +393,49 @@ public final class DevShots {
 		}
 		if (w == 158) Screenshot.grab(new File(DIR), "44-badge.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 44-badge.png"));
 		if (w == 160) mc.gui.hud.getTabList().setVisible(false);
+		if (w >= 162 && w < 162 + PARITY) {
+			parity(mc, w - 162);
+			return;
+		}
+		if (w >= 162) w -= PARITY;
 		if (w == 162) mc.pauseGame(false);
 		if (w == 170) PClientFabric.LOG.info("devshot ingame pause -> {}", name(mc.gui.screen()));
 		if (w == 175) Screenshot.grab(new File(DIR), "16-pause-ingame.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 16-pause-ingame.png"));
 		if (w == 190) mc.stop();
+	}
+
+	/** Her sürümde aynı görünmesi gereken oyun içi etkiler: bulantı, blok çerçevesi, vuruş rengi, eğilme kilidi, zorluk. */
+	private static final int PARITY = 190;
+
+	private static void parity(Minecraft mc, int p) {
+		var outline = ModuleManager.get(com.patron.pclient.modules.InterfaceModules.BlockOutline.class);
+		var effects = ModuleManager.get(com.patron.pclient.modules.InterfaceModules.ScreenEffects.class);
+		if (p == 0) {
+			outline.color.set(0xFF22FF44);
+			outline.thickness.set(8.0);
+			effects.nausea.set(false);
+			PClientFabric.LOG.info("devcheck zorluk {}", mc.level.getDifficulty());
+			command(mc, "effect give @p nausea 60");
+			command(mc, "execute as @p at @s run summon pig ^2 ^1 ^3 {NoAI:1b}");
+		}
+		if (p == 100) Screenshot.grab(new File(DIR), "60-bulanti-acik.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 60-bulanti-acik.png"));
+		if (p == 104) effects.nausea.set(true);
+		if (p == 110) Screenshot.grab(new File(DIR), "61-bulanti-gizli.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 61-bulanti-gizli.png"));
+		if (p == 112) outline.setEnabled(false);
+		if (p == 118) Screenshot.grab(new File(DIR), "62-cerceve-kapali.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 62-cerceve-kapali.png"));
+		if (p == 120) {
+			outline.setEnabled(true);
+			outline.color.set(0xFFFF2A3D);
+			outline.thickness.set(3.0);
+			command(mc, "effect give @e[type=pig] instant_damage 1 0");
+		}
+		if (p == 125) Screenshot.grab(new File(DIR), "63-vurus-rengi.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 63-vurus-rengi.png"));
+	}
+
+	private static void command(Minecraft mc, String full) {
+		var server = mc.getSingleplayerServer();
+		if (server == null) return;
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), full));
 	}
 
 	private static int worldAt = -1;

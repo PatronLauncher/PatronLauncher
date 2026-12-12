@@ -342,6 +342,26 @@ public final class Game121 implements Game {
 
 	@Override public String difficultyName(String difficulty) { return Difficulty.byName(difficulty).getDisplayName().getString(); }
 
+	//#if MC < 1.20.3
+	//$ /**
+	//$  * Daha yeni sürümde oynanmış dünyalar (dünya klasörü bütün sürümlerde ortak). 1.20.3'ten itibaren Minecraft açarken kendisi
+	//$  * sorar; öncesinde bu denetim yalnızca Minecraft'ın dünya listesindedir ve dünya uyarısız açılıp bozulurdu.
+	//$  */
+	//$ private static final java.util.Set<String> TOO_NEW = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	//#endif
+
+	//#if MC < 1.16
+	//$ /** Dünya başka bir oyunda açık mı: 1.16+ oyunlar session.lock dosyasını kilitli tutar. */
+	//$ private static boolean locked(java.io.File lock) {
+	//$ 	if (!lock.isFile()) return false;
+	//$ 	try (var channel = java.nio.channels.FileChannel.open(lock.toPath(), java.nio.file.StandardOpenOption.WRITE); var held = channel.tryLock()) {
+	//$ 		return held == null;
+	//$ 	} catch (java.nio.channels.OverlappingFileLockException | java.io.IOException e) {
+	//$ 		return true;
+	//$ 	}
+	//$ }
+	//#endif
+
 	@Override public CompletableFuture<List<WorldInfo>> worlds() {
 		try {
 			var source = mc().getLevelSource();
@@ -354,35 +374,45 @@ public final class Game121 implements Game {
 				sorted.sort(null);
 				List<WorldInfo> out = new ArrayList<>();
 				for (LevelSummary w : sorted) {
+					//#if MC < 1.20.3
+					//$ boolean tooNew = w.askToOpenWorld();
+					//$ if (tooNew) TOO_NEW.add(w.getLevelId());
+					//$ else TOO_NEW.remove(w.getLevelId());
+					//#elif MC < 1.21
+					//$ boolean tooNew = false; // Minecraft açarken kendisi sorar (backupStatus)
+					//#endif
 					//#if MC >= 1.16
 					var icon = w.getIcon();
 					//#else
-					//$ // 1.16 öncesi simge yalnızca dünya klasöründeki dosyadır; kilit ve açıklama satırı yok.
+					//$ // 1.16 öncesi simge yalnızca dünya klasöründeki dosyadır; kilidi dosyadan anlaşılır, açıklama satırı yok.
 					//$ var icon = source.getFile(w.getLevelId(), "icon.png");
 					//#endif
 					//#if MC >= 1.20.5
 					boolean cheats = w.hasCommands(), playable = w.primaryActionActive() && !w.isLocked(), deletable = w.canDelete();
 					//#else
 					//#if MC >= 1.17
-					//$ boolean cheats = w.hasCheats(), playable = !w.isDisabled() && !w.isLocked(), deletable = !w.isLocked();
+					//$ boolean cheats = w.hasCheats(), playable = !w.isDisabled() && !w.isLocked() && !tooNew, deletable = !w.isLocked();
 					//#elif MC >= 1.16
-					//$ boolean cheats = w.hasCheats(), playable = !w.isLocked(), deletable = !w.isLocked();
+					//$ boolean cheats = w.hasCheats(), playable = !w.isLocked() && !tooNew, deletable = !w.isLocked();
 					//#else
-					//$ boolean cheats = w.hasCheats(), playable = true, deletable = true;
+					//$ boolean locked = locked(source.getFile(w.getLevelId(), "session.lock"));
+					//$ boolean cheats = w.hasCheats(), playable = !locked && !tooNew, deletable = !locked;
 					//#endif
 					//#endif
 					//#if MC >= 1.16
 					out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, w.isLocked(),
 					//#else
-					//$ out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, false,
+					//$ out.add(new WorldInfo(w.getLevelId(), w.getLevelName(), w.getLastPlayed(), w.isHardcore(), cheats, locked,
 					//#endif
 						playable, deletable, Mc.gameModeName(w.getGameMode()),
-						//#if MC >= 1.19
+						//#if MC >= 1.20.3
 						w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
+						//#elif MC >= 1.19
+						//$ w.getWorldVersionName().getString(), tooNew ? com.patron.pclient.L.t("worlds.tooNew") : w.getInfo().getString(), icon != null && Files.isRegularFile(icon) ? icon : null));
 						//#elif MC >= 1.16
-						//$ w.getWorldVersionName().getString(), w.getInfo().getString(), icon != null && icon.isFile() ? icon.toPath() : null));
+						//$ w.getWorldVersionName().getString(), tooNew ? com.patron.pclient.L.t("worlds.tooNew") : w.getInfo().getString(), icon != null && icon.isFile() ? icon.toPath() : null));
 						//#else
-						//$ w.getWorldVersionName().getString(), "", icon != null && icon.isFile() ? icon.toPath() : null));
+						//$ w.getWorldVersionName().getString(), tooNew ? com.patron.pclient.L.t("worlds.tooNew") : "", icon != null && icon.isFile() ? icon.toPath() : null));
 						//#endif
 				}
 				return out;
@@ -395,6 +425,12 @@ public final class Game121 implements Game {
 	}
 
 	@Override public void openWorld(String id, ScreenRef parent) {
+		//#if MC < 1.20.3
+		//$ if (TOO_NEW.contains(id)) {
+		//$ 	PClientFabric.LOG.warn("Dünya daha yeni bir sürümden, açılmadı: {}", id);
+		//$ 	return;
+		//$ }
+		//#endif
 		//#if MC >= 1.20.5
 		mc().createWorldOpenFlows().openWorld(id, () -> mc().setScreen(Screens121.unwrap(parent)));
 		//#elif MC >= 1.20.3
@@ -481,7 +517,6 @@ public final class Game121 implements Game {
 			//$ registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions());
 			//#endif
 		//#elif MC < 1.16
-		//$ // 1.16 öncesi: zorluk dünyaya değil oyun ayarına bağlıdır; dünya oyunun zorluğuyla açılır.
 		//$ String text = w.seed == null ? "" : w.seed.trim();
 		//$ long seed;
 		//$ if (text.isEmpty()) seed = new java.util.Random().nextLong();
@@ -497,6 +532,9 @@ public final class Game121 implements Game {
 		//$ if (w.cheats && !hardcore) settings.enableSinglePlayerCommands();
 		//$ PClientFabric.LOG.info("PClient: yeni dünya {} ({}, {})", id, w.type, diff);
 		//$ mc().selectLevel(id, w.name, settings);
+		//$ // 1.16 öncesi dünya ayarları zorluk taşımaz, dünya hep "Normal" açılır: seçilen zorluk açılan dünyaya verilir.
+		//$ var server = mc().getSingleplayerServer();
+		//$ if (server != null) server.execute(() -> server.setDifficulty(diff, true));
 		//#else
 		//$ LevelSettings settings = new LevelSettings(w.name, type, hardcore, diff, w.cheats && !hardcore,
 		//$ 	new net.minecraft.world.level.GameRules(), net.minecraft.world.level.DataPackConfig.DEFAULT);
@@ -685,10 +723,10 @@ public final class Game121 implements Game {
 	//$
 	//$ @Override public void setToggleCrouch(boolean on) { mc().options.toggleCrouch = on; }
 	//#else
-	//$ // Eğilme tuşunu bas-bırak yapma ayarı 1.15'te geldi.
-	//$ @Override public boolean toggleCrouch() { return false; }
+	//$ // Eğilme tuşunu bas-bırak yapma ayarı 1.15'te geldi; öncesinde Crouch114.
+	//$ @Override public boolean toggleCrouch() { return Crouch114.toggle; }
 	//$
-	//$ @Override public void setToggleCrouch(boolean on) {}
+	//$ @Override public void setToggleCrouch(boolean on) { Crouch114.set(on); }
 	//#endif
 
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) {
@@ -718,7 +756,12 @@ public final class Game121 implements Game {
 		for (var tnt : nearbyTnt) {
 			float[] s = toScreen(tnt.getX(), tnt.getY() + 1.2, tnt.getZ());
 			if (s == null) continue;
-			out.add(new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight), tnt.getFuse() });
+			//#if MC >= 1.17
+			int fuse = tnt.getFuse();
+			//#else
+			//$ int fuse = tnt.getLife(); // getFuse burada yalnızca başlangıç süresidir
+			//#endif
+			out.add(new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight), fuse });
 		}
 		return out;
 	}
@@ -773,7 +816,11 @@ public final class Game121 implements Game {
 		float rx = (float) (x - cp.x), ry = (float) (y - cp.y), rz = (float) (z - cp.z);
 		float fov = (float) ((com.patron.pclient.mixin.GameRendererAccessor) renderer).pclient$fov(cam, 0f, true);
 		//#if MC >= 1.19.3
-		projMatrix.set(renderer.getProjectionMatrix(fov)).rotate(cam.rotation().conjugate(new org.joml.Quaternionf()));
+		projMatrix.set(renderer.getProjectionMatrix(fov));
+		//#if MC < 1.20.5
+		//$ projMatrix.rotateY((float) Math.PI); // 1.20.5 öncesi kamera uzayında ileri +Z'dir; Minecraft da çizerken 180° çevirir.
+		//#endif
+		projMatrix.rotate(cam.rotation().conjugate(new org.joml.Quaternionf()));
 		projVec.set(rx, ry, rz, 1f);
 		projMatrix.transform(projVec);
 		float px = projVec.x, py = projVec.y, pw = projVec.w;
@@ -783,6 +830,7 @@ public final class Game121 implements Game {
 		//#else
 		//$ var m = renderer.getProjectionMatrix(cam, 0f, true);
 		//#endif
+		//$ m.multiply(com.mojang.math.Vector3f.YP.rotationDegrees(180)); // Kamera uzayında ileri +Z'dir; Minecraft da çizerken 180° çevirir.
 		//$ var q = cam.rotation().copy();
 		//$ q.conj();
 		//$ m.multiply(q);

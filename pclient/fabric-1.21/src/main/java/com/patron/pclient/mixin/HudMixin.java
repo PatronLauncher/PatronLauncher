@@ -49,11 +49,11 @@ public abstract class HudMixin {
 	//$ 	GuiGraphics graphics = GuiGraphics.of(pose);
 	//#elif MC >= 1.16
 	//$ private void pclient$hud(com.mojang.blaze3d.vertex.PoseStack pose, float delta, CallbackInfo ci) {
-	//$ 	// 1.19 öncesi bu noktada yığın sohbet için ekranın altına kaydırılmıştır; HUD kendi temiz yığınıyla çizilir.
+	//$ 	// 1.19 öncesi bu noktada yığın sohbet için ekranın altına kaydırılmıştır; HUD kendi temiz yığınıyla çizilir (1.17 öncesi GL yığını aşağıda).
 	//$ 	GuiGraphics graphics = GuiGraphics.of(new com.mojang.blaze3d.vertex.PoseStack());
 	//#else
 	//$ private void pclient$hud(float delta, CallbackInfo ci) {
-	//$ 	// 1.16 öncesi dönüşüm GL yığınında; sohbet kendi kaydırmasını kendi içinde yapar.
+	//$ 	// 1.16 öncesi dönüşüm GL yığınındadır.
 	//$ 	GuiGraphics graphics = GuiGraphics.of(com.patron.pclient.legacy.PoseStack.GL);
 	//#endif
 		// Oyuncu yokken ya da HUD düzenleyicisi açıkken (öğeleri düzenleyici çizer) HUD çizilmez.
@@ -61,10 +61,23 @@ public abstract class HudMixin {
 		// HUD, PClient ekranları gibi sabit ölçekte çizilir: arayüz ölçeği büyüyünce öğeler birbirine binmez.
 		com.patron.pclient.fabric.Gfx121 gfx = com.patron.pclient.fabric.Gfx121.of(graphics);
 		boolean hud = mc.player != null && !(mc.screen instanceof com.patron.pclient.fabric.HostScreen h && h.screen() instanceof com.patron.pclient.gui.HudEditorScreen);
+		// 1.17 öncesi Minecraft sohbet için GL yığınını ekranın altına (yükseklik - 48) kaydırmıştır; HUD için geri alınır.
+		//#if MC >= 1.15 && MC < 1.17
+		//$ com.mojang.blaze3d.systems.RenderSystem.pushMatrix();
+		//$ com.mojang.blaze3d.systems.RenderSystem.translatef(0, 48 - mc.getWindow().getGuiScaledHeight(), 0);
+		//#elif MC < 1.15
+		//$ com.mojang.blaze3d.platform.GlStateManager.pushMatrix();
+		//$ com.mojang.blaze3d.platform.GlStateManager.translatef(0, 48 - mc.window.getGuiScaledHeight(), 0);
+		//#endif
 		gfx.drawFixed(() -> {
 			if (hud) ModuleManager.renderHud(gfx);
 			com.patron.pclient.gui.MessageToasts.render(gfx);
 		});
+		//#if MC >= 1.15 && MC < 1.17
+		//$ com.mojang.blaze3d.systems.RenderSystem.popMatrix();
+		//#elif MC < 1.15
+		//$ com.mojang.blaze3d.platform.GlStateManager.popMatrix();
+		//#endif
 	}
 
 	/** Özel nişangah açıkken Minecraft'ın nişangahı çizilmez. */
@@ -148,7 +161,7 @@ public abstract class HudMixin {
 		if (InterfaceModules.ScreenEffects.hidePortal()) ci.cancel();
 	}
 
-	// Bulantı 1.21.2 öncesinde arayüz katmanı değil kamera sarsıntısıdır; gizleme yalnızca yeni sürümlerde.
+	// Bulantının yeşil katmanı 1.21.2 öncesinde GameRenderer'dadır; bükülmeyi de GameRendererMixin gizler.
 	//#if MC >= 1.21.2
 	@Inject(method = "renderConfusionOverlay", at = @At("HEAD"), cancellable = true)
 	private void pclient$nausea(GuiGraphics graphics, float strength, CallbackInfo ci) {

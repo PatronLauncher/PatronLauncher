@@ -150,18 +150,89 @@ public final class RenderLimitMixins {
 
 	@Mixin(LevelRenderer.class)
 	public abstract static class Outline {
-		// Kenar rengi parametresi 1.21.2'de geldi; öncesinde çizgi her zaman siyahtır.
+		// Kenar rengi parametresi 1.21.2'de geldi; öncesinde çizgi renderShape'e sabit siyah verilir.
 		//#if MC >= 1.21.2
 		@ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		private int pclient$color(int color) { return InterfaceModules.BlockOutline.color(color); }
+		//#else
+		//#if MC >= 1.15
+		//$ @org.spongepowered.asm.mixin.injection.ModifyArgs(method = "renderHitOutline", at = @At(value = "INVOKE",
+		//$ 	target = "Lnet/minecraft/client/renderer/LevelRenderer;renderShape(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/phys/shapes/VoxelShape;DDDFFFF)V"))
+		//$ private void pclient$color(org.spongepowered.asm.mixin.injection.invoke.arg.Args args) {
+		//$ 	int first = 6;
+		//#else
+		//$ @org.spongepowered.asm.mixin.injection.ModifyArgs(method = "renderHitOutline", at = @At(value = "INVOKE",
+		//$ 	target = "Lnet/minecraft/client/renderer/LevelRenderer;renderShape(Lnet/minecraft/world/phys/shapes/VoxelShape;DDDFFFF)V"))
+		//$ private void pclient$color(org.spongepowered.asm.mixin.injection.invoke.arg.Args args) {
+		//$ 	int first = 4;
+		//#endif
+		//$ 	if (!InterfaceModules.BlockOutline.active()) return;
+		//$ 	int c = InterfaceModules.BlockOutline.color(0);
+		//$ 	args.set(first, (c >> 16 & 255) / 255f);
+		//$ 	args.set(first + 1, (c >> 8 & 255) / 255f);
+		//$ 	args.set(first + 2, (c & 255) / 255f);
+		//$ 	args.set(first + 3, (c >>> 24) / 255f);
+		//$ }
 		//#endif
 
-		// Çizgi kalınlığı parametresi 1.21.9'da geldi; öncesinde yalnızca renk değişir.
+		// Çizgi kalınlığı parametresi 1.21.9'da geldi. Öncesinde kalınlık bütün çizgilerde ortak: çerçeve tek başına bir
+		// partide çizilir, kalınlık yalnızca o parti boyunca değişir (LineWidth); hitbox gibi diğer çizgiler etkilenmez.
 		//#if MC >= 1.21.9
 		@ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 		private float pclient$width(float width) { return InterfaceModules.BlockOutline.width(width); }
+		//#elif MC >= 1.15
+		//$ @ModifyVariable(method = "renderHitOutline", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+		//$ private com.mojang.blaze3d.vertex.VertexConsumer pclient$ownBatch(com.mojang.blaze3d.vertex.VertexConsumer lines) {
+		//$ 	if (!InterfaceModules.BlockOutline.active()) return lines;
+		//$ 	var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
+		//$ 	buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
+		//$ 	return buffers.getBuffer(net.minecraft.client.renderer.RenderType.lines());
+		//$ }
+		//$
+		//$ @Inject(method = "renderHitOutline", at = @At("RETURN"))
+		//$ private void pclient$drawOwnBatch(CallbackInfo ci) {
+		//$ 	if (!InterfaceModules.BlockOutline.active()) return;
+		//$ 	InterfaceModules.BlockOutline.drawing = true;
+		//$ 	try {
+		//$ 		net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource().endBatch(net.minecraft.client.renderer.RenderType.lines());
+		//$ 	} finally {
+		//$ 		InterfaceModules.BlockOutline.drawing = false;
+		//$ 	}
+		//$ }
+		//#else
+		//$ @org.spongepowered.asm.mixin.injection.ModifyArg(method = "renderHitOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;lineWidth(F)V"))
+		//$ private float pclient$width(float width) { return InterfaceModules.BlockOutline.width(width); }
 		//#endif
 	}
+
+	//#if MC >= 1.15 && MC < 1.21.9
+	//$ /** Blok çerçevesi çizilirken çizgi kalınlığı. */
+	//$ @Mixin(com.mojang.blaze3d.systems.RenderSystem.class)
+	//$ public abstract static class LineWidth {
+	//$ 	@ModifyVariable(method = "lineWidth", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	//$ 	private static float pclient$width(float width) {
+	//$ 		return InterfaceModules.BlockOutline.drawing ? InterfaceModules.BlockOutline.width(width) : width;
+	//$ 	}
+	//$ }
+	//#endif
+
+	//#if MC < 1.15
+	//$ /** 1.15 öncesi hasar rengi GL tamponuna kırmızı, yeşil, mavi, saydamlık sırasıyla yazılır (ilk dört put). */
+	//$ @Mixin(LivingEntityRenderer.class)
+	//$ public abstract static class HitTint {
+	//$ 	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "setupOverlayColor(Lnet/minecraft/world/entity/LivingEntity;FZ)Z",
+	//$ 		at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 0, remap = false))
+	//$ 	private float pclient$red(float v) { return InterfaceModules.HitColor.channel(v, 16); }
+	//$
+	//$ 	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "setupOverlayColor(Lnet/minecraft/world/entity/LivingEntity;FZ)Z",
+	//$ 		at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 1, remap = false))
+	//$ 	private float pclient$green(float v) { return InterfaceModules.HitColor.channel(v, 8); }
+	//$
+	//$ 	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "setupOverlayColor(Lnet/minecraft/world/entity/LivingEntity;FZ)Z",
+	//$ 		at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 2, remap = false))
+	//$ 	private float pclient$blue(float v) { return InterfaceModules.HitColor.channel(v, 0); }
+	//$ }
+	//#endif
 
 	@Mixin(ItemInHandRenderer.class)
 	public abstract static class Hands {

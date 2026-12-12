@@ -23,6 +23,10 @@
 		"GameRendererMixin",
 		"GuiMixin",
 		"HudMixin",
+//#if MC < 1.15
+		//$ "FontManagerMixin",
+		//$ "KeyMappingMixin",
+//#endif
 		"KeyboardHandlerMixin",
 //#if MC < 1.19
 		//$ "Legacy118Accessors$Fps",
@@ -45,6 +49,11 @@
 		"RenderLimitMixins$BlockEntities",
 		"RenderLimitMixins$Entities",
 		"RenderLimitMixins$Hands",
+//#if MC < 1.15
+		//$ "RenderLimitMixins$HitTint",
+//#elif MC < 1.21.9
+		//$ "RenderLimitMixins$LineWidth",
+//#endif
 		"RenderLimitMixins$NameTag",
 		"RenderLimitMixins$Names",
 		"RenderLimitMixins$Outline",

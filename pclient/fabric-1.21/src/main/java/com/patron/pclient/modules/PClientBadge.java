@@ -77,6 +77,10 @@ public final class PClientBadge extends Module {
 
 	//#if MC >= 1.16
 	private static MutableComponent glyph() { return Component.literal("").setStyle(GLYPH); }
+	//#else
+	//$ // 1.16 öncesi metin stili yazı tipi taşımaz: logo karakteri varsayılan yazı tipine eklenir (FontManagerMixin).
+	//$ private static Component glyph() { return Component.literal("").withStyle(ChatFormatting.WHITE); }
+	//#endif
 
 	public static Component tab(PlayerInfo info, Component name) {
 		if (!active() || !isUser(id(info))) return name;
@@ -88,17 +92,8 @@ public final class PClientBadge extends Module {
 		if (name == null || !(entity instanceof Player) || !active() || !isUser(entity.getUUID())) return name;
 		return Component.empty().append(glyph()).append(" ").append(name);
 	}
-	//#else
-	//$ // 1.16 öncesi metin stili yazı tipi taşımaz: logo çizilemez, adlar olduğu gibi kalır (varlık bilgisi yine paylaşılır).
-	//$ public static Component tab(PlayerInfo info, Component name) { return name; }
-	//$
-	//$ public static Component nameTag(Entity entity, Component name) { return name; }
-	//#endif
 
 	public static Component chat(Component message) {
-		//#if MC < 1.16
-		//$ if (message != null) return message;
-		//#endif
 		ClientPacketListener net = Minecraft.getInstance().getConnection();
 		if (message == null || net == null || !active()) return message;
 		String head = head(message.getString());
@@ -139,7 +134,24 @@ public final class PClientBadge extends Module {
 		}, Style.EMPTY);
 		return out;
 		//#else
-		//$ return message;
+		//$ Component out = Component.literal("");
+		//$ int offset = 0;
+		//$ boolean placed = false;
+		//$ for (Component part : (Iterable<Component>) message.stream()::iterator) {
+		//$ 	String text = part.getContents();
+		//$ 	Style style = part.getStyle().flatCopy();
+		//$ 	int start = offset;
+		//$ 	offset += text.length();
+		//$ 	if (placed || at >= offset) {
+		//$ 		out.append(Component.literal(text).setStyle(style));
+		//$ 		continue;
+		//$ 	}
+		//$ 	placed = true;
+		//$ 	if (at > start) out.append(Component.literal(text.substring(0, at - start)).setStyle(style));
+		//$ 	out.append(glyph()).append(Component.literal(" "));
+		//$ 	out.append(Component.literal(text.substring(at - start)).setStyle(style.copy()));
+		//$ }
+		//$ return out;
 		//#endif
 	}
 }

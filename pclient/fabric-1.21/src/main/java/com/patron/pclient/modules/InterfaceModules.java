@@ -207,6 +207,11 @@ public final class InterfaceModules {
 
 		private static BlockOutline self() { return ModuleManager.get(BlockOutline.class); }
 
+		/** 1.21.9 öncesi: çerçevenin kendi partisi şu an çiziliyor (çizgi kalınlığı yalnızca o sırada değişir). */
+		public static boolean drawing;
+
+		public static boolean active() { return self().isEnabled(); }
+
 		public static int color(int vanilla) { return self().isEnabled() ? self().color.get() : vanilla; }
 
 		public static float width(float vanilla) { return self().isEnabled() ? self().thickness.get().floatValue() : vanilla; }
@@ -238,8 +243,14 @@ public final class InterfaceModules {
 				for (int x = 0; x < SIZE; x++) com.patron.pclient.fabric.Mc.setArgb(pixels, x, y, argb);
 			texture.upload();
 			//#endif
-			// 1.15 öncesi hasar rengi doku değil sabit GL rengidir: modül orada etkisiz.
+			// 1.15 öncesi hasar rengi doku değil GL rengidir: RenderLimitMixins.HitTint her çizimde channel() ile değiştirir.
 			applied = argb;
+		}
+
+		/** Modül açıksa rengin verilen kanalı (kaydırma 16 kırmızı, 8 yeşil, 0 mavi), değilse Minecraft'ın değeri. */
+		public static float channel(float vanilla, int shift) {
+			HitColor m = ModuleManager.get(HitColor.class);
+			return m.isEnabled() ? (m.color.get() >> shift & 255) / 255f : vanilla;
 		}
 	}
 
