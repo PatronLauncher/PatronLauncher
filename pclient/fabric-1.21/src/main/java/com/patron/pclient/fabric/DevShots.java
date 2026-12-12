@@ -741,6 +741,7 @@ public final class DevShots {
 		//$ 	if (t == 7 || t == 12 || t == 17 || t == 22) grab("52-rot" + ((t - 7) / 5 * 90) + ".png", msg -> {});
 		//$ }
 		//#endif
+		//#if MC >= 1.15
 		if (t == 27 && SHOTS.get(i).name.equals("54-sodium-video") && !(mc.screen instanceof HostScreen)) {
 			Screen sodium = mc.screen;
 			PClientFabric.LOG.info("devcheck sodium yenileme -> {}", RecommendedPrompt.fresh(sodium) != sodium);
@@ -748,6 +749,7 @@ public final class DevShots {
 				if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().startsWith("PClient")) RecommendedPrompt.open(sodium);
 			PClientFabric.LOG.info("devcheck sodium düğmesi -> {}", name(mc.screen));
 		}
+		//#endif
 		//#if MC < 1.20.3
 		//$ // Daha yeni sürümde oynanmış dünya açılmamalı (dünya klasörü bütün sürümlerde ortaktır).
 		//$ if (t == 27 && WORLD_ONLY && SHOTS.get(i).name.equals("10-worlds")) {

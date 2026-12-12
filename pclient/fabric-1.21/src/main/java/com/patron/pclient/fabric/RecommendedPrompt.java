@@ -1,3 +1,5 @@
+//#if MC >= 1.15
+// Sodium 1.14.4'e hiç çıkmadı.
 package com.patron.pclient.fabric;
 
 import com.patron.pclient.L;
@@ -51,3 +53,4 @@ public final class RecommendedPrompt {
 		return sodium;
 	}
 }
+//#endif
