@@ -156,10 +156,8 @@ pub struct App {
 /// Hazır oyunun koşulları: seçili hesap, PClient sürümü, bellek, Java ve PClient girdileri. Hesap yoksa None.
 fn warm_key(root: &std::path::Path, state: &State) -> Option<crate::warm::Key> {
     let account = state.account()?;
+    // Her PClient sürümü hazır bekleyebilir (1.8.9/1.12.2 pencereyi görünmez bir çerçevede açar).
     let minecraft = crate::pclient::selected(root).minecraft;
-    if !crate::pclient::warm_supported(minecraft) {
-        return None;
-    }
     Some(crate::warm::Key {
         account: Some(account.id),
         minecraft: minecraft.into(),

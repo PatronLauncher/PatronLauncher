@@ -3,6 +3,7 @@ package com.patron.pclient.lf;
 import com.patron.pclient.config.ImportedOptions;
 import com.patron.pclient.config.LegacyOptions;
 import com.patron.pclient.config.RecommendedSettings;
+import com.patron.pclient.platform.WarmStart;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
@@ -21,6 +22,8 @@ public final class PClientLegacyPreLaunch implements PreLaunchEntrypoint {
 
 	@Override
 	public void onPreLaunch() {
+		// Pencere oluşturulmadan önce: launcher bu oyunu gizli hazırlıyorsa pencere görünmez açılır.
+		WarmStart.begin(Boolean.getBoolean(WarmStart.PROPERTY));
 		Path dir = FabricLoader.getInstance().getGameDir();
 		RecommendedSettings.markFreshOptions(!LegacyOptions.hasOptions(dir));
 		ImportedOptions.merge(dir);

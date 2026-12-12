@@ -63,6 +63,8 @@ loom {
 				vmArg "-Dpclient.devshots=${project.property('devshots')}"
 				// Modern sürümlerin çekimleriyle aynı boyut (karşılaştırma için).
 				programArgs '--width', '1280', '--height', '720'
+				// -Pdevwarm: launcher'ın hazır bekleyen (gizli) oyununu taklit eder; DevShots189 "SHOW" gönderir.
+				if (project.hasProperty('devwarm')) vmArg "-Dpclient.warm=true"
 			}
 		}
 	}

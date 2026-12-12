@@ -18,6 +18,7 @@
 		"MinecraftSessionAccessor",
 		"ParticleManagerMixin",
 		"PlayerListHudMixin",
+		"SoundSystemMixin",
 		"TextRendererMixin",
 		"ToastMixin",
 		"WorldRendererMixin"

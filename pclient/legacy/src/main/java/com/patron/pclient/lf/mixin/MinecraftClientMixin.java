@@ -45,8 +45,24 @@ public abstract class MinecraftClientMixin {
 	/** 1.8.9 menülerde 30 FPS'e sabitler; PClient oyuncunun sınırını ekran yenileme hızına kadar kullanır. */
 	@Inject(method = "getMaxFramerate", at = @At("RETURN"), cancellable = true)
 	private void pclient$menuFps(CallbackInfoReturnable<Integer> cir) {
+		if (com.patron.pclient.platform.WarmStart.hidden()) {
+			cir.setReturnValue(com.patron.pclient.platform.WarmStart.HIDDEN_FPS);
+			return;
+		}
 		if (world != null) return;
 		int refresh = Display.getDesktopDisplayMode() == null ? 0 : Display.getDesktopDisplayMode().getFrequency();
 		cir.setReturnValue(Hooks.menuFramerate(MinecraftClient.getInstance().options.maxFramerate, refresh));
+	}
+
+	/** Hazır bekleyen oyun: pencere görünmez bir çerçevenin içinde oluşturulur (Warm189). */
+	@Inject(method = "setPixelFormat", at = @At("HEAD"))
+	private void pclient$hiddenWindow(CallbackInfo ci) {
+		com.patron.pclient.lf.Warm189.beforeCreate();
+	}
+
+	/** Gizliyken tam ekran ertelenir (uygulansa pencere görünürdü); gösterilince Warm189 uygular. */
+	@Inject(method = "toggleFullscreen", at = @At("HEAD"), cancellable = true)
+	private void pclient$fullscreenLater(CallbackInfo ci) {
+		if (com.patron.pclient.platform.WarmStart.hidden()) ci.cancel();
 	}
 }

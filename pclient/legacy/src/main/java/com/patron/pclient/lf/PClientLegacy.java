@@ -18,5 +18,7 @@ public final class PClientLegacy implements ClientModInitializer {
 		LegacyPlatform.install();
 		version = FabricLoader.getInstance().getModContainer(ID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		PClientCore.init(Modules189.create());
+		// Geliştirmede Gradle girdiyi hemen kapatır; gizli oyun "launcher gitti" sanıp kapanmasın (DevShots189 SHOW gönderir).
+		if (System.getProperty("pclient.devshots") == null) com.patron.pclient.platform.WarmStart.start(System.in);
 	}
 }

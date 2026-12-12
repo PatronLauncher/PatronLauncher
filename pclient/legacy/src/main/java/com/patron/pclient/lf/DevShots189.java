@@ -76,9 +76,39 @@ public final class DevShots189 {
 			? ((HostScreen189) mc.currentScreen).screen().getClass().getSimpleName() : mc.currentScreen.getClass().getSimpleName()));
 	}
 
+	private static int warmTicks;
+
+	/** Hazır oyun testi: gizli açılan oyuna launcher gibi "SHOW" gönderir; durum warm.txt'ye yazılır. */
+	private static void warmCheck(MinecraftClient mc) {
+		int t = ++warmTicks;
+		if (t == 200) {
+			warmNote("gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " ekran=" + mc.currentScreen + " parent=" + org.lwjgl.opengl.Display.getParent());
+			com.patron.pclient.platform.WarmStart.handle("SHOW");
+		}
+		if (t == 260) {
+			warmNote("gösterildi gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " parent=" + org.lwjgl.opengl.Display.getParent()
+					+ " aktif=" + org.lwjgl.opengl.Display.isActive() + " boyut=" + org.lwjgl.opengl.Display.getWidth() + "x" + org.lwjgl.opengl.Display.getHeight());
+			shot(mc, "warm-shown");
+		}
+		if (t == 300) mc.scheduleStop();
+	}
+
+	private static void warmNote(String line) {
+		try {
+			java.nio.file.Files.write(java.nio.file.Paths.get(DIR, "warm.txt"), (System.currentTimeMillis() + " " + line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (java.io.IOException e) {
+			PClientLegacy.LOG.warn("warm.txt yazılamadı", e);
+		}
+	}
+
 	public static void tick() {
 		if (DIR == null) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
+		if (Boolean.getBoolean(com.patron.pclient.platform.WarmStart.PROPERTY)) {
+			warmCheck(mc);
+			return;
+		}
 		mc.options.pauseOnLostFocus = false;
 		if (tick < 0) {
 			if (!(mc.currentScreen instanceof HostScreen189)) return;

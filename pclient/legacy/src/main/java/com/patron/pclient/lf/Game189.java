@@ -445,7 +445,7 @@ public final class Game189 implements Game {
 	}
 
 	/** Eski sürümler hazır bekletilmez. */
-	@Override public void showWindow() {}
+	@Override public void showWindow() { Warm189.show(); }
 
 	/** Gfx'i kullanmayan derleyici uyarısı olmasın diye. */
 	static Gfx gfx() { return Gfx189.INSTANCE; }

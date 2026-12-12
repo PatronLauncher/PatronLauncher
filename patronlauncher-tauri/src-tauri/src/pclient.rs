@@ -61,11 +61,6 @@ pub fn java_major(profile: Uuid, minecraft: &str, wanted: u32) -> u32 {
 }
 /// Legacy Fabric ile açılan PClient sürümleri (pclient/legacy).
 const LEGACY_FABRIC_RELEASES: &[&str] = &["1.8.9", "1.12.2"];
-/// Hazır bekleyen oyun (gizli pencereyle önceden açma) yalnızca pencereyi gizleyebilen sürümlerde: LWJGL 2 kullanan
-/// Legacy Fabric sürümlerinde pencere gizlenemez, oyun launcher açılır açılmaz görünürdü.
-pub fn warm_supported(minecraft: &str) -> bool {
-    !LEGACY_FABRIC_RELEASES.contains(&minecraft)
-}
 /// Gizli PClient profilinin sabit kimliği ("PCLIENT" baytlarından türetilmiştir).
 pub const PROFILE_ID: Uuid = Uuid::from_u128(0x5043_4c49_454e_5400_8000_0000_0000_0001);
 /// Derleme sırasında gömülen modlar: 26.x (pclient/fabric, -Pmc) ve 1.17–1.21 (pclient/fabric-1.21, -Pmc) çıktıları.
@@ -1125,14 +1120,6 @@ mod tests {
         assert_eq!(java_major(Uuid::nil(), "1.16.5", 8), 8);
         assert_eq!(java_major(PROFILE_ID, "1.8.9", 8), 8);
         assert_eq!(java_major(PROFILE_ID, "1.12.2", 8), 8);
-    }
-
-    #[test]
-    fn legacy_fabric_versions_are_never_pre_started() {
-        assert!(!warm_supported("1.8.9"));
-        assert!(!warm_supported("1.12.2"));
-        assert!(warm_supported("1.14.4"));
-        assert!(warm_supported(MINECRAFT));
     }
 
     #[test]
