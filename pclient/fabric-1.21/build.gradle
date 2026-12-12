@@ -124,10 +124,14 @@ dependencies {
 		modLocalRuntime "net.fabricmc.fabric-api:fabric-resource-loader-v0:3.3.4+4fc5413f3e"
 		modLocalRuntime "net.fabricmc.fabric-api:fabric-transitive-access-wideners-v1:7.0.8+0107c3da3e"
 	}
-	// 1.19.4'ün Sodium'u (0.4) model çizimini kendi yazıcısına çevirir; o yolu denemek için: -Pmc=1.19.4 -Psodium.
-	if (project.hasProperty('sodium') && mc == '1.19.4') {
+	// Eski Sodium'lar (0.2–0.7) bütün Fabric API ile denenir: -Pmc=<sürüm> -Psodium. 1.19.4'ünki (0.4) model çizimini
+	// kendi yazıcısına çevirir.
+	def devApi = ['1.21.8': '0.129.0+1.21.8', '1.21.4': '0.119.2+1.21.4', '1.21.1': '0.116.4+1.21.1', '1.20.4': '0.97.0+1.20.4', '1.20.1': '0.92.2+1.20.1',
+		'1.19.4': '0.87.2+1.19.4', '1.18.2': '0.77.0+1.18.2', '1.17.1': '0.46.1+1.17', '1.16.5': '0.42.0+1.16'][mc]
+	if (project.hasProperty('sodium') && devApi) {
 		modLocalRuntime "maven.modrinth:sodium:${target.sodium}"
-		modLocalRuntime "net.fabricmc.fabric-api:fabric-api:0.87.2+1.19.4"
+		modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${devApi}") { exclude group: 'net.fabricmc', module: 'fabric-loader' }
+		if (mc in ['1.18.2', '1.17.1']) localRuntime 'org.joml:joml:1.10.4' // Sodium'un içine gömülüdür
 	}
 }
 
@@ -146,6 +150,8 @@ loom {
 			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
 			// -Pdevworld: ekran çekimlerini atlar, yalnızca dünya listesi ve oyun içi denetimler yapılır.
 			if (project.hasProperty('devworld')) vmArg "-Dpclient.devworld=true"
+			// Sodium 0.5+ geliştirme ortamının yeni LWJGL'ini reddeder.
+			if (project.hasProperty('sodium')) vmArg "-Dsodium.checks.issue2561=false"
 			// -Pdevwarm: launcher'ın hazır bekleyen (gizli) oyununu taklit eder; DevShots "SHOW" gönderip açılış işaretini dener.
 			if (project.hasProperty('devwarm')) vmArg "-Dpclient.warm=true"
 		}

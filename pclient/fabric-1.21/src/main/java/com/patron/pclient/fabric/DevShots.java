@@ -107,7 +107,7 @@ public final class DevShots {
 		new Shot("20-module-autotext", () -> HostScreen.of(new ModuleSettingsScreen(ModuleManager.byId("autotext"), null))));
 
 	private static final List<Shot> SHOTS = !WORLD_ONLY ? ALL
-		: ALL.stream().filter(s -> s.name.equals("10-worlds")).collect(java.util.stream.Collectors.toList());
+		: ALL.stream().filter(s -> (s.name.equals("10-worlds") || s.name.equals("54-sodium-video"))).collect(java.util.stream.Collectors.toList());
 
 	private DevShots() {}
 
@@ -118,6 +118,18 @@ public final class DevShots {
 		try {
 			return (Screen) Class.forName("net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen").getMethod("createScreen", Screen.class).invoke(null, (Object) null);
 		} catch (ReflectiveOperationException e) {
+			// 0.8 öncesi
+			for (String old : List.of("net.caffeinemc.mods.sodium.client.gui.SodiumOptionsGUI", "me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI")) {
+				try {
+					var constructor = Class.forName(old).getDeclaredConstructor(Screen.class);
+					constructor.setAccessible(true);
+					return (Screen) constructor.newInstance((Object) null);
+				} catch (ClassNotFoundException missing) {
+					continue;
+				} catch (ReflectiveOperationException broken) {
+					PClientFabric.LOG.error("devshot sodium", broken);
+				}
+			}
 			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.SETTINGS));
 		}
 	}
@@ -729,9 +741,16 @@ public final class DevShots {
 		//$ 	if (t == 7 || t == 12 || t == 17 || t == 22) grab("52-rot" + ((t - 7) / 5 * 90) + ".png", msg -> {});
 		//$ }
 		//#endif
+		if (t == 27 && SHOTS.get(i).name.equals("54-sodium-video") && !(mc.screen instanceof HostScreen)) {
+			Screen sodium = mc.screen;
+			PClientFabric.LOG.info("devcheck sodium yenileme -> {}", RecommendedPrompt.fresh(sodium) != sodium);
+			for (var child : List.copyOf(sodium.children()))
+				if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().startsWith("PClient")) RecommendedPrompt.open(sodium);
+			PClientFabric.LOG.info("devcheck sodium düğmesi -> {}", name(mc.screen));
+		}
 		//#if MC < 1.20.3
 		//$ // Daha yeni sürümde oynanmış dünya açılmamalı (dünya klasörü bütün sürümlerde ortaktır).
-		//$ if (t == 27 && WORLD_ONLY) {
+		//$ if (t == 27 && WORLD_ONLY && SHOTS.get(i).name.equals("10-worlds")) {
 		//$ 	com.patron.pclient.platform.Platform.game().openWorld("New World", null);
 		//$ 	PClientFabric.LOG.info("devcheck yeni sürüm dünyası -> ekran {} sunucu {}", name(mc.screen), mc.getSingleplayerServer() == null ? "yok" : "AÇILDI");
 		//$ }

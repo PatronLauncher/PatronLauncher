@@ -23,6 +23,9 @@
 		"GameRendererMixin",
 		"GuiMixin",
 		"HudMixin",
+//#if MC >= 1.15 && MC < 1.21.9
+		//$ "SodiumScreenMixin",
+//#endif
 //#if MC < 1.15
 		//$ "FontManagerMixin",
 		//$ "KeyMappingMixin",
