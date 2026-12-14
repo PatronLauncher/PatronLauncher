@@ -337,15 +337,7 @@ export default function App() {
       {state?.busy && !state.running && (
         <div className="install-status" role="status">
           <span>
-            {(
-              state.quick_profile ??
-              state.profiles.find((p) => p.id === state.selected_profile)
-            )?.loader ?? "Minecraft"}{" "}
-            {(
-              state.quick_profile ??
-              state.profiles.find((p) => p.id === state.selected_profile)
-            )?.version ?? ""}{" "}
-            ·{" "}
+            {state.working ? `${state.working} · ` : ""}
             {state.status.startsWith("Microsoft")
               ? t("Giriş bekleniyor")
               : t("Hazırlanıyor / kuruluyor")}

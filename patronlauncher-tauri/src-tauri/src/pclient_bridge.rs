@@ -35,7 +35,15 @@ const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 8 * 1024;
 const MAX_CONNECTIONS: usize = 16;
 /// Oyundaki HUD ve müzik ekranı aynı anda sorsa da medya oturumu bir kez okunur.
-const NOW_PLAYING_TTL: Duration = Duration::from_millis(1500);
+const NOW_PLAYING_TTL: Duration = Duration::from_millis(1000);
+/// Düğmeye basıldıktan sonraki saniyelerde oynatıcı yeni durumunu bildirene kadar önbellek kısa tutulur; yoksa ilk
+/// sorguda gelen eski durum oyuna bir süre daha gösterilirdi.
+const AFTER_CONTROL: Duration = Duration::from_secs(8);
+const AFTER_CONTROL_TTL: Duration = Duration::from_millis(150);
+
+fn now_playing_ttl(since_control: Option<Duration>) -> Duration {
+    if since_control.is_some_and(|d| d < AFTER_CONTROL) { AFTER_CONTROL_TTL } else { NOW_PLAYING_TTL }
+}
 
 #[derive(Default)]
 struct Login {
@@ -51,6 +59,7 @@ struct Bridge {
     root: PathBuf,
     login: Mutex<Login>,
     now_playing: Mutex<Option<(Instant, Value)>>,
+    media_control: Mutex<Option<Instant>>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -163,13 +172,25 @@ fn png_of(data_url: &str) -> Option<String> {
     data_url.strip_prefix("data:image/png;base64,").map(str::to_string)
 }
 
-/// Hesabın skini (launcher'ın önbelleğinden); yoksa png: null.
-fn skin(bridge: &Bridge, id: Uuid) -> Result<Value> {
+/// Hesabın skini (launcher'ın önbelleğinden). Skini yoksa png: null; alınamadıysa hata (oyun sonra yeniden dener).
+/// Yalnızca launcher'daki hesaplar sorulabilir: hesap `id` ile ya da oyundaki oturumun `uuid`/`name` bilgisiyle bulunur.
+fn skin(bridge: &Bridge, body: &Value) -> Result<Value> {
     let state = call(bridge, Action::Read)?;
-    let account = state.accounts.iter().find(|a| a.id == id).context("Hesap bulunamadı.")?;
+    let account = skin_account(&state.accounts, body).context("Hesap bulunamadı.")?;
     let uuid = (account.kind == crate::model::AccountKind::Microsoft).then_some(account.uuid.as_str());
-    let png = crate::skins::fetch(&bridge.root, &account.name, uuid).ok().flatten().and_then(|s| png_of(&s.data_url));
-    Ok(json!({ "png": png }))
+    let found = crate::skins::fetch(&bridge.root, &account.name, uuid)?;
+    Ok(json!({ "png": found.as_ref().and_then(|s| png_of(&s.data_url)), "slim": found.is_some_and(|s| s.slim) }))
+}
+
+fn skin_account<'a>(accounts: &'a [Account], body: &Value) -> Option<&'a Account> {
+    if let Some(id) = body["id"].as_str() {
+        return Uuid::parse_str(id).ok().and_then(|id| accounts.iter().find(|a| a.id == id));
+    }
+    let uuid = body["uuid"].as_str().and_then(|u| Uuid::parse_str(u).ok());
+    accounts
+        .iter()
+        .find(|a| uuid.is_some() && Uuid::parse_str(&a.uuid).ok() == uuid)
+        .or_else(|| accounts.iter().find(|a| Some(a.name.as_str()) == body["name"].as_str()))
 }
 
 fn session_json(account: &Account, client_id: &str) -> Result<Value> {
@@ -254,7 +275,8 @@ fn microsoft_cancel(bridge: &Bridge) -> Result<Value> {
 fn now_playing(bridge: &Bridge) -> Result<Value> {
     let mut cache = bridge.now_playing.lock().map_err(|_| anyhow!("kilit"))?;
     if let Some((at, value)) = cache.as_ref() {
-        if at.elapsed() < NOW_PLAYING_TTL {
+        let control = bridge.media_control.lock().ok().and_then(|c| c.map(|at| at.elapsed()));
+        if at.elapsed() < now_playing_ttl(control) {
             return Ok(value.clone());
         }
     }
@@ -421,7 +443,7 @@ fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
             Ok(accounts_json(&call(bridge, Action::MoveAccount { id, to })?))
         }
         ("POST", "/v1/accounts/sort") => Ok(accounts_json(&call(bridge, Action::SortAccounts)?)),
-        ("POST", "/v1/skin") => skin(bridge, account_id(&parsed)?),
+        ("POST", "/v1/skin") => skin(bridge, &parsed),
         ("POST", "/v1/accounts/microsoft/start") => microsoft_start(bridge),
         ("GET", "/v1/accounts/microsoft/status") => microsoft_status(bridge),
         ("POST", "/v1/accounts/microsoft/cancel") => microsoft_cancel(bridge),
@@ -492,6 +514,7 @@ fn route(bridge: &Arc<Bridge>, head: &Head, body: &[u8]) -> Result<Value> {
             let action = text_field(&parsed, "action")?;
             media::control(&action, parsed["value"].as_i64())?;
             *bridge.now_playing.lock().map_err(|_| anyhow!("kilit"))? = None;
+            *bridge.media_control.lock().map_err(|_| anyhow!("kilit"))? = Some(Instant::now());
             Ok(json!({ "ok": true }))
         }
         _ => Err(anyhow!("Bilinmeyen istek.")),
@@ -537,7 +560,7 @@ pub fn start(app: AppHandle, root: &Path) {
             return;
         }
     };
-    let bridge = Arc::new(Bridge { app, root: root.to_path_buf(), login: Mutex::default(), now_playing: Mutex::new(None) });
+    let bridge = Arc::new(Bridge { app, root: root.to_path_buf(), login: Mutex::default(), now_playing: Mutex::new(None), media_control: Mutex::new(None) });
     let token = Arc::new(token);
     let active = Arc::new(AtomicUsize::new(0));
     thread::spawn(move || {
@@ -567,6 +590,23 @@ mod tests {
             authorization: authorization.into(),
             length: 0,
         }
+    }
+
+    #[test]
+    fn skin_is_found_by_id_uuid_or_name_and_never_guessed() {
+        let account = |name: &str, kind: &str| -> Account {
+            serde_json::from_value(json!({ "id": Uuid::new_v4(), "name": name, "uuid": Uuid::new_v4(), "kind": kind })).unwrap()
+        };
+        let accounts = [account("Yerel_1", "Local"), account("Premium", "Microsoft")];
+        let name = |body: Value| skin_account(&accounts, &body).map(|a| a.name.clone());
+        assert_eq!(name(json!({ "id": accounts[1].id })).as_deref(), Some("Premium"));
+        // Oyun UUID'yi tiresiz de gönderebilir.
+        let bare = accounts[1].uuid.replace('-', "");
+        assert_eq!(name(json!({ "uuid": bare, "name": "Başka" })).as_deref(), Some("Premium"));
+        assert_eq!(name(json!({ "uuid": Uuid::new_v4(), "name": "Yerel_1" })).as_deref(), Some("Yerel_1"));
+        assert_eq!(name(json!({ "name": "Tanınmayan" })), None);
+        assert_eq!(name(json!({ "id": Uuid::new_v4(), "name": "Yerel_1" })), None);
+        assert_eq!(name(json!({})), None);
     }
 
     #[test]
@@ -629,6 +669,13 @@ mod tests {
         assert!(parse_move(&json!({ "id": id.to_string() })).is_err());
         assert!(parse_move(&json!({ "id": id.to_string(), "to": -1 })).is_err());
         assert!(parse_move(&json!({ "id": "x", "to": 0 })).is_err());
+    }
+
+    #[test]
+    fn media_state_is_fresh_right_after_a_control() {
+        assert_eq!(now_playing_ttl(None), NOW_PLAYING_TTL);
+        assert_eq!(now_playing_ttl(Some(Duration::from_secs(1))), AFTER_CONTROL_TTL);
+        assert_eq!(now_playing_ttl(Some(Duration::from_secs(60))), NOW_PLAYING_TTL);
     }
 
     #[test]

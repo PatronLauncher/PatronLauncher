@@ -71,7 +71,7 @@ async function setup(page: Page, ui: "launcher" | "pclient", offline = false) {
           return { state: "signed_in", username: "justt_", display: "Justt_", profile_url: "https://patronlauncher.net/u/justt_", code: null, error: null };
         if (command === "social_status") return { connected: true };
         if (command === "patron_open_player") return null;
-        if (command === "pclient_versions") return [{ minecraft: "26.3", ready: true, installed: true, selected: true, performance: null }];
+        if (command === "pclient_versions") return [{ minecraft: "26.3", ready: true, installed: true, selected: true, performance: null, performance_mods: [["Sodium", "sodium"]] }];
         if (command === "join_friend") return { state: structuredClone(state), news: null };
         if (command === "social_api") {
           if (offline) throw "error sending request";

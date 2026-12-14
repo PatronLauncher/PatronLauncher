@@ -30,6 +30,8 @@ pub struct Snapshot {
     pub selected_version: Option<String>,
     pub status: String,
     pub busy: bool,
+    /// Süren işlemin hedefi (ör. "PClient 1.8.9"); işlem yoksa ya da hedefi yoksa None.
+    pub working: Option<String>,
     pub running: bool,
     /// Oyun penceresi açılıp ilk menüye ulaştı.
     pub game_ready: bool,

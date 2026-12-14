@@ -332,6 +332,19 @@ mod audio {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Elle ölçüm (yalnızca okur, oynatıcıya dokunmaz): cargo test media_timings -- --ignored --nocapture
+    #[test]
+    #[ignore = "bilgisayarda çalan müziğe bağlı"]
+    fn media_timings() {
+        for _ in 0..4 {
+            let at = std::time::Instant::now();
+            let found = session().unwrap().is_some();
+            let session_ms = at.elapsed().as_secs_f64() * 1000.0;
+            let at = std::time::Instant::now();
+            let playing = now_playing().unwrap().map(|n| n.is_playing);
+            println!("oturum {found}: {session_ms:.1} ms, durum {playing:?}: {:.1} ms", at.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
     #[test]
     fn app_names_are_readable() {
         assert_eq!(app_name("Spotify.exe"), "Spotify");

@@ -10,10 +10,12 @@ export type PClientRelease = {
   ready: boolean;
   installed: boolean;
   selected: boolean;
-  /** Bu sürüm için performans modları kararı; null: henüz sorulmadı, "unavailable": sürüm için mod yok. */
-  performance: "installed" | "declined" | "unavailable" | null;
+  /** Bu sürüm için performans modları kararı; null: henüz sorulmadı. */
+  performance: "installed" | "declined" | null;
+  /** Bu sürümün performans modları: görünen ad ve Modrinth kısa adı. */
+  performance_mods: [string, string][];
 };
-type Request = { minecraft: string; done: (proceed: boolean) => void };
+type Request = { minecraft: string; mods: [string, string][]; done: (proceed: boolean) => void };
 
 let ask: ((request: Request) => void) | null = null;
 /** Hatırlatma launcher oturumu başına bir kez gösterilir. */
@@ -28,23 +30,13 @@ export async function ensurePerformanceChoice(): Promise<boolean> {
   const selected = Array.isArray(list) ? list.find((r) => r.selected) : undefined;
   if (!selected?.ready || selected.performance !== null || !ask) return true;
   const open = ask;
-  return new Promise((done) => open({ minecraft: selected.minecraft, done }));
+  return new Promise((done) => open({ minecraft: selected.minecraft, mods: selected.performance_mods, done }));
 }
-
-const SOURCES: [string, string][] = [
-  ["Sodium", "https://modrinth.com/mod/sodium"],
-  ["Lithium", "https://modrinth.com/mod/lithium"],
-  ["FerriteCore", "https://modrinth.com/mod/ferrite-core"],
-  ["ImmediatelyFast", "https://modrinth.com/mod/immediatelyfast"],
-  ["Krypton", "https://modrinth.com/mod/krypton"],
-  ["BadOptimizations", "https://modrinth.com/mod/badoptimizations"],
-  ["Iris", "https://modrinth.com/mod/iris"],
-];
 
 /** PClient arayüzündeki performans modları onayı ile kurulmamış sürümlerin hatırlatması. */
 export default function PerformancePrompt() {
   const [request, setRequest] = useState<Request | null>(null);
-  const [missing, setMissing] = useState<string[]>([]);
+  const [missing, setMissing] = useState<PClientRelease[]>([]);
   const [hide, setHide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +57,7 @@ export default function PerformancePrompt() {
     ])
       .then(([list, hidden]) => {
         if (!alive || reminded || hidden || !Array.isArray(list)) return;
-        const declined = list.filter((r) => r.ready && r.performance === "declined").map((r) => r.minecraft);
+        const declined = list.filter((r) => r.ready && r.performance === "declined");
         if (declined.length) {
           reminded = true;
           setMissing(declined);
@@ -107,7 +99,7 @@ export default function PerformancePrompt() {
     setBusy(true);
     setError("");
     try {
-      for (const version of missing) await invoke("pclient_performance", { version, install: true });
+      for (const r of missing) await invoke("pclient_performance", { version: r.minecraft, install: true });
       setMissing([]);
     } catch (e) {
       setError(String(e));
@@ -116,10 +108,16 @@ export default function PerformancePrompt() {
     }
   };
 
+  // Modlar sürüme göre değişir (ör. 1.8.9'da Phosphor); hatırlatma birkaç sürümü birden kapsayabilir.
+  const mods = new Map(request ? request.mods : missing.flatMap((r) => r.performance_mods));
   const sources = (
     <p className="pc-perf-sources">
-      {SOURCES.map(([name, url]) => (
-        <button key={name} className="pc-link" onClick={() => void invoke("open_external", { url }).catch(() => {})}>
+      {[...mods].map(([name, slug]) => (
+        <button
+          key={slug}
+          className="pc-link"
+          onClick={() => void invoke("open_external", { url: "https://modrinth.com/mod/" + slug }).catch(() => {})}
+        >
           {name}
         </button>
       ))}
@@ -157,8 +155,8 @@ export default function PerformancePrompt() {
       <Modal title={t("Performans modları içermeyen sürümler")} close={closeReminder} locked={busy}>
         <p>{t("Bu PClient sürümlerini performans modları olmadan kurdun. Şimdi kurmak ister misin?")}</p>
         <ul className="pc-perf-list">
-          {missing.map((v) => (
-            <li key={v}>Minecraft {v}</li>
+          {missing.map((r) => (
+            <li key={r.minecraft}>Minecraft {r.minecraft}</li>
           ))}
         </ul>
         {sources}

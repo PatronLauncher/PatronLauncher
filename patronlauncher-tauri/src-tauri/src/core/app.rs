@@ -25,6 +25,11 @@ enum Launch {
     PClient { install_only: bool },
 }
 
+/// Durum çubuğunda görünen profil adı: yükleyici ve Minecraft sürümü.
+fn label(profile: &Profile) -> String {
+    format!("{:?} {}", profile.loader, profile.version)
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     Tick,
@@ -114,6 +119,8 @@ pub struct App {
     status: String,
     log: Vec<String>,
     busy: bool,
+    /// Süren işlemin hedefi (ör. "PClient 1.8.9", "Fabric 1.21.4"); hedefi yoksa None.
+    working: Option<String>,
     running: bool,
     /// Oyun penceresi menüye ulaştı (PClient çıktısındaki işaretle).
     game_ready: bool,
@@ -224,6 +231,7 @@ impl App {
             status,
             log: vec![],
             busy: false,
+            working: None,
             running: false,
             game_ready: false,
             load_failed,
@@ -294,11 +302,16 @@ impl App {
             }
         }
     }
+    /// İşlemi başlatır; arayüz seçili profili değil burada verilen hedefi gösterir.
+    fn begin(&mut self, working: Option<String>) {
+        self.busy = true;
+        self.working = working;
+    }
     fn refresh(&mut self) {
         let tx = self.tx.clone();
         let root = self.root.clone();
         let profiles = self.state.profiles.clone();
-        self.busy = true;
+        self.begin(None);
         let lease = self._instance_lock.clone();
         std::thread::spawn(move || {
             let _lease = lease;
@@ -745,7 +758,7 @@ impl App {
                     self.status("Microsoft girişi bu derlemede henüz etkin değil: PatronLauncher uygulama kimliği eksik.".into());
                     return;
                 }
-                self.busy = true;
+                self.begin(Some("Microsoft".into()));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 let cancel = self.cancel.clone();
                 let tx = self.tx.clone();
@@ -932,7 +945,7 @@ impl App {
                     return;
                 }
                 self.restore_confirm = false;
-                self.busy = true;
+                self.begin(Some(label(&profile)));
                 let root = self.root.clone();
                 let tx = self.tx.clone();
                 let lease = self._instance_lock.clone();
@@ -1136,7 +1149,7 @@ impl App {
         self.crash = None;
         self.crash_fixed = None;
         self.launching = true;
-        self.busy = true;
+        self.begin(Some(if pclient { format!("PClient {}", version.id) } else { self.state.profile().map_or_else(|| version.id.clone(), |p| label(&p)) }));
         self.game_ready = false;
         self.cancel = Arc::new(AtomicBool::new(false));
         let cancel = self.cancel.clone();
@@ -1276,7 +1289,7 @@ impl App {
             self.status("Önce bir Minecraft sürümü seçin.".into());
             return;
         }
-        self.busy = true;
+        self.begin(Some("Java".into()));
         self.cancel = Arc::new(AtomicBool::new(false));
         let root = self.root.clone();
         let custom = self.java_path.clone();
@@ -1418,6 +1431,7 @@ impl App {
             selected_version: self.selected_version.as_ref().map(|v| v.id.clone()),
             status: self.status.clone(),
             busy: self.busy,
+            working: self.working.clone().filter(|_| self.busy),
             running: self.running,
             game_ready: self.game_ready,
             load_failed: self.load_failed,
@@ -1556,7 +1570,7 @@ impl App {
             Action::ModJob { id, job } => {
                 let profile = self.profile(id)?;
                 crate::mods::supports(&profile).map_err(|e| e.to_string())?;
-                self.busy = true;
+                self.begin(Some(label(&profile)));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 let cancel = self.cancel.clone();
                 let root = self.root.clone();
@@ -1598,7 +1612,7 @@ impl App {
                 if !state.profiles.iter().any(|p| p.id == profile.id) {
                     state.profiles.push(profile.clone());
                 }
-                self.busy = true;
+                self.begin(Some(label(&profile)));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 self.status("Sürüm ortak depoya indiriliyor…".into());
                 let (root, cancel, tx, lease) = (
@@ -1733,7 +1747,7 @@ impl App {
                     loader,
                     loader_version,
                 };
-                self.busy = true;
+                self.begin(Some(label(&profile)));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 self.install_completion = Some(completion);
                 self.status("Profil ve yükleyici hazırlanıyor…".into());
@@ -1802,7 +1816,7 @@ impl App {
                     .filter(|p| p.kind == model::ProfileKind::Custom)
                     .and_then(|p| self.versions.iter().find(|v| v.id == p.version).cloned().map(|v| (p, v)));
                 self.repair_result = None;
-                self.busy = true;
+                self.begin(None);
                 self.cancel = Arc::new(AtomicBool::new(false));
                 let cancel = self.cancel.clone();
                 let tx = self.tx.clone();
@@ -1879,7 +1893,10 @@ impl App {
                 } else {
                     java
                 };
-                self.busy = true;
+                self.begin(Some(match &target {
+                    crate::crash::Target::Pclient { mc } => format!("PClient {mc}"),
+                    crate::crash::Target::Profile(p) => label(p),
+                }));
                 self.crash_fixed = None;
                 let tx = self.tx.clone();
                 let root = self.root.clone();
@@ -1949,7 +1966,7 @@ impl App {
                     packs,
                 };
                 self.import_result = None;
-                self.busy = true;
+                self.begin(None);
                 self.cancel = Arc::new(AtomicBool::new(false));
                 let cancel = self.cancel.clone();
                 let root = self.root.clone();
@@ -2028,7 +2045,7 @@ impl App {
             Action::CopyProfile { id, name } => {
                 super::security::text(&name, 40).map_err(|e| e.to_string())?;
                 let source = self.profile(id)?;
-                self.busy = true;
+                self.begin(Some(label(&source)));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 self.status("Profil dosyaları kopyalanıyor…".into());
                 let (root, cancel, tx, lease) = (
@@ -2059,7 +2076,7 @@ impl App {
                 let version = self.version(&profile.version)?;
                 let mut state = self.state.clone();
                 state.selected_profile = Some(id);
-                self.busy = true;
+                self.begin(Some(label(&profile)));
                 self.cancel = Arc::new(AtomicBool::new(false));
                 self.status("Profil indiriliyor ve doğrulanıyor…".into());
                 let (root, cancel, tx, lease) = (
@@ -3195,6 +3212,7 @@ mod tests {
             status: String::new(),
             log: vec![],
             busy: false,
+            working: None,
             running: false,
             game_ready: false,
             load_failed: false,
@@ -3248,6 +3266,27 @@ mod tests {
         std::fs::write(instance.join("world-marker"), b"world").unwrap();
         app.update(Message::RemoveProfile);
         assert!(instance.join("world-marker").is_file());
+        std::fs::remove_dir_all(&app.root).unwrap();
+    }
+
+    #[test]
+    fn snapshot_names_the_running_operation_not_the_selected_profile() {
+        let mut app = fixture();
+        app.update(Message::ProfileName("My profile".into()));
+        app.update(Message::CreateProfile);
+        let version = Version { id: "1.8.9".into(), ..app.versions[0].clone() };
+        app.start_game(app.state.clone(), version.clone(), None, Launch::PClient { install_only: true });
+        assert_eq!(app.snapshot().working.as_deref(), Some("PClient 1.8.9"));
+        app.cancel.store(true, Ordering::Relaxed);
+        // Arka plandaki iş klasöre yazmayı bitirsin.
+        while !matches!(app.rx.recv_timeout(Duration::from_secs(30)).unwrap(), Event::Finished(_) | Event::JavaChecked(_)) {}
+        // Biten işlemin adı kalmaz; hedefi olmayan yeni işlem eskisinin adını göstermez.
+        app.busy = false;
+        assert_eq!(app.snapshot().working, None);
+        app.begin(None);
+        assert_eq!(app.snapshot().working, None);
+        app.begin(Some(label(&app.state.profile().unwrap())));
+        assert_eq!(app.snapshot().working.as_deref(), Some("Vanilla 1.21.11"));
         std::fs::remove_dir_all(&app.root).unwrap();
     }
 

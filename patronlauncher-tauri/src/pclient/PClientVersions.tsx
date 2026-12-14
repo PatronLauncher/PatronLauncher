@@ -164,7 +164,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
         {ready.map((r, i) => {
           // Performans modları sürümün kendisiyle birlikte anlamlı: kurulmamış sürümde anahtar kapalı ve pasif.
           const perf = r.installed && r.performance === "installed";
-          const noPerf = r.performance === "unavailable";
+          const installing = s.busy && !s.running && s.working === "PClient " + r.minecraft;
           return (
             <article
               key={r.minecraft}
@@ -183,22 +183,17 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                     <PcIcon name="check" /> {t("Seçili")}
                   </span>
                 )}
-                <span className={"pc-edition-state" + (r.installed ? " ok" : "")}>
-                  <PcIcon name={r.installed ? "check" : "download"} /> {r.installed ? t("Kurulu") : t("İndirilmedi")}
+                <span className={"pc-edition-state" + (r.installed && !installing ? " ok" : "")}>
+                  <PcIcon name={r.installed && !installing ? "check" : "download"} />{" "}
+                  {installing ? t("Kuruluyor…") : r.installed ? t("Kurulu") : t("İndirilmedi")}
                 </span>
               </Cover>
               <button
                 className={"pc-edition-perf" + (perf ? " on" : "")}
                 role="switch"
                 aria-checked={perf}
-                disabled={!free || !r.installed || noPerf || working === r.minecraft}
-                title={
-                  noPerf
-                    ? t("Sodium ve Lithium bu Minecraft sürümü için yayımlanmadı")
-                    : r.installed
-                      ? t("Sodium, Lithium gibi FPS artıran modlar")
-                      : t("Önce sürümü kur")
-                }
+                disabled={!free || !r.installed || working === r.minecraft}
+                title={r.installed ? r.performance_mods.map(([name]) => name).join(", ") : t("Önce sürümü kur")}
                 onClick={(e) => inside(e, () => void setPerformance(r, !perf))}
               >
                 <PcIcon name="bolt" />

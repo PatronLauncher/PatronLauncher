@@ -1487,7 +1487,7 @@ pub async fn pclient_remove(version: String) -> Result<PClientRemoved, String> {
     .map_err(|e| format!("{e:#}"))
 }
 
-/// Seçilen PClient sürümü için Sodium ve Lithium'u kurar ya da kaldırıp kararı kaydeder.
+/// Seçilen PClient sürümünün performans modlarını kurar ya da kaldırıp kararı kaydeder.
 #[tauri::command]
 pub async fn pclient_performance(version: String, install: bool) -> Result<Vec<crate::pclient::ReleaseInfo>, String> {
     tauri::async_runtime::spawn_blocking(move || {

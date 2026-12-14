@@ -1767,7 +1767,7 @@ const pclientUi = (page: Page, performance: string | null) =>
       "patron-appearance",
       JSON.stringify({ skin: "patron", particles: true, animations: true, splash: true, language: "tr", ui_mode: "pclient", music: { widget: false, autoplay: false } }),
     );
-    (window as any).pclientReleases = [{ minecraft: "26.3", ready: true, installed: true, selected: true, performance }];
+    (window as any).pclientReleases = [{ minecraft: "26.3", ready: true, installed: true, selected: true, performance, performance_mods: [["Sodium", "sodium"], ["Iris", "iris"]] }];
   }, performance);
 
 test("PClient opens its game folder and offers support when the game fails to start", async ({ page }) => {
@@ -1787,6 +1787,25 @@ test("PClient opens its game folder and offers support when the game fails to st
   // Oyun açılamadan kapanınca pencere kendiliğinden gelir.
   await page.evaluate(() => (window as any).setState({ status: "Minecraft hata koduyla kapandı: exit code: 1. Profil klasöründeki patronlauncher-game.log dosyasını kontrol edin." }));
   await expect(dialog.getByRole("heading", { name: "Oyun açılamadı" })).toBeVisible();
+});
+
+test("install progress names the PClient version being installed, not the selected profile", async ({ page }) => {
+  await pclientUi(page, "installed");
+  await page.addInitScript(() => {
+    (window as any).pclientReleases.push({ minecraft: "1.8.9", ready: true, installed: false, selected: false, performance: null, performance_mods: [["Phosphor", "phosphor-legacy"]] });
+  });
+  await setup(page, false, "tr");
+  await page.evaluate(() => (document.querySelector('[data-p="versions"]') as HTMLElement | null)?.click());
+  await page.getByRole("button", { name: /Sürümler/ }).first().click();
+  const card = page.locator(".pc-edition", { has: page.getByText("Bu sürümü kur") });
+  await expect(card).toHaveCount(1);
+  await page.evaluate(() => (window as any).setState({ busy: true, working: "PClient 1.8.9", status: "Oyun hazırlanıyor…" }));
+  await expect(page.locator(".install-status")).toContainText("PClient 1.8.9 · Hazırlanıyor / kuruluyor");
+  await expect(card.locator(".pc-edition-state")).toContainText("Kuruluyor…");
+  await page.screenshot({ path: "test-results/pclient-installing.png" });
+  // Hedefi olmayan işlem başka bir sürümün adını göstermez.
+  await page.evaluate(() => (window as any).setState({ busy: true, working: null }));
+  await expect(page.locator(".install-status")).toHaveText(/^Hazırlanıyor \/ kuruluyor/);
 });
 
 test("community links stay visible with real logos in both interfaces", async ({ page }) => {

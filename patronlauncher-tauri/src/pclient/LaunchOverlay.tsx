@@ -60,7 +60,9 @@ export default function LaunchOverlay({ s, run }: { s: Snapshot | null; run: Run
   const title = done
     ? t("Oyun açıldı. İyi oyunlar!")
     : kind === "install"
-      ? t("PClient kuruluyor")
+      ? s.working
+        ? t("{name} kuruluyor", { name: s.working })
+        : t("PClient kuruluyor")
       : s.running
         ? t("Oyun açılıyor")
         : t("Oyun başlatılıyor");

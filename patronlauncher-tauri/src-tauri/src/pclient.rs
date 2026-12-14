@@ -43,12 +43,6 @@ pub const RELEASES: &[Release] = &[
     Release { minecraft: "1.12.2", loader: FABRIC_LOADER, ready: true },
     Release { minecraft: "1.8.9", loader: FABRIC_LOADER, ready: true },
 ];
-/// Sodium ve Lithium'un hiç yayımlanmadığı sürümler: performans modları sorulmaz, oyun içi öneri gösterilmez.
-const NO_PERFORMANCE: &[&str] = &["1.14.4", "1.12.2", "1.8.9"];
-
-fn performance_available(minecraft: &str) -> bool {
-    !NO_PERFORMANCE.contains(&minecraft)
-}
 pub const PROFILE_NAME: &str = "PClient";
 /// PClient'ın derlendiği Fabric Loader sürümü (pclient/gradle.properties loader_version).
 /// Sabit tutulur: ilk açılış Fabric sunucusundan sürüm listesi beklemez.
@@ -134,16 +128,46 @@ enum PerformanceChoice {
     Declined,
 }
 
-/// Modrinth proje kimliği, mods klasöründeki sabit dosya adı ve zorunlu olup olmadığı.
-/// Zorunlu olmayanlar bir Minecraft sürümü için yayımlanmamışsa atlanır.
-const PERFORMANCE_MODS: [(&str, &str, bool); 6] = [
-    ("sodium", "PatronPerf-sodium.jar", true),
-    ("lithium", "PatronPerf-lithium.jar", true),
-    ("ferrite-core", "PatronPerf-ferritecore.jar", false),
-    ("immediatelyfast", "PatronPerf-immediatelyfast.jar", false),
-    ("krypton", "PatronPerf-krypton.jar", false),
-    ("badoptimizations", "PatronPerf-badoptimizations.jar", false),
+/// PClient'ın bir sürüm için kurduğu performans modu.
+#[derive(Debug, PartialEq)]
+struct PerformanceMod {
+    /// Modrinth proje kimliği (kısa ad).
+    project: &'static str,
+    title: &'static str,
+    /// mods klasöründeki sabit dosya adı.
+    file: &'static str,
+    /// Zorunlu olmayanlar bir Minecraft sürümü için yayımlanmamışsa atlanır.
+    required: bool,
+}
+const fn perf(project: &'static str, title: &'static str, file: &'static str, required: bool) -> PerformanceMod {
+    PerformanceMod { project, title, file, required }
+}
+const MODERN_PERFORMANCE: &[PerformanceMod] = &[
+    perf("sodium", "Sodium", SODIUM_JAR, true),
+    perf("lithium", "Lithium", "PatronPerf-lithium.jar", true),
+    perf("ferrite-core", "FerriteCore", "PatronPerf-ferritecore.jar", false),
+    perf("immediatelyfast", "ImmediatelyFast", "PatronPerf-immediatelyfast.jar", false),
+    perf("krypton", "Krypton", "PatronPerf-krypton.jar", false),
+    perf("badoptimizations", "BadOptimizations", "PatronPerf-badoptimizations.jar", false),
 ];
+/// Sodium ve Lithium 1.14.4 ile Legacy Fabric sürümleri için hiç yayımlanmadı; oynanışı değiştirmeyen karşılıkları.
+/// Memory Leak Fix 1.14.4'te oyunu açılışta çökertiyor (Biome mixin'i uygulanamıyor); listeye alınmaz.
+const PERFORMANCE_1_14: &[PerformanceMod] = &[perf("lazydfu", "LazyDFU", "PatronPerf-lazydfu.jar", true)];
+const LEGACY_PERFORMANCE: &[PerformanceMod] = &[perf("phosphor-legacy", "Phosphor", "PatronPerf-phosphor.jar", true)];
+
+fn performance_mods(minecraft: &str) -> &'static [PerformanceMod] {
+    if LEGACY_FABRIC_RELEASES.contains(&minecraft) {
+        LEGACY_PERFORMANCE
+    } else if minecraft == "1.14.4" {
+        PERFORMANCE_1_14
+    } else {
+        MODERN_PERFORMANCE
+    }
+}
+/// Iris (shader desteği) yalnızca Sodium'lu sürümlerde kurulur.
+fn has_iris(minecraft: &str) -> bool {
+    performance_mods(minecraft) == MODERN_PERFORMANCE
+}
 /// Mod listesi değişince artar; eski kurulumlardaki oyuncudan yeni modlar için onay alınır.
 const PERFORMANCE_REVISION: u32 = 3;
 /// Modrinth'teki Sodium proje kimliği (Iris bağımlılığını eşlemek için).
@@ -158,8 +182,10 @@ pub struct ReleaseInfo {
     pub ready: bool,
     pub installed: bool,
     pub selected: bool,
-    /// "installed", "declined", sürüm için performans modu yoksa "unavailable", henüz sorulmadıysa None.
+    /// "installed", "declined", henüz sorulmadıysa None.
     pub performance: Option<&'static str>,
+    /// Bu sürümün performans modları: görünen ad ve Modrinth kısa adı.
+    pub performance_mods: Vec<(&'static str, &'static str)>,
 }
 
 /// Seçili yayın; kayıttaki sürüm hazır değilse ya da bilinmiyorsa varsayılan.
@@ -231,6 +257,11 @@ pub fn releases(root: &Path) -> Vec<ReleaseInfo> {
             installed: r.ready && installed(root, r.minecraft),
             selected: r.minecraft == current,
             performance: performance_state(root, &stored, r.minecraft),
+            performance_mods: performance_mods(r.minecraft)
+                .iter()
+                .map(|m| (m.title, m.project))
+                .chain(has_iris(r.minecraft).then_some(("Iris", "iris")))
+                .collect(),
         })
         .collect()
 }
@@ -241,13 +272,10 @@ fn performance_dir(root: &Path, minecraft: &str) -> PathBuf {
 
 fn performance_ready(root: &Path, minecraft: &str) -> bool {
     let dir = performance_dir(root, minecraft);
-    PERFORMANCE_MODS.iter().filter(|(_, _, required)| *required).all(|(_, name, _)| dir.join(name).is_file())
+    performance_mods(minecraft).iter().filter(|m| m.required).all(|m| dir.join(m.file).is_file())
 }
 
 fn performance_state(root: &Path, stored: &Stored, minecraft: &str) -> Option<&'static str> {
-    if !performance_available(minecraft) {
-        return Some("unavailable");
-    }
     match stored.performance.get(minecraft)? {
         // Dosyalar silinmişse oyuncuya yeniden sorulur.
         PerformanceChoice::Installed => (stored.performance_revision.get(minecraft) == Some(&PERFORMANCE_REVISION)
@@ -525,15 +553,14 @@ fn write_support(root: &Path) -> Result<()> {
 /// Performans modlarını indirir. Biri başarısız olursa karar kaydedilmez, oyuncuya yeniden sorulur.
 pub fn install_performance(root: &Path, minecraft: &str) -> Result<()> {
     ready_release(minecraft)?;
-    anyhow::ensure!(performance_available(minecraft), "Sodium ve Lithium, Minecraft {minecraft} için yayımlanmadı.");
     let dir = performance_dir(root, minecraft);
     fs::create_dir_all(&dir)?;
-    for (project, name, required) in PERFORMANCE_MODS {
-        let target = dir.join(name);
+    for PerformanceMod { project, title, file, required } in performance_mods(minecraft) {
+        let target = dir.join(file);
         let found = download_performance_mod(project, minecraft, &target)
-            .with_context(|| format!("{project} indirilemedi"))?;
+            .with_context(|| format!("{title} indirilemedi"))?;
         if !found {
-            anyhow::ensure!(!required, "{project}, Minecraft {minecraft} için henüz yayımlanmadı.");
+            anyhow::ensure!(!required, "{title}, Minecraft {minecraft} için henüz yayımlanmadı.");
             let _ = fs::remove_file(&target);
         }
     }
@@ -541,6 +568,9 @@ pub fn install_performance(root: &Path, minecraft: &str) -> Result<()> {
     stored.performance.insert(minecraft.to_string(), PerformanceChoice::Installed);
     stored.performance_revision.insert(minecraft.to_string(), PERFORMANCE_REVISION);
     write(root, &stored)?;
+    if !has_iris(minecraft) {
+        return Ok(());
+    }
     // Iris (shader desteği) varsayılan olarak Sodium'un uyumlu eşiyle kurulur. Olmuyorsa Sodium tek başına kalır;
     // eski bir Iris uyumsuz kalmasın diye kaldırılır.
     if let Err(error) = install_iris(root, minecraft) {
@@ -555,7 +585,7 @@ pub fn decline_performance(root: &Path, minecraft: &str) -> Result<()> {
     ready_release(minecraft)?;
     let dir = performance_dir(root, minecraft);
     if dir.is_dir() {
-        fs::remove_dir_all(&dir).context("Sodium ve Lithium dosyaları kaldırılamadı")?;
+        fs::remove_dir_all(&dir).context("Performans modlarının dosyaları kaldırılamadı")?;
     }
     let mut stored = read(root);
     stored.performance.insert(minecraft.to_string(), PerformanceChoice::Declined);
@@ -578,7 +608,9 @@ fn sync_performance(root: &Path, profile: &crate::model::Profile) -> Result<()> 
     let stored = read(root);
     let wanted = stored.performance.get(&profile.version) == Some(&PerformanceChoice::Installed);
     let source = performance_dir(root, &profile.version);
-    for name in PERFORMANCE_MODS.iter().map(|(_, name, _)| *name).chain([IRIS_JAR]) {
+    // Sürüm değişince önceki sürümün dosyaları da kalksın diye bütün listeler gezilir.
+    let all = [MODERN_PERFORMANCE, PERFORMANCE_1_14, LEGACY_PERFORMANCE];
+    for name in all.into_iter().flatten().map(|m| m.file).chain([IRIS_JAR]) {
         let from = source.join(name);
         let target = mods.join(name);
         if wanted && from.is_file() {
@@ -592,7 +624,8 @@ fn sync_performance(root: &Path, profile: &crate::model::Profile) -> Result<()> 
     }
     let dir = game_dir(root).join("pclient");
     fs::create_dir_all(&dir)?;
-    let hide = stored.performance_notice_hidden || !performance_available(&profile.version);
+    // Oyun içi öneri mod adlarına bakmaz: liste sürüme göre değiştiğinden kararı launcher verir.
+    let hide = stored.performance_notice_hidden || wanted;
     let body = serde_json::to_vec(&serde_json::json!({ "hide_notice": hide }))?;
     crate::profiles::atomic_write(&dir.join("performance.json"), &body)
 }
@@ -943,8 +976,8 @@ mod tests {
 
         let dir = performance_dir(&root, MINECRAFT);
         fs::create_dir_all(&dir).unwrap();
-        for (_, name, _) in PERFORMANCE_MODS {
-            fs::write(dir.join(name), b"jar").unwrap();
+        for m in MODERN_PERFORMANCE {
+            fs::write(dir.join(m.file), b"jar").unwrap();
         }
         let mut stored = read(&root);
         stored.performance.insert(MINECRAFT.into(), PerformanceChoice::Installed);
@@ -959,16 +992,16 @@ mod tests {
         fs::remove_file(dir.join("PatronPerf-krypton.jar")).unwrap();
         assert_eq!(releases(&root)[0].performance, Some("installed"));
         fs::write(dir.join("PatronPerf-krypton.jar"), b"jar").unwrap();
-        assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| mods.join(name).is_file()));
+        assert!(MODERN_PERFORMANCE.iter().all(|m| mods.join(m.file).is_file()));
         // Sürüm değişince önceki sürümün dosyaları oyuna karışmaz.
         sync_performance(&root, &profile_for("1.21.11")).unwrap();
-        assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
+        assert!(MODERN_PERFORMANCE.iter().all(|m| !mods.join(m.file).exists()));
 
         decline_performance(&root, MINECRAFT).unwrap();
         sync_performance(&root, &profile).unwrap();
         assert_eq!(releases(&root)[0].performance, Some("declined"));
         assert!(!dir.exists());
-        assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| !mods.join(name).exists()));
+        assert!(MODERN_PERFORMANCE.iter().all(|m| !mods.join(m.file).exists()));
         assert!(decline_performance(&root, "1.7.10").is_err());
 
         hide_performance_notice(&root, true).unwrap();
@@ -981,21 +1014,38 @@ mod tests {
     }
 
     #[test]
-    fn versions_without_performance_mods_never_ask_or_show_the_notice() {
+    fn every_release_has_performance_mods_of_its_own() {
         let root = temp();
         let list = releases(&root);
-        let old = list.iter().find(|r| r.minecraft == "1.14.4").unwrap();
-        assert_eq!(old.performance, Some("unavailable"));
-        assert_eq!(list[0].performance, None);
-        // Ağa çıkmadan reddedilir; karar kaydedilmez.
-        assert!(install_performance(&root, "1.14.4").is_err());
-        assert!(read(&root).performance.get("1.14.4").is_none());
-        let profile = profile_for("1.14.4");
+        let mods = |mc: &str| list.iter().find(|r| r.minecraft == mc).unwrap().performance_mods.clone();
+        assert!(list.iter().all(|r| !r.performance_mods.is_empty() && r.performance.is_none()));
+        assert_eq!(mods("1.8.9"), [("Phosphor", "phosphor-legacy")]);
+        assert_eq!(mods("1.12.2"), [("Phosphor", "phosphor-legacy")]);
+        assert_eq!(mods("1.14.4"), [("LazyDFU", "lazydfu")]);
+        assert!(mods(MINECRAFT).contains(&("Sodium", "sodium")) && mods(MINECRAFT).contains(&("Iris", "iris")));
+
+        // Eski sürümün modu kurulur, yeni sürüme geçince mods klasöründen kalkar.
+        let profile = profile_for("1.8.9");
         install(&root, &profile).unwrap();
+        let dir = performance_dir(&root, "1.8.9");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("PatronPerf-phosphor.jar"), b"jar").unwrap();
+        let mut stored = read(&root);
+        stored.performance.insert("1.8.9".into(), PerformanceChoice::Installed);
+        stored.performance_revision.insert("1.8.9".into(), PERFORMANCE_REVISION);
+        write(&root, &stored).unwrap();
+        assert_eq!(releases(&root).iter().find(|r| r.minecraft == "1.8.9").unwrap().performance, Some("installed"));
+        let jar = game_dir(&root).join("mods/PatronPerf-phosphor.jar");
+        let notice = || -> bool {
+            let body = fs::read(game_dir(&root).join("pclient/performance.json")).unwrap();
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap()["hide_notice"].as_bool().unwrap()
+        };
         sync_performance(&root, &profile).unwrap();
-        let notice: serde_json::Value =
-            serde_json::from_slice(&fs::read(game_dir(&root).join("pclient/performance.json")).unwrap()).unwrap();
-        assert_eq!(notice["hide_notice"], true);
+        assert!(jar.is_file());
+        assert!(notice());
+        sync_performance(&root, &profile_for(MINECRAFT)).unwrap();
+        assert!(!jar.exists());
+        assert!(!notice());
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1097,11 +1147,16 @@ mod tests {
     #[test]
     #[ignore]
     fn live_performance_mods_download_and_verify() {
-        for minecraft in [MINECRAFT, "1.21.11"] {
+        for minecraft in [MINECRAFT, "1.21.11", "1.14.4", "1.12.2", "1.8.9"] {
             let root = temp();
             install_performance(&root, minecraft).unwrap();
             let dir = performance_dir(&root, minecraft);
-            assert!(PERFORMANCE_MODS.iter().all(|(_, name, _)| dir.join(name).metadata().unwrap().len() > 0), "{minecraft}");
+            assert!(performance_mods(minecraft).iter().all(|m| dir.join(m.file).metadata().unwrap().len() > 0), "{minecraft}");
+            if !has_iris(minecraft) {
+                assert!(!dir.join(IRIS_JAR).exists());
+                fs::remove_dir_all(root).unwrap();
+                continue;
+            }
             // Iris varsayılan olarak, Sodium'un uyumlu eşiyle kurulur.
             assert!(
                 pair_compatible(&fabric_meta(&dir.join(SODIUM_JAR)).unwrap(), &fabric_meta(&dir.join(IRIS_JAR)).unwrap()),

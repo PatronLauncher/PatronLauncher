@@ -59,6 +59,8 @@ export interface Snapshot {
   selected_version: string | null;
   status: string;
   busy: boolean;
+  /** Süren işlemin hedefi (ör. "PClient 1.8.9"); hedefi yoksa null. */
+  working?: string | null;
   running: boolean;
   /** Oyun penceresi açılıp ilk menüye ulaştı (PClient). */
   game_ready: boolean;
