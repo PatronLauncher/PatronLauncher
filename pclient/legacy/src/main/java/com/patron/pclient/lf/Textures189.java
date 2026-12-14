@@ -79,7 +79,7 @@ public final class Textures189 implements Textures {
 		return copy;
 	}
 
-	@Override public Texture dynamic(String key, Object prepared) {
+	@Override public Texture dynamic(String key, Object prepared, boolean smooth) {
 		try {
 			BufferedImage image = (BufferedImage) prepared;
 			Tex old = dynamic.remove(key);
@@ -89,8 +89,8 @@ public final class Textures189 implements Textures {
 			mc().getTextureManager().loadTexture(id, texture);
 			// Kapak ve sunucu simgeleri küçültülerek çizilir: doğrusal süzgeç (1.21'deki gibi).
 			GlStateManager.bindTexture(texture.getGlId());
-			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, smooth ? GL11.GL_LINEAR : GL11.GL_NEAREST);
 			Tex tex = new Tex(id, image.getWidth(), image.getHeight());
 			dynamic.put(key, tex);
 			return tex;

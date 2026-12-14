@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.patron.pclient.gui.AccountSkin;
 import com.patron.pclient.platform.Async;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Keys;
@@ -26,6 +27,16 @@ final class PlayerModel189 implements PlayerModel {
 	private float rotationX = -5f, rotationY = 30f;
 	private int x, y, w, h;
 	private boolean dragging;
+
+	/** Son oluşturulan model (yalnızca DevShots189 döndürme testi için). */
+	static PlayerModel189 last;
+
+	PlayerModel189() { last = this; }
+
+	/** DevShots189: varsayılan skini (Steve/Alex) seçtiren kimlik. */
+	static UUID devId;
+
+	void devRotate(float y) { rotationY = y; }
 
 	private static PlayerEntityModel model(boolean slimArms) {
 		if (slimArms) {
@@ -65,9 +76,14 @@ final class PlayerModel189 implements PlayerModel {
 		GameProfile profile = profile(mc);
 		Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> textures = mc.getSkinProvider().getTextures(profile);
 		MinecraftProfileTexture info = textures.get(MinecraftProfileTexture.Type.SKIN);
-		UUID id = profile.getId() == null ? new UUID(0, 0) : profile.getId();
+		UUID id = DevShots189.active() && devId != null ? devId : profile.getId() == null ? new UUID(0, 0) : profile.getId();
 		Identifier skin = info != null ? mc.getSkinProvider().loadSkin(info, MinecraftProfileTexture.Type.SKIN) : DefaultSkinHelper.getTexture(id);
 		boolean slimArms = info != null ? "slim".equals(info.getMetadata("model")) : "slim".equals(DefaultSkinHelper.getModel(id));
+		AccountSkin.Skin own = AccountSkin.current();
+		if (own != null) {
+			skin = ((Textures189.Tex) own.texture).id;
+			slimArms = own.slim;
+		}
 		PlayerEntityModel model = model(slimArms);
 		model.setVisible(true);
 		model.child = false;

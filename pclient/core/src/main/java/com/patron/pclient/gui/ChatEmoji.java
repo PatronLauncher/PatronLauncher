@@ -167,6 +167,28 @@ public final class ChatEmoji {
 
 	private static final String ELLIPSIS = "…";
 
+	/** Metnin sığan son kısmı (uzun mesajda imleç görünür kalır); emoji dizileri bölünmez. */
+	static String tail(String text, int max, Map<String, Integer> keys, ToIntFunction<String> font) {
+		if (width(text, keys, font) <= max) return text;
+		List<Run> units = units(text, keys);
+		int from = units.size(), w = 0;
+		while (from > 0) {
+			Run u = units.get(from - 1);
+			w += u.emoji >= 0 ? ADVANCE : font.applyAsInt(u.text);
+			if (w > max) break;
+			from--;
+		}
+		StringBuilder out = new StringBuilder();
+		for (Run u : units.subList(from, units.size())) out.append(u.text);
+		return out.toString();
+	}
+
+	/** Sondaki harfi ya da (kaç karakterden oluşursa oluşsun) emojiyi siler. */
+	static String dropLast(String text, Map<String, Integer> keys) {
+		List<Run> units = units(text, keys);
+		return units.isEmpty() ? "" : text.substring(0, text.length() - units.get(units.size() - 1).text.length());
+	}
+
 	// --- Oyundaki kullanım (atlas ve yazı tipiyle) ---
 
 	public static String ellipsize(String text, int max) { return ellipsize(text, max, active(), Theme.font()::width); }
@@ -225,6 +247,10 @@ public final class ChatEmoji {
 		load();
 		return atlas == null ? Collections.<String, Integer>emptyMap() : loadedKeys;
 	}
+
+	static String tail(String text, int max) { return tail(text, max, active(), Theme.font()::width); }
+
+	static String dropLast(String text) { return dropLast(text, active()); }
 
 	public static int width(String text) { return width(text, active(), Theme.font()::width); }
 

@@ -22,7 +22,7 @@ public final class PClientFriendsScreen extends PcScreen {
 	/** Sol listenin kaydırması (gizlilik kartları ve uzun arkadaş listesi panele sığmayabilir). */
 	private int listScroll, listMax, listX1, listX2, listTop, listBottomY;
 	private final PcTextField addField = new PcTextField(16, L.t("friends.addPlaceholder")).onSubmit(this::addFriend);
-	private final PcTextField msgField = new PcTextField(500, L.t("friends.placeholder")).onSubmit(this::sendMessage);
+	private final PcTextField msgField = new PcTextField(500, L.t("friends.placeholder")).emoji().onSubmit(this::sendMessage);
 	/** Gizlilik kartında "Kaydedildi" işaretinin gösterildiği ayar ve an. */
 	private String savedKey;
 	private long savedAt;

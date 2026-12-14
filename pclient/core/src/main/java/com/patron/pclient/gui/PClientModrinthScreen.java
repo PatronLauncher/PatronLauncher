@@ -34,7 +34,7 @@ public final class PClientModrinthScreen extends PcScreen {
 	private enum Page { BODY, GALLERY, VERSIONS }
 
 	/** İndirilenler sekmesinin görünüm filtresi. */
-	private enum Show { ALL, RESOURCE, SHADER, MOD, FAVORITE, ACTIVE }
+	private enum Show { ALL, ACTIVE, MOD, SHADER, RESOURCE, FAVORITE }
 
 	private static final class Section {
 		private final String key;
@@ -130,7 +130,7 @@ public final class PClientModrinthScreen extends PcScreen {
 	private static final int GREEN = Theme.MODRINTH_GREEN, GREEN_HOVER = 0xFF3CE588, GREEN_SOFT = 0x331BD96A, INK = 0xFF08110C;
 	private static final int BG = 0xF6141619, RAISED = 0xFF212429, RAISED_HOVER = 0xFF2B2F35, CONTROL = 0xFF30343B, RULE = 0x1EFFFFFF;
 	private static final int SUB = 0xFFB0BAC5, DIM = 0xFF7D8590, ORANGE = 0xFFE5A04D, RED = 0xFFE5484D;
-	private static final int ROW = 54, HEADER = 30, SIDE_W = 134, NARROW = 540, FILTER_ROW = 13;
+	private static final int ROW = 54, GROUP = 17, HEADER = 30, SIDE_W = 134, NARROW = 540, FILTER_ROW = 13;
 	private static final long SEARCH_DELAY_MS = 300;
 	private static final List<String> SORTS = Lists.of("relevance", "downloads", "follows", "newest", "updated");
 	private static final List<Section> RESOURCE_SECTIONS = Lists.of(
@@ -226,8 +226,9 @@ public final class PClientModrinthScreen extends PcScreen {
 		if (tab == Tab.INSTALLED) {
 			installedAll.clear();
 			installedAll.addAll(Modrinth.installedHits());
+			installedAll.addAll(Modrinth.localHits());
 			synchronized (MOD_HITS) {
-				for (Modrinth.Hit h : MOD_HITS) if (ModStore.installed(h.id())) installedAll.add(h);
+				for (Modrinth.Hit h : MOD_HITS) if (ModStore.installed(h.id()) || packActive(h)) installedAll.add(h);
 			}
 			loading = false;
 			failed = false;
@@ -260,23 +261,34 @@ public final class PClientModrinthScreen extends PcScreen {
 		ModStore.refresh().thenCompose(v -> {
 			List<String> ids = new ArrayList<>();
 			for (ModStore.Item item : ModStore.mods()) ids.add(item.id);
+			// Launcher'ın kurduğu performans modları (Sodium, Iris…) depoda yoktur ama oyunda etkindir.
+			for (String slug : ModDuplicates.performanceSlugs()) if (packLoaded(slug)) ids.add(slug);
 			return Modrinth.projects(ids);
 		}).whenComplete((list, error) -> Platform.game().execute(() -> {
 			if (error != null || tab != Tab.INSTALLED) return;
+			Map<String, Modrinth.Hit> mods = new java.util.LinkedHashMap<>();
+			for (Modrinth.Hit h : list) mods.putIfAbsent(h.id(), h);
 			synchronized (MOD_HITS) {
 				MOD_HITS.clear();
-				MOD_HITS.addAll(list);
+				MOD_HITS.addAll(mods.values());
 			}
 			installedAll.removeIf(h -> h.kind() == Modrinth.Kind.MOD);
-			installedAll.addAll(list);
+			installedAll.addAll(mods.values());
 			refilter();
 		}));
 	}
 
 	// --- İndirilenler: yerel arama, görünüm ve sıralama ---
 
+	private static boolean packLoaded(String slug) { return Platform.game().isModLoaded(ModDuplicates.fabricId(slug)); }
+
+	/** Launcher'ın performans paketinden yüklenmiş mod (buradan kapatılmaz). */
+	private static boolean packActive(Modrinth.Hit h) {
+		return h.kind() == Modrinth.Kind.MOD && ModDuplicates.performancePack(h.slug()) && packLoaded(h.slug());
+	}
+
 	private static boolean active(Modrinth.Hit h) {
-		if (h.kind() == Modrinth.Kind.MOD) return ModStore.enabled(h.id());
+		if (h.kind() == Modrinth.Kind.MOD) return ModStore.enabled(h.id()) || packActive(h);
 		String file = Modrinth.installedFile(h.id());
 		return file != null && (h.kind() == Modrinth.Kind.RESOURCE ? Modrinth.resourceActive(file) : Modrinth.shaderActive(file));
 	}
@@ -319,8 +331,30 @@ public final class PClientModrinthScreen extends PcScreen {
 		Comparator<Modrinth.Hit> recent = Comparator.comparingLong((Modrinth.Hit h) -> at.get(h.id())).reversed();
 		Comparator<Modrinth.Hit> order = localSort.equals("name") ? Comparator.comparing((Modrinth.Hit h) -> h.title().toLowerCase(Locale.ROOT))
 			: localSort.equals("active") ? Comparator.comparing((Modrinth.Hit h) -> !on.get(h.id())).thenComparing(recent) : recent;
-		hits.sort(Comparator.comparing((Modrinth.Hit h) -> !Modrinth.favorite(h.id())).thenComparing(order));
+		order = Comparator.comparing((Modrinth.Hit h) -> !Modrinth.favorite(h.id())).thenComparing(order);
+		// Etkinler görünümü türüne göre başlıklarla listelenir: modlar, shaderlar, kaynak paketleri.
+		hits.sort(grouped() ? Comparator.<Modrinth.Hit>comparingInt(h -> group(h).ordinal()).thenComparing(order) : order);
 		total = hits.size();
+	}
+
+	private static boolean grouped() { return tab == Tab.INSTALLED && show == Show.ACTIVE; }
+
+	private static Show group(Modrinth.Hit h) {
+		return h.kind() == Modrinth.Kind.MOD ? Show.MOD : h.kind() == Modrinth.Kind.SHADER ? Show.SHADER : Show.RESOURCE;
+	}
+
+	/** i. satırın üstünde tür başlığı var mı. */
+	private boolean startsGroup(int i) { return grouped() && (i == 0 || group(hits.get(i)) != group(hits.get(i - 1))); }
+
+	private void groupHeader(Gfx g, int i, int x1, int y, int x2) {
+		Show kind = group(hits.get(i));
+		int count = 0;
+		for (Modrinth.Hit h : hits) if (group(h) == kind) count++;
+		String label = L.t("modrinth.show." + kind.name().toLowerCase(Locale.ROOT)), n = Integer.toString(count);
+		g.text(label, x1 + 2, y + 4, GREEN, false);
+		int x = x1 + 8 + font().width(label);
+		g.text(n, x, y + 4, DIM, false);
+		g.fill(x + font().width(n) + 6, y + 8, x2, y + 9, RULE);
 	}
 
 	private void cycleLocalSort() {
@@ -620,6 +654,7 @@ public final class PClientModrinthScreen extends PcScreen {
 
 	private void list(Gfx g, int x1, int x2) {
 		int contentH = hits.size() * ROW;
+		for (int i = 0; i < hits.size(); i++) if (startsGroup(i)) contentH += GROUP;
 		maxScroll = Math.max(0, contentH - (listY2 - listY1));
 		scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
 		scroll += (scrollTarget - scroll) * Math.min(1, dt * 16);
@@ -627,16 +662,21 @@ public final class PClientModrinthScreen extends PcScreen {
 		int cx = (x1 + x2) / 2;
 		if (hits.isEmpty()) {
 			String key = loading ? "modrinth.loading" : failed ? "modrinth.failed"
-				: tab == Tab.INSTALLED ? (installedAll.isEmpty() ? "modrinth.noneInstalled" : show == Show.FAVORITE && Strings.isBlank(localSearch.value()) ? "modrinth.noFavorites" : "modrinth.noMatch")
+				: tab == Tab.INSTALLED ? (installedAll.isEmpty() ? "modrinth.noneInstalled" : show == Show.FAVORITE && Strings.isBlank(localSearch.value()) ? "modrinth.noFavorites" : show == Show.ACTIVE && Strings.isBlank(localSearch.value()) ? "modrinth.noActive" : "modrinth.noMatch")
 				: "modrinth.empty";
 			Draw.centeredText(g, L.t(key), cx, listY1 + 40, Theme.MUTED, true);
 			return;
 		}
 		int right = x2 - 5;
 		g.scissor(x1 - 1, listY1, x2 + 1, listY2);
+		int y = listY1 - (int) Math.round(scroll);
 		for (int i = 0; i < hits.size(); i++) {
-			int y = listY1 + i * ROW - (int) Math.round(scroll);
+			if (startsGroup(i)) {
+				if (y + GROUP >= listY1 && y <= listY2) groupHeader(g, i, x1, y, right);
+				y += GROUP;
+			}
 			if (y + ROW >= listY1 && y <= listY2) row(g, hits.get(i), x1, y, right);
+			y += ROW;
 		}
 		g.endScissor();
 		if (maxScroll > 0) {
@@ -722,7 +762,7 @@ public final class PClientModrinthScreen extends PcScreen {
 
 	private void row(Gfx g, Modrinth.Hit h, int x1, int y, int x2) {
 		boolean inList = mouseY >= listY1 && mouseY < listY2 && hover(x1, y, x2, y + ROW - 4);
-		clipped(x1, y, x2, y + ROW - 4, () -> openDetail(h));
+		if (!Modrinth.local(h.id())) clipped(x1, y, x2, y + ROW - 4, () -> openDetail(h));
 		Theme.rounded(g, x1, y, x2, y + ROW - 4, 5, inList ? RAISED_HOVER : RAISED);
 		icon(g, h, x1 + 5, y + 5, 40);
 		int bw = 84, bx = x2 - bw - 6, by = y + 27;
@@ -730,13 +770,13 @@ public final class PClientModrinthScreen extends PcScreen {
 		brandButton(g, bx, by, bx + bw, by + 17, act.label, act.brand, thenRefresh(act.run), true);
 		String file = Modrinth.installedFile(h.id());
 		if (file != null && tab == Tab.INSTALLED) favoriteStar(g, h, x2 - 17, y + 4, true);
-		boolean resource = h.kind() == Modrinth.Kind.RESOURCE, active = file != null && (resource ? Modrinth.resourceActive(file) : Modrinth.shaderActive(file));
+		boolean resource = h.kind() == Modrinth.Kind.RESOURCE, active = active(h);
 		if (h.kind() == Modrinth.Kind.MOD && ModStore.installed(h.id()) && !INSTALLING.contains(h.id())) {
 			int tx = bx - 18;
 			boolean hovTrash = clipped(tx, by, tx + 15, by + 17, () -> modChange(h, ModStore.remove(h.id())));
 			PixelIcons.drawCentered(g, "trash", tx + 7, by + 8, 1, hovTrash ? RED : DIM);
 			if (hovTrash) tipNow(L.t("mods.remove"));
-		} else if (file != null && !active && Modrinth.progress(h.id()) < 0) {
+		} else if (file != null && !active && !Modrinth.local(h.id()) && Modrinth.progress(h.id()) < 0) {
 			int tx = bx - 18;
 			boolean hovTrash = clipped(tx, by, tx + 15, by + 17, () -> {
 				Modrinth.remove(h);
@@ -758,7 +798,7 @@ public final class PClientModrinthScreen extends PcScreen {
 		int nameRoom = Math.max(40, x2 - 100 - tx);
 		String title = Theme.ellipsize(h.title(), nameRoom);
 		g.text(title, tx, y + 7, inList ? GREEN : Theme.TEXT, false);
-		String by2 = L.t("modrinth.by", h.author());
+		String by2 = Modrinth.local(h.id()) ? L.t("modrinth.local") : h.author().isEmpty() ? "" : L.t("modrinth.by", h.author());
 		g.text(Theme.ellipsize(by2, Math.max(0, nameRoom - font().width(title) - 6)), tx + font().width(title) + 6, y + 7, DIM, false);
 		g.text(Theme.ellipsize(h.description(), room + 18), tx, y + 19, SUB, false);
 		int cx = tx;

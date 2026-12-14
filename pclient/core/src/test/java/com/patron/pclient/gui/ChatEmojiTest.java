@@ -53,6 +53,17 @@ class ChatEmojiTest {
 		assertEquals("[4]|", runs(cps('#', 0xFE0F, 0x20E3)));
 	}
 
+	/** Mesaj kutusu: uzun metnin sonu görünür, silme tuşu çok parçalı emojiyi tek seferde siler. */
+	@Test
+	void typingFieldKeepsEmojiWhole() {
+		String family = cps(0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467);
+		assertEquals("bc" + family, ChatEmoji.tail("aabc" + family, 23, KEYS, W));
+		assertEquals("ab", ChatEmoji.dropLast("ab" + family, KEYS));
+		assertEquals("a", ChatEmoji.dropLast("a" + cps(0x2764, 0xFE0F), KEYS));
+		assertEquals("a", ChatEmoji.dropLast("ab", KEYS));
+		assertEquals("", ChatEmoji.dropLast("", KEYS));
+	}
+
 	@Test
 	void widthAndWrapCountEmojiAsOneGlyph() {
 		assertEquals(3 * 6 + 10, ChatEmoji.width("abc" + GRIN, KEYS, W));

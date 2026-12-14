@@ -13,7 +13,7 @@ public final class FakeTextures implements Textures {
 
 	@Override public Texture asset(String path) { return of(16, 16); }
 	@Override public Object prepare(BufferedImage image) { return image; }
-	@Override public Texture dynamic(String key, Object prepared) {
+	@Override public Texture dynamic(String key, Object prepared, boolean smooth) {
 		BufferedImage img = (BufferedImage) prepared;
 		return of(img.getWidth(), img.getHeight());
 	}

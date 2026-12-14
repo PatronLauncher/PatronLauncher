@@ -112,6 +112,70 @@ public final class Media {
 			volume == null || volume.isJsonNull() ? -1 : volume.getAsInt(), System.currentTimeMillis());
 	}
 
+	/** Oynatıcı bir düğmeyi bu süre içinde uygulamazsa onun bildirdiği durum geçerli olur. */
+	private static final long CONFIRM_MS = 8000;
+	/** Onay beklenirken durum bu sıklıkta sorulur. */
+	private static final long CONFIRM_POLL_MS = 300;
+
+	/** Basılan düğmenin beklenen sonucu; oynatıcı aynısını bildirene kadar ekranda bu gösterilir. */
+	private static final class Expect {
+		final long value, at;
+
+		Expect(long value) {
+			this.value = value;
+			this.at = System.currentTimeMillis();
+		}
+
+		boolean over() { return System.currentTimeMillis() - at > CONFIRM_MS; }
+	}
+
+	private static final Object LOCK = new Object();
+	/** Onay bekleyen sonuçlar (LOCK altında); "track": sonraki/önceki şarkı bekleniyor. */
+	private static final java.util.Map<String, Expect> EXPECTED = new java.util.HashMap<>();
+	private static volatile boolean confirming;
+	/** Son düğmeden önce başlamış sorgunun yanıtı eskidir: sayaç değiştiyse atılır. */
+	private static int generation;
+
+	/**
+	 * Gelen durumu ekrana uygular. Windows oynatıcının yeni durumunu biraz geç bildirir; o arada gelen eski değer
+	 * düğmeyi geri çevirmesin diye beklenen değer korunur.
+	 */
+	private static void accept(Track t) {
+		Track old = track;
+		if (t == null || old == null || !t.title.equals(old.title)) {
+			// Şarkı değişti ya da kapandı: eski şarkının konumu artık beklenmez.
+			EXPECTED.remove("seek");
+			EXPECTED.remove("track");
+		}
+		EXPECTED.values().removeIf(Expect::over);
+		if (t != null) {
+			boolean playing = t.playing, shuffle = t.shuffle;
+			long position = t.progressMs;
+			int volume = t.volume;
+			Expect e = EXPECTED.get("playing");
+			if (e != null && (e.value == 1) == playing) EXPECTED.remove("playing");
+			else if (e != null) {
+				playing = e.value == 1;
+				if (old != null) position = old.position();
+			}
+			e = EXPECTED.get("seek");
+			if (e != null) {
+				long wanted = e.value + (playing ? System.currentTimeMillis() - e.at : 0);
+				if (Math.abs(t.progressMs - wanted) < 1500) EXPECTED.remove("seek");
+				else position = wanted;
+			}
+			e = EXPECTED.get("shuffle");
+			if (e != null && (e.value == 1) == shuffle) EXPECTED.remove("shuffle");
+			else if (e != null) shuffle = e.value == 1;
+			e = EXPECTED.get("volume");
+			if (e != null && Math.abs(e.value - volume) <= 1) EXPECTED.remove("volume");
+			else if (e != null) volume = (int) e.value;
+			t = new Track(t.title, t.artists, t.image, t.durationMs, position, playing, shuffle, t.device, volume, t.receivedAt);
+		}
+		confirming = !EXPECTED.isEmpty();
+		track = t;
+	}
+
 	private static void fail(Throwable t) {
 		String message = Bridge.message(t);
 		if (message == null) reachable = false;
@@ -123,10 +187,18 @@ public final class Media {
 	/** Çağrı sıklığından bağımsız olarak en fazla intervalMs'de bir sorgular. */
 	public static void poll(long intervalMs) {
 		long now = System.currentTimeMillis();
-		if (now - lastPoll < intervalMs || !POLLING.compareAndSet(false, true)) return;
+		if (now - lastPoll < (confirming ? Math.min(CONFIRM_POLL_MS, intervalMs) : intervalMs) || !POLLING.compareAndSet(false, true)) return;
 		lastPoll = now;
+		final int asked;
+		synchronized (LOCK) {
+			asked = generation;
+		}
 		Bridge.get("/v1/media/now").thenAccept(json -> {
-			track = parse(json);
+			Track found = parse(json);
+			synchronized (LOCK) {
+				if (asked == generation) accept(found);
+				else lastPoll = 0;
+			}
 			reachable = true;
 			known = true;
 			error = null;
@@ -150,7 +222,37 @@ public final class Media {
 		JsonObject body = new JsonObject();
 		body.addProperty("action", action);
 		if (value != null) body.addProperty("value", value);
-		// Düğme anında tepki versin; gerçek durum bir sonraki sorguyla gelir.
+		// Düğme anında tepki versin; oynatıcı onaylayana kadar bu durum korunur (accept).
+		final String expected = "play".equals(action) || "pause".equals(action) ? "playing"
+			: "next".equals(action) || "previous".equals(action) ? "track" : action;
+		synchronized (LOCK) {
+			generation++;
+			EXPECTED.put(expected, new Expect("playing".equals(expected) ? ("play".equals(action) ? 1 : 0) : value == null ? 0 : value));
+			confirming = true;
+			show(action, value);
+		}
+		error = null;
+		Bridge.post("/v1/media/control", body, 15_000).thenRun(() -> {
+			synchronized (LOCK) {
+				// İşlem sürerken başlamış sorgu da eskidir.
+				generation++;
+				lastPoll = 0;
+			}
+		}).exceptionally(e -> {
+			synchronized (LOCK) {
+				// Oynatıcı kabul etmedi: gerçek durum hemen sorulup gösterilir.
+				EXPECTED.remove(expected);
+				confirming = !EXPECTED.isEmpty();
+				lastPoll = 0;
+			}
+			String message = Bridge.message(e);
+			if (message == null) reachable = false;
+			else error = message;
+			return null;
+		});
+	}
+
+	private static void show(String action, Long value) {
 		Track t = track;
 		if (t != null) {
 			long now = System.currentTimeMillis();
@@ -163,11 +265,6 @@ public final class Media {
 				default: track = t; break;
 			}
 		}
-		error = null;
-		Bridge.post("/v1/media/control", body, 15_000).thenRun(() -> lastPoll = System.currentTimeMillis() - 100_000).exceptionally(e -> {
-			fail(e);
-			return null;
-		});
 	}
 
 	public static String time(long ms) {

@@ -4,9 +4,9 @@ import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.ScreenRef;
 import com.patron.pclient.L;
 import com.patron.pclient.bridge.Media;
-import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.module.setting.KeySetting;
+import com.patron.pclient.modules.MusicModule;
 
 /** Oyun içi müzik (bilgisayarda çalan oynatıcı): çalan şarkı, kapak, oynatma kontrolleri, ses ve HUD ayarları. */
 public final class PClientMusicScreen extends PcScreen {
@@ -46,20 +46,27 @@ public final class PClientMusicScreen extends PcScreen {
 	}
 
 	private void footer(Gfx g, int x1, int x2) {
-		final Module module = ModuleManager.byId("music");
+		final MusicModule module = ModuleManager.get(MusicModule.class);
 		int y = fy + fh - 24;
 		String name = module.isEnabled() ? L.t("music.keyHint", ((KeySetting) module.setting("controlsKey")).display())
 			: L.t("music.hud");
-		g.text(Theme.ellipsize(name, x2 - x1 - 170), x1, y + 4, Theme.FAINT, false);
 		String settings = L.up("card.settings");
 		int sw = Theme.spacedWidth(settings, 1) + 18;
 		button(g, x2 - sw, y, x2, y + 16, settings, Style.GHOST, () -> open(new ModuleSettingsScreen(module, this)));
-		String label = L.up(module.isEnabled() ? "music.hudOn" : "music.hudOff");
-		int lw = Theme.spacedWidth(label, 1) + 18;
-		button(g, x2 - sw - 6 - lw, y, x2 - sw - 6, y + 16, label, module.isEnabled() ? Style.PRIMARY : Style.SECONDARY, () -> {
-			module.setEnabled(!module.isEnabled());
+		// Kontrol tuşu (modül) ile ekrandaki kutu ayrı açılıp kapanır.
+		final boolean on = module.isEnabled(), shown = on && module.player.on();
+		String hud = L.up(shown ? "music.hudOn" : "music.hudOff"), key = L.up(on ? "music.keyOn" : "music.keyOff");
+		int hx = x2 - sw - 6 - Theme.spacedWidth(hud, 1) - 18, kx = hx - 6 - Theme.spacedWidth(key, 1) - 18;
+		button(g, hx, y, x2 - sw - 6, y + 16, hud, shown ? Style.PRIMARY : Style.SECONDARY, () -> {
+			module.player.set(!shown);
+			if (!shown) module.setEnabled(true);
 			com.patron.pclient.config.PClientConfig.touch(module.id);
 		});
+		button(g, kx, y, hx - 6, y + 16, key, on ? Style.PRIMARY : Style.SECONDARY, () -> {
+			module.setEnabled(!on);
+			com.patron.pclient.config.PClientConfig.touch(module.id);
+		});
+		g.text(Theme.ellipsize(name, kx - x1 - 8), x1, y + 4, Theme.FAINT, false);
 	}
 
 	@Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 /** Çekirdek PcScreen: tıklama alanları, ESC sırası (önce menü, sonra ekran) ve yeniden boyutlandırma. */
 public class PcScreenTest {
-	public static final class FakeScreens implements Screens {
+	public static class FakeScreens implements Screens {
 		int opened;
 		ScreenRef last;
 
@@ -22,7 +22,7 @@ public class PcScreenTest {
 			opened++;
 			last = screen;
 		}
-		@Override public ScreenRef current() { return null; }
+		@Override public ScreenRef current() { return last; }
 		@Override public void close() {}
 		@Override public ScreenRef vanilla(String which) { return null; }
 		@Override public void playClick() {}
@@ -107,6 +107,31 @@ public class PcScreenTest {
 		screens.last = null;
 		typing.keyPressed(Keys.U, 0, 0);
 		assertEquals(null, screens.last);
+	}
+
+	/** 1.8.9/1.12.2 tuşu ve karakteri birlikte verir: noktalama ve AltGr karakterleri de kutuya yazılır. */
+	@Test
+	void keyTypedWritesPunctuationIntoTheFocusedField() {
+		FakeGame game = FakeGame.install();
+		Platform.init(game, new FakeScreens(), null, RecordingGfx.FONTS, Platform.configDir());
+		final PcTextField field = new PcTextField(32, "");
+		PcScreen s = new OneButton() {
+			@Override protected void init() { focus(field); }
+		};
+		s.resize(640, 360);
+		// SDL kodları: a 4, nokta 55, tire 45 (Shift ile _), bölü 56, boşluk 44, q 20.
+		s.keyTyped('a', 4, 0, 0);
+		s.keyTyped('.', 55, 0, 0);
+		s.keyTyped('_', 45, 0, Keys.MOD_SHIFT);
+		s.keyTyped('/', 56, 0, 0);
+		s.keyTyped(' ', 44, 0, 0);
+		s.keyTyped('@', 20, 0, Keys.MOD_CONTROL | Keys.MOD_ALT);
+		assertEquals("a._/ @", field.value());
+		// Ctrl kısayolu harf yazmaz; Shift tek başına karakter üretmez.
+		s.keyTyped((char) 3, Keys.C, 0, Keys.MOD_CONTROL);
+		s.keyTyped((char) 0, Keys.RIGHT_SHIFT, 0, Keys.MOD_SHIFT);
+		assertEquals("a._/ @", field.value());
+		assertEquals("a._/ @", game.clipboard);
 	}
 
 	@Test

@@ -6,9 +6,11 @@ import com.patron.pclient.gui.MenuThemes;
 import com.patron.pclient.gui.MessageToasts;
 import com.patron.pclient.gui.PcScreen;
 import com.patron.pclient.platform.Keys;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.Display;
 
 /** Bir çekirdek PcScreen'i Minecraft 1.8.9 ekranı olarak barındırır: boyut, çizim ve girdi olaylarını çekirdeğe iletir. */
 public final class HostScreen189 extends Screen {
@@ -55,7 +57,21 @@ public final class HostScreen189 extends Screen {
 		g.gradient(0, 0, width, height, PClientConfig.get().blur ? 0xC404050A : 0xB004050A, 0xE404050A);
 	}
 
+	/** Geliştirme: son ölçümden beri çizilen kare sayısı ve toplam süre (ns). */
+	static int devFrames;
+	static long devNanos;
+
 	@Override public void render(int mx, int my, float delta) {
+		long started = DevShots189.active() ? System.nanoTime() : 0;
+		draw(mx, my);
+		if (started != 0) {
+			org.lwjgl.opengl.GL11.glFinish();
+			devFrames++;
+			devNanos += System.nanoTime() - started;
+		}
+	}
+
+	private void draw(int mx, int my) {
 		GlStateManager.disableLighting();
 		GlStateManager.disableDepthTest();
 		drawBackground();
@@ -97,15 +113,19 @@ public final class HostScreen189 extends Screen {
 		screen.mouseScrolled(x / scale, y / scale, 0, Math.signum(wheel));
 	}
 
+	/** Açık PClient ekranının bekleyen fare ve klavye olaylarını işler (her karenin başında). */
+	public static void frameInput() {
+		Screen open = MinecraftClient.getInstance().currentScreen;
+		if (open instanceof HostScreen189 && Display.isCreated()) open.handleInput();
+	}
+
 	private static int mods() {
 		return (hasControlDown() ? Keys.MOD_CONTROL : 0) | (hasShiftDown() ? Keys.MOD_SHIFT : 0) | (hasAltDown() ? Keys.MOD_ALT : 0);
 	}
 
 	/** ESC'yi de çekirdek ekran işler (kapanmayan ana menüde yutar); vanilla kapatma yolu çağrılmaz. */
 	@Override protected void keyPressed(char c, int key) {
-		int mods = mods();
-		boolean used = key != 0 && screen.keyPressed(LwjglKeys.toSdl(key), key, mods);
-		if (!used && c >= ' ' && c != 127 && (mods & Keys.MOD_CONTROL) == 0) screen.charTyped(c, 0);
+		screen.keyTyped(c, LwjglKeys.toSdl(key), key, mods());
 	}
 
 	@Override public void removed() {

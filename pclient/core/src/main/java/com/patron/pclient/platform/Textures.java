@@ -9,7 +9,10 @@ public interface Textures {
 	Object prepare(java.awt.image.BufferedImage image);
 
 	/** prepare() sonucunu doku olarak yükler (ana iş parçacığında); aynı anahtar eski dokunun yerini alır. Olmazsa null. */
-	Texture dynamic(String key, Object prepared);
+	default Texture dynamic(String key, Object prepared) { return dynamic(key, prepared, true); }
+
+	/** smooth false: pikseller keskin kalır (skin); true: küçültülünce yumuşatılır (kapak, simge). */
+	Texture dynamic(String key, Object prepared, boolean smooth);
 
 	void release(Texture t);
 }

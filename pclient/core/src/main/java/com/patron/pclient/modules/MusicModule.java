@@ -12,18 +12,24 @@ import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.setting.BoolSetting;
 import com.patron.pclient.module.setting.KeySetting;
 
-/** Bilgisayarda çalan şarkıyı (Spotify, YouTube Music, Deezer…) ekranda gösterir. Kontroller alt çubuktaki müzik ekranındadır. */
+/**
+ * Bilgisayarda çalan müzik (Spotify, YouTube Music, Deezer…). Modül açıkken kontrol tuşu (J) oynatıcıyı açar; çalan
+ * şarkıyı oyun sırasında ekranda gösteren kutu ayrı bir ayardır.
+ */
 public final class MusicModule extends HudModule {
 	private static final int WIDTH = 156, HEIGHT = 38;
+	/** Çalan şarkı oyun sırasında ekranda dursun mu; kapalıyken de kontrol tuşu çalışır. */
+	public final BoolSetting player = add(new BoolSetting("player", "setting.musicPlayer", true));
 	public final BoolSetting showCover = add(new BoolSetting("cover", "setting.musicCover", true));
 	public final BoolSetting showProgress = add(new BoolSetting("progress", "setting.musicProgress", true));
 	public final KeySetting controlsKey = add(new KeySetting("controlsKey", "setting.musicControls", Keys.J));
 
 	public MusicModule() { super("music", Category.HUD, "music", false, 0.004, 0.62); }
 
-	@Override public void tick() { Media.poll(4000); }
+	/** Kutu görünmüyorsa sürekli sorulmaz; oynatıcı açılınca kendisi sorar. */
+	@Override public void tick() { if (player.on()) Media.poll(1500); }
 
-	@Override public boolean visible(boolean preview) { return preview || Media.track() != null; }
+	@Override public boolean visible(boolean preview) { return player.on() && (preview || Media.track() != null); }
 
 	@Override protected void draw(Gfx g, boolean preview) {
 		Media.Track t = Media.track();

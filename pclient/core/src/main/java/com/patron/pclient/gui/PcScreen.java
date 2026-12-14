@@ -222,12 +222,15 @@ public abstract class PcScreen implements ScreenRef {
 		}
 		// Uzun metinde sonu görünür kalır.
 		String shown = v;
-		while (!shown.isEmpty() && font().width(shown) > room - 2) shown = shown.substring(shown.offsetByCodePoints(0, 1));
+		if (f.emoji) shown = ChatEmoji.tail(v, room - 2);
+		else while (!shown.isEmpty() && font().width(shown) > room - 2) shown = shown.substring(shown.offsetByCodePoints(0, 1));
+		int shownW = f.emoji ? ChatEmoji.width(shown) : font().width(shown);
 		// Ctrl+A: seçili metin vurgu rengiyle işaretlenir.
-		if (foc && f.allSelected()) g.fill(tx - 1, ty - 2, tx + font().width(shown) + 1, ty + 10, Theme.withAlpha(fieldAccent(), 0x90));
-		g.text(shown, tx, ty, Theme.TEXT, false);
+		if (foc && f.allSelected()) g.fill(tx - 1, ty - 2, tx + shownW + 1, ty + 10, Theme.withAlpha(fieldAccent(), 0x90));
+		if (f.emoji) ChatEmoji.draw(g, shown, tx, ty, Theme.TEXT);
+		else g.text(shown, tx, ty, Theme.TEXT, false);
 		if (foc && System.currentTimeMillis() / 500 % 2 == 0) {
-			int caret = tx + font().width(shown);
+			int caret = tx + shownW;
 			g.fill(caret, ty - 1, caret + 1, ty + 9, Theme.TEXT);
 		}
 	}
@@ -266,7 +269,8 @@ public abstract class PcScreen implements ScreenRef {
 	/** Odaktaki metin kutusuna tuş işler; işlendiyse true. */
 	private boolean fieldKey(int k, int mods) {
 		PcTextField f = focused;
-		boolean ctrl = (mods & Keys.MOD_CONTROL) != 0, shift = (mods & Keys.MOD_SHIFT) != 0;
+		// AltGr, Windows'ta Ctrl+Alt olarak gelir (Türkçe klavyede @ € gibi karakterler): Ctrl kısayolu sayılmaz.
+		boolean ctrl = (mods & Keys.MOD_CONTROL) != 0 && (mods & Keys.MOD_ALT) == 0, shift = (mods & Keys.MOD_SHIFT) != 0;
 		switch (k) {
 			case Keys.ESCAPE:
 				if (f.clearOnEscape && !f.value().isEmpty()) {
@@ -300,6 +304,18 @@ public abstract class PcScreen implements ScreenRef {
 				else return k >= Keys.SPACE && k <= 0xFF;
 		}
 		return true;
+	}
+
+	/**
+	 * Tuş ile karakteri tek olayda veren oyunlar (1.8.9 ve 1.12.2) için: önce tuş işlenir, sonra karakter odaktaki kutuya
+	 * yazılır. Kutu odaktayken tuşun "işlendi" sayılması yazmayı engellemez; yoksa . _ - gibi karakterler yazılamazdı.
+	 */
+	public final void keyTyped(char c, int key, int scancode, int mods) {
+		PcTextField before = focused;
+		if (key != Keys.UNKNOWN) keyPressed(key, scancode, mods);
+		boolean shortcut = (mods & Keys.MOD_CONTROL) != 0 && (mods & Keys.MOD_ALT) == 0;
+		// Tuş odağı değiştirdiyse (kısayolla yeni ekran, sekme) aynı basış yeni kutuya harf olarak düşmez.
+		if (before != null && before == focused && !shortcut) charTyped(c, 0);
 	}
 
 	/** Karakter girişi (Minecraft'ın sohbet karakteri kuralı: § ve denetim karakterleri alınmaz). */

@@ -1,12 +1,17 @@
 package com.patron.pclient.fabric;
 
+import com.patron.pclient.gui.AccountSkin;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Keys;
 import com.patron.pclient.platform.PlayerModel;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 /** Ana menüdeki 3D oyuncu modeli: oyunun PlayerSkinWidget'ı; sürükleme vanilla ekranlardaki gibi iletilir. */
 final class PlayerModel26 implements PlayerModel {
@@ -27,7 +32,19 @@ final class PlayerModel26 implements PlayerModel {
 		String key = profile.id() + (profile.properties().containsKey("textures") ? "+" : "-");
 		if (key.equals(profileKey)) return;
 		profileKey = key;
-		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(profile, false));
+		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), withAccountSkin(mc.getSkinManager().createLookup(profile, false)));
+	}
+
+	/** Launcher'ın verdiği hesap skini; yoksa oyunun kendi bulduğu (pelerin her durumda oyunun bildiğidir). */
+	private static Supplier<PlayerSkin> withAccountSkin(Supplier<PlayerSkin> game) {
+		return () -> {
+			PlayerSkin base = game.get();
+			AccountSkin.Skin own = AccountSkin.current();
+			if (own == null) return base;
+			var id = ((Textures26.Tex) own.texture).id();
+			return new PlayerSkin(new ClientAsset.ResourceTexture(id, id), base.cape(), base.elytra(),
+				own.slim ? PlayerModelType.SLIM : PlayerModelType.WIDE, base.secure());
+		};
 	}
 
 	private static MouseButtonEvent event(double x, double y, int button) {

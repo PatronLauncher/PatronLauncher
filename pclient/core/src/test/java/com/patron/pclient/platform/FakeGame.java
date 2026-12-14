@@ -48,7 +48,8 @@ public class FakeGame implements Game {
 
 	@Override public boolean isModLoaded(String modId) { return loadedMods.contains(modId); }
 	@Override public String modVersion() { return "test"; }
-	@Override public boolean resourcePackActive(String id) { return false; }
+	@Override public boolean resourcePackActive(String id) { return activePacks.contains(id); }
+	public final Set<String> activePacks = new HashSet<>();
 	@Override public boolean toggleResourcePack(String id) { return true; }
 	@Override public String playerName() { return "Player"; }
 	public java.util.UUID uuid = new java.util.UUID(0, 1);

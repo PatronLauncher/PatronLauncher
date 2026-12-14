@@ -60,6 +60,7 @@ public final class DevShots {
 		}),
 		new Shot("36-modrinth-filtered", () -> modrinthPage("filtered")),
 		new Shot("43-modrinth-installed", () -> modrinthPage("installed:ALL")),
+		new Shot("43b-modrinth-active", () -> modrinthPage("installed:ACTIVE")),
 		new Shot("44-modrinth-installed-shader", () -> modrinthPage("installed:SHADER")),
 		new Shot("45-modrinth-installed-fav", () -> modrinthPage("installed:FAVORITE")),
 		new Shot("46-modrinth-installed-search", () -> modrinthPage("installed:ALL:dark")),

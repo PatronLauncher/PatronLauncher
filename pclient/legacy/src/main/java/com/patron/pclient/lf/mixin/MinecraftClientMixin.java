@@ -1,5 +1,6 @@
 package com.patron.pclient.lf.mixin;
 
+import com.patron.pclient.lf.HostScreen189;
 import com.patron.pclient.lf.VanillaMenus189;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.platform.Hooks;
@@ -28,6 +29,13 @@ public abstract class MinecraftClientMixin {
 		Hooks.onTick();
 		com.patron.pclient.lf.DevShots189.tick();
 	}
+
+	/**
+	 * PClient ekranlarının girdisi her karede işlenir. Oyun bunu yalnızca tikte (saniyede 20) yapar; düğmeler geç
+	 * tepki veriyor, sürüklenen öğeler ve oyuncu modeli takılarak dönüyordu.
+	 */
+	@Inject(method = "runGameLoop", at = @At("HEAD"))
+	private void pclient$frameInput(CallbackInfo ci) { HostScreen189.frameInput(); }
 
 	@ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
 	private Screen pclient$replace(Screen screen) { return VanillaMenus189.replace(screen); }

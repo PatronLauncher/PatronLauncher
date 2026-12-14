@@ -35,7 +35,7 @@ final class FakeBridge implements AutoCloseable {
 		server.createContext(path, ex -> {
 			hits.get(path).incrementAndGet();
 			bodies.put(path, read(ex.getRequestBody()));
-			byte[] body = reply.getBytes(StandardCharsets.UTF_8);
+			byte[] body = replies.getOrDefault(path, reply).getBytes(StandardCharsets.UTF_8);
 			ex.sendResponseHeaders(status, body.length);
 			try (OutputStream out = ex.getResponseBody()) {
 				out.write(body);
@@ -43,6 +43,11 @@ final class FakeBridge implements AutoCloseable {
 		});
 		return this;
 	}
+
+	private final Map<String, String> replies = new ConcurrentHashMap<>();
+
+	/** path'in bundan sonraki yanıtını değiştirir. */
+	void reply(String path, String reply) { replies.put(path, reply); }
 
 	int hits(String path) { return hits.get(path).get(); }
 

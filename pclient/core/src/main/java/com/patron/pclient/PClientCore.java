@@ -2,6 +2,7 @@ package com.patron.pclient;
 
 import com.patron.pclient.bridge.Social;
 import com.patron.pclient.config.PClientConfig;
+import com.patron.pclient.gui.Nav;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.platform.Platform;
@@ -14,6 +15,7 @@ public final class PClientCore {
 	public static void init(List<Module> modules) {
 		long started = System.nanoTime();
 		ModuleManager.init(modules);
+		Nav.registerAll();
 		PClientConfig.load();
 		PClientConfig.installPresets();
 		// Arkadaş mesajları ve durumları: launcher açıksa anlık olaylar dinlenir (değilse sessizce bekler).

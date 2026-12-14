@@ -2,14 +2,21 @@
 // PlayerSkinWidget 1.20.2'de geldi; öncesinde PlayerModel120 aynı çizimi kendisi yapar.
 package com.patron.pclient.fabric;
 
+import com.patron.pclient.gui.AccountSkin;
 import com.patron.pclient.platform.Gfx;
 import com.patron.pclient.platform.Keys;
 import com.patron.pclient.platform.PlayerModel;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
 //#if MC >= 1.21.9
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
+//#else
+//$ import net.minecraft.client.resources.PlayerSkin;
 //#endif
 
 /** Ana menüdeki 3D oyuncu modeli: oyunun PlayerSkinWidget'ı; sürükleme vanilla ekranlardaki gibi iletilir. */
@@ -36,10 +43,27 @@ final class PlayerModel121 implements PlayerModel {
 		if (key.equals(profileKey)) return;
 		profileKey = key;
 		//#if MC >= 1.21.9
-		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().createLookup(profile, false));
+		widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), withAccountSkin(mc.getSkinManager().createLookup(profile, false)));
 		//#else
-		//$ widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), mc.getSkinManager().lookupInsecure(profile));
+		//$ widget = new PlayerSkinWidget(60, 100, mc.getEntityModels(), withAccountSkin(mc.getSkinManager().lookupInsecure(profile)));
 		//#endif
+	}
+
+	/** Launcher'ın verdiği hesap skini; yoksa oyunun kendi bulduğu (pelerin her durumda oyunun bildiğidir). */
+	private static Supplier<PlayerSkin> withAccountSkin(Supplier<PlayerSkin> game) {
+		return () -> {
+			PlayerSkin base = game.get();
+			AccountSkin.Skin own = AccountSkin.current();
+			if (own == null) return base;
+			var id = ((Textures121.Tex) own.texture).id();
+			//#if MC >= 1.21.9
+			return new PlayerSkin(new ClientAsset.ResourceTexture(id, id), base.cape(), base.elytra(),
+				own.slim ? PlayerModelType.SLIM : PlayerModelType.WIDE, base.secure());
+			//#else
+			//$ return new PlayerSkin(id, null, base.capeTexture(), base.elytraTexture(),
+			//$ 	own.slim ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, base.secure());
+			//#endif
+		};
 	}
 
 	/** Çekirdeğin düğme kodu (SDL: sol 1) oyunun bileşenine GLFW koduyla (sol 0) verilir. */

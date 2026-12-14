@@ -20,6 +20,8 @@ public final class PcTextField {
 	Consumer<String> onChange = v -> {};
 	/** ESC önce metni temizler (arama kutuları için). */
 	boolean clearOnEscape;
+	/** Emojiler renkli resim olarak çizilir ve tek parça silinir (mesaj kutusu). */
+	boolean emoji;
 	/** Enter'a basılınca çağrılır. */
 	Runnable onSubmit;
 
@@ -56,6 +58,11 @@ public final class PcTextField {
 		return this;
 	}
 
+	public PcTextField emoji() {
+		emoji = true;
+		return this;
+	}
+
 	public PcTextField allow(IntPredicate p) {
 		allowed = p;
 		return this;
@@ -80,7 +87,7 @@ public final class PcTextField {
 			return;
 		}
 		if (!word) {
-			set(value.substring(0, value.offsetByCodePoints(value.length(), -1)));
+			set(emoji ? ChatEmoji.dropLast(value) : value.substring(0, value.offsetByCodePoints(value.length(), -1)));
 			return;
 		}
 		String v = com.patron.pclient.util.Strings.stripTrailing(value);

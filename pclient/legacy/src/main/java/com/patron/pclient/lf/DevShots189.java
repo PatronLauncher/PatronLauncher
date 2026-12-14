@@ -24,6 +24,7 @@ import net.minecraft.client.util.ScreenshotUtils;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -78,27 +79,27 @@ public final class DevShots189 {
 
 	private static int warmTicks;
 
-	/** Hazır oyun testi: gizli açılan oyuna launcher gibi "SHOW" gönderir; durum warm.txt'ye yazılır. */
+	/** Hazır oyun testi: gizli açılan oyuna launcher gibi "SHOW" gönderir; durum notes.txt'ye yazılır. */
 	private static void warmCheck(MinecraftClient mc) {
 		int t = ++warmTicks;
 		if (t == 200) {
-			warmNote("gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " ekran=" + mc.currentScreen + " parent=" + org.lwjgl.opengl.Display.getParent());
+			note("gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " ekran=" + mc.currentScreen + " parent=" + org.lwjgl.opengl.Display.getParent());
 			com.patron.pclient.platform.WarmStart.handle("SHOW");
 		}
 		if (t == 260) {
-			warmNote("gösterildi gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " parent=" + org.lwjgl.opengl.Display.getParent()
+			note("gösterildi gizli=" + com.patron.pclient.platform.WarmStart.hidden() + " parent=" + org.lwjgl.opengl.Display.getParent()
 					+ " aktif=" + org.lwjgl.opengl.Display.isActive() + " boyut=" + org.lwjgl.opengl.Display.getWidth() + "x" + org.lwjgl.opengl.Display.getHeight());
 			shot(mc, "warm-shown");
 		}
 		if (t == 300) mc.scheduleStop();
 	}
 
-	private static void warmNote(String line) {
+	private static void note(String line) {
 		try {
-			java.nio.file.Files.write(java.nio.file.Paths.get(DIR, "warm.txt"), (System.currentTimeMillis() + " " + line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+			java.nio.file.Files.write(java.nio.file.Paths.get(DIR, "notes.txt"), (System.currentTimeMillis() + " " + line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (java.io.IOException e) {
-			PClientLegacy.LOG.warn("warm.txt yazılamadı", e);
+			PClientLegacy.LOG.warn("notes.txt yazılamadı", e);
 		}
 	}
 
@@ -115,7 +116,11 @@ public final class DevShots189 {
 			tick = 0;
 		}
 		tick++;
-		int phase = tick - 60;
+		if (tick <= 260) {
+			interact(mc);
+			return;
+		}
+		int phase = tick - 260;
 		if (phase < 0) return;
 		int i = phase / 25, t = phase % 25;
 		if (i < SHOTS.size()) {
@@ -134,6 +139,46 @@ public final class DevShots189 {
 		if (mc.world == null || mc.player == null) return;
 		if (tick < 0) return;
 		inWorld(mc);
+	}
+
+	/** Gerçek girdiyle deneme: alt çubuğa tıklar, sunucu formuna yazar, modeli döndürür ve kare süresini ölçer. */
+	private static void interact(MinecraftClient mc) {
+		if (tick == 40) {
+			java.util.Set<String> opened = new java.util.LinkedHashSet<>();
+			Screen title = mc.currentScreen;
+			int dockY = Math.round(title.height - 22 * Gfx189.fixedScale());
+			for (int x = 0; x < title.width; x += 4) {
+				mc.setScreen(title);
+				((HostScreen189) title).mouseClicked(x, dockY, 0);
+				if (mc.currentScreen != title) opened.add(mc.currentScreen instanceof HostScreen189
+					? ((HostScreen189) mc.currentScreen).screen().getClass().getSimpleName() : mc.currentScreen.getClass().getSimpleName());
+			}
+			note("alt çubuk: " + opened);
+			HostScreen189 form = HostScreen189.of(PClientServerEditScreen.add(null, d -> {}));
+			mc.setScreen(form);
+			String text = "oyna.test_1-x:25565/";
+			int[] keys = { 24, 21, 49, 30, 52, 20, 18, 31, 20, 53, 2, 53, 45, 52, 3, 6, 6, 7, 6, 8 };
+			for (int i = 0; i < text.length(); i++) form.keyPressed(text.charAt(i), keys[i]);
+		}
+		if (tick == 60) shot(mc, "30-typed");
+		if (tick == 62) mc.setScreen(HostScreen189.of(new PClientTitleScreen()));
+		for (int i = 0; i < 4; i++) {
+			if (tick == 90 + i * 20) PlayerModel189.last.devRotate(new float[] { 30, 120, 210, 300 }[i]);
+			if (tick == 90 + i * 20) PlayerModel189.devId = new UUID(0, i % 2);
+			if (tick == 105 + i * 20) shot(mc, "31-model-" + i);
+		}
+		measure("ana menü", 170, 210);
+		if (tick == 212) mc.setScreen(HostScreen189.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
+		measure("modüller", 220, 258);
+	}
+
+	private static void measure(String name, int from, int to) {
+		if (tick == from) {
+			HostScreen189.devFrames = 0;
+			HostScreen189.devNanos = 0;
+		}
+		if (tick == to) note(name + ": " + HostScreen189.devFrames + " kare, kare başına "
+			+ HostScreen189.devNanos / Math.max(1, HostScreen189.devFrames) / 1000 + " us");
 	}
 
 	private static int worldTick;

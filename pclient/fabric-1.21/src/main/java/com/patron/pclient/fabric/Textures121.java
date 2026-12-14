@@ -42,7 +42,7 @@ public final class Textures121 implements Textures {
 		return pixels;
 	}
 
-	@Override public Texture dynamic(String key, Object prepared) {
+	@Override public Texture dynamic(String key, Object prepared, boolean smooth) {
 		try {
 			NativeImage pixels = (NativeImage) prepared;
 			int w = pixels.getWidth(), h = pixels.getHeight();
@@ -51,7 +51,7 @@ public final class Textures121 implements Textures {
 			Identifier id = Mc.id("pclient", "platform/" + counter++);
 			//#if MC >= 1.21.9
 			DynamicTexture texture = new DynamicTexture(() -> "PClient " + key, pixels) {
-				{ sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }
+				{ sampler = RenderSystem.getSamplerCache().getClampToEdge(smooth ? FilterMode.LINEAR : FilterMode.NEAREST); }
 			};
 			//#else
 			//#if MC >= 1.21.5
@@ -59,7 +59,7 @@ public final class Textures121 implements Textures {
 			//#else
 			//$ DynamicTexture texture = new DynamicTexture(pixels);
 			//#endif
-			//$ texture.setFilter(true, false);
+			//$ texture.setFilter(smooth, false);
 			//#endif
 			Minecraft.getInstance().getTextureManager().register(id, texture);
 			Tex tex = new Tex(id, w, h);

@@ -13,7 +13,7 @@ import java.util.Set;
 public final class ModDuplicates {
 	private static final Map<String, String> MODULES = new HashMap<>();
 	private static final Set<String> PERFORMANCE = new HashSet<>(Arrays.asList(
-		"sodium", "lithium", "ferrite-core", "immediatelyfast", "krypton", "badoptimizations", "iris"));
+		"sodium", "lithium", "ferrite-core", "immediatelyfast", "krypton", "badoptimizations", "iris", "phosphor-legacy", "lazydfu"));
 
 	static {
 		module("zoom", "zoomify", "ok-zoomer", "logical-zoom", "wi-zoom", "simple-zoom", "zoom-mod");
@@ -30,6 +30,9 @@ public final class ModDuplicates {
 
 	/** Bu modla aynı işi yapan PClient modülünün kimliği; yoksa null. */
 	public static String moduleFor(String slug) { return slug == null ? null : MODULES.get(slug); }
+
+	/** Performans paketindeki modların Modrinth kısa adları. */
+	public static Set<String> performanceSlugs() { return java.util.Collections.unmodifiableSet(PERFORMANCE); }
 
 	/** Bu mod launcher'ın performans paketinde (Sodium, Iris, …) mi. */
 	public static boolean performancePack(String slug) { return slug != null && PERFORMANCE.contains(slug); }

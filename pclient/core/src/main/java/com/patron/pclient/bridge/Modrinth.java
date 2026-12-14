@@ -553,7 +553,37 @@ public final class Modrinth {
 	}
 
 	/** Paket hâlâ klasördeyse dosya adını döner. */
+	/** Oyuncunun klasöre kendisi koyduğu paketlerin kimlik öneki (Modrinth'te karşılığı bilinmez). */
+	private static final String LOCAL = "local:";
+
+	/** Modrinth'ten indirilmemiş, klasöre elle konmuş paket mi. */
+	public static boolean local(String id) { return id.startsWith(LOCAL); }
+
+	/** Kaynak paketi ve shader klasörlerindeki, buradan indirilmemiş paketler; İndirilenler listesinde onlar da görünür. */
+	public static synchronized List<Hit> localHits() {
+		List<Hit> out = new ArrayList<>();
+		for (Kind kind : new Kind[] { Kind.SHADER, Kind.RESOURCE }) {
+			java.util.Set<String> known = new java.util.HashSet<>();
+			for (JsonObject o : records().values()) if (text(o, "kind").equals(kind.name())) known.add(text(o, "file"));
+			try (java.util.stream.Stream<Path> files = Files.list(folder(kind))) {
+				files.sorted().forEach(p -> {
+					String name = p.getFileName().toString();
+					boolean zip = name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip");
+					if (known.contains(name) || !(zip || Files.isDirectory(p) && Files.exists(p.resolve(kind == Kind.SHADER ? "shaders" : "pack.mcmeta")))) return;
+					out.add(new Hit(LOCAL + kind.name() + ":" + name, zip ? name.substring(0, name.length() - 4) : name, "", "", "", 0, 0, Lists.of(), kind));
+				});
+			} catch (IOException missing) {
+				// Klasör henüz yok: elle eklenmiş paket de yok.
+			}
+		}
+		return out;
+	}
+
 	public static synchronized String installedFile(String id) {
+		if (local(id)) {
+			String[] parts = id.split(":", 3);
+			return Files.exists(folder(Kind.valueOf(parts[1])).resolve(parts[2])) ? parts[2] : null;
+		}
 		JsonObject o = records().get(id);
 		if (o == null) return null;
 		String file = text(o, "file");

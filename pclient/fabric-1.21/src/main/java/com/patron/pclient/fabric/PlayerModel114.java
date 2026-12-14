@@ -65,6 +65,11 @@
 //$ 		var info = mc.getSkinManager().getInsecureSkinInformation(profile).get(MinecraftProfileTexture.Type.SKIN);
 //$ 		var skin = info != null ? mc.getSkinManager().registerTexture(info, MinecraftProfileTexture.Type.SKIN) : DefaultPlayerSkin.getDefaultSkin(profile.getId());
 //$ 		boolean slimArms = info != null ? "slim".equals(info.getMetadata("model")) : "slim".equals(DefaultPlayerSkin.getSkinModelName(profile.getId()));
+//$ 		var own = com.patron.pclient.gui.AccountSkin.current();
+//$ 		if (own != null) {
+//$ 			skin = ((Textures121.Tex) own.texture).id();
+//$ 			slimArms = own.slim;
+//$ 		}
 //$ 		var model = model(slimArms);
 //$ 		model.setAllVisible(true);
 //$ 		model.young = false;

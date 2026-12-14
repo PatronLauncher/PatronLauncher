@@ -13,7 +13,6 @@ public final class Platform121 {
 
 	public static void install() {
 		Platform.init(new Game121(), new Screens121(), new Textures121(), Fonts121.INSTANCE, FabricLoader.getInstance().getConfigDir());
-		Nav121.register();
 		Platform.setDevShots(DevShots.active());
 		Platform.setLog(new Log() {
 			@Override public void info(String message, Object... args) { PClientFabric.LOG.info(message, args); }

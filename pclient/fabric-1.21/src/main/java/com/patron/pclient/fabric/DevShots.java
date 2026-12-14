@@ -60,6 +60,7 @@ public final class DevShots {
 		}),
 		new Shot("36-modrinth-filtered", () -> modrinthPage("filtered")),
 		new Shot("43-modrinth-installed", () -> modrinthPage("installed:ALL")),
+		new Shot("43b-modrinth-active", () -> modrinthPage("installed:ACTIVE")),
 		new Shot("44-modrinth-installed-shader", () -> modrinthPage("installed:SHADER")),
 		new Shot("45-modrinth-installed-fav", () -> modrinthPage("installed:FAVORITE")),
 		new Shot("46-modrinth-installed-search", () -> modrinthPage("installed:ALL:dark")),
@@ -245,7 +246,7 @@ public final class DevShots {
 				var field = type.getDeclaredField("msgField");
 				field.setAccessible(true);
 				var msg = (com.patron.pclient.gui.PcTextField) field.get(h.screen());
-				msg.set("Akşam 9 gibi görüşürüz");
+				msg.set("Akşam 9 gibi 😀🔥 görüşürüz");
 				var focus = com.patron.pclient.gui.PcScreen.class.getDeclaredMethod("focus", com.patron.pclient.gui.PcTextField.class);
 				focus.setAccessible(true);
 				focus.invoke(h.screen(), msg);

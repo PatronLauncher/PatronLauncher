@@ -345,7 +345,8 @@ public final class Game189 implements Game {
 		return true;
 	}
 
-	@Override public void setSprintDown(boolean down) { KeyBinding.setKeyPressed(mc().options.sprintKey.getCode(), down); }
+	/** Modüller oyun ayarları okunmadan önce yüklenir; o sırada bırakılacak tuş da yoktur. */
+	@Override public void setSprintDown(boolean down) { if (mc().options != null) KeyBinding.setKeyPressed(mc().options.sprintKey.getCode(), down); }
 
 	/** 1.8.9/1.12.2'de oyunun "eğilme: aç/kapat" ayarı yok; PClient aynı davranışı kendisi sağlar. */
 	@Override public boolean toggleCrouch() { return Crouch189.toggle; }
