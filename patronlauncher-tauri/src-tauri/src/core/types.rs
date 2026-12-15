@@ -117,7 +117,8 @@ pub enum Action {
     },
     Read,
     /// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
-    Repair,
+    /// `pclient_only`: seçili PatronLauncher profiline bakılmaz (PClient sürüm kartındaki düğme).
+    Repair { pclient_only: bool },
     /// Son mod çökmesinin düzeltme planını uygular.
     FixCrash,
     /// Çökme penceresini kapatır.

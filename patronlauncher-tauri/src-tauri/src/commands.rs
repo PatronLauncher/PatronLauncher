@@ -278,8 +278,8 @@ pub async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
 }
 /// Launcher kayıtlarını ve oyun dosyalarını baştan denetleyip onarır.
 #[tauri::command]
-pub async fn repair(state: tauri::State<'_, CoreService>) -> Result<Reply, String> {
-    state.call(Action::Repair).await
+pub async fn repair(state: tauri::State<'_, CoreService>, pclient_only: Option<bool>) -> Result<Reply, String> {
+    state.call(Action::Repair { pclient_only: pclient_only.unwrap_or(false) }).await
 }
 /// Son mod çökmesinin düzeltme planını uygular.
 #[tauri::command]
@@ -927,6 +927,7 @@ pub async fn read_appearance(
 }
 #[tauri::command]
 pub async fn save_appearance(
+    app: tauri::AppHandle,
     state: tauri::State<'_, CoreService>,
     preferences: crate::appearance::Preferences,
 ) -> Result<(), String> {
@@ -943,6 +944,7 @@ pub async fn save_appearance(
     // Arka planda çalışma seçimi Windows başlangıç kaydına yansır.
     std::thread::spawn(|| crate::background::sync_autostart(&crate::model::data_root()));
     crate::discord::set_language(&preferences.discord_language);
+    crate::tray_language(&app, preferences.language.as_deref());
     // Discord Rich Presence arayüze göre PatronLauncher ya da PClient uygulamasını gösterir.
     crate::discord::set_pclient_mode(preferences.ui_mode == "pclient");
     Ok(())

@@ -4,11 +4,14 @@ import { useAppearance } from "../appearance";
 import { t } from "../i18n";
 import type { Snapshot } from "../types/core";
 import Modal from "./Modal";
+import RepairDialog from "./RepairDialog";
 
 /** Oyun art arda açılamazsa uygulama dosyalarını onarmayı önerir; "Tekrar gösterme" ile kalıcı kapatılır. */
 export default function RepairHint({ s, run }: { s: Snapshot; run: Run }) {
   const { prefs, update } = useAppearance();
   const [never, setNever] = useState(false);
+  const [repairing, setRepairing] = useState(false);
+  if (repairing) return <RepairDialog s={s} close={() => setRepairing(false)} />;
   if (!s.suggest_repair || prefs.repair_hint_off || s.crash || s.crash_fixed || s.running) return null;
   const close = () => {
     if (never) update({ repair_hint_off: true });
@@ -30,6 +33,7 @@ export default function RepairHint({ s, run }: { s: Snapshot; run: Run }) {
           disabled={s.busy}
           onClick={() => {
             if (never) update({ repair_hint_off: true });
+            setRepairing(true);
             void run("repair", {});
           }}
         >

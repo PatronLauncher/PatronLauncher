@@ -19,6 +19,14 @@ pub fn forget_verified(root: &Path) {
     crate::verified::forget(&root.join("minecraft").join("verified-files.json"));
 }
 
+/// Onarımda yeniden indirilen dosyaların oyuncuya gösterilen özeti.
+pub fn summary(replaced: usize) -> String {
+    match replaced {
+        0 => "Bozuk ya da eksik oyun dosyası bulunmadı; dosyalar zaten sağlamdı.".into(),
+        n => format!("{n} bozuk ya da eksik oyun dosyası yeniden indirildi."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -27,6 +35,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("patronlauncher-repair-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn summary_says_whether_anything_was_broken() {
+        assert_eq!(summary(0), "Bozuk ya da eksik oyun dosyası bulunmadı; dosyalar zaten sağlamdı.");
+        assert_eq!(summary(3), "3 bozuk ya da eksik oyun dosyası yeniden indirildi.");
     }
 
     #[test]

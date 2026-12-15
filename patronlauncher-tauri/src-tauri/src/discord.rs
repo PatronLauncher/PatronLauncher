@@ -24,6 +24,8 @@ pub struct ServerPresence {
 #[derive(Clone, Debug, PartialEq)]
 struct Game {
     pclient: bool,
+    /// Oynanan Minecraft sürümü.
+    minecraft: String,
     started: i64,
     server: Option<ServerPresence>,
 }
@@ -42,8 +44,9 @@ fn now_seconds() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
 }
 
-pub fn game_started(pclient: bool) {
-    change_game(|game| *game = Some(Game { pclient, started: now_seconds(), server: None }));
+pub fn game_started(pclient: bool, minecraft: &str) {
+    let minecraft = minecraft.to_owned();
+    change_game(|game| *game = Some(Game { pclient, minecraft, started: now_seconds(), server: None }));
 }
 
 /// Oyun açıkken sunucuya girildiğini ya da çıkıldığını bildirir.
@@ -188,11 +191,12 @@ fn presence_text(started: i64, pclient: bool, game: Option<&Game>, code: &str) -
             buttons: vec![],
         };
     };
+    let version = format!("Minecraft {}", game.minecraft);
     let Some(server) = &game.server else {
         return PresenceText {
             brand,
             details: format!("{brand} · {}", in_game_suffix(code)),
-            state: None,
+            state: Some(version),
             started: game.started,
             server_icon: None,
             server_name: None,
@@ -211,7 +215,7 @@ fn presence_text(started: i64, pclient: bool, game: Option<&Game>, code: &str) -
     PresenceText {
         brand,
         details: playing_on(code, &server.name),
-        state: Some(server.address.clone()),
+        state: Some(format!("{} · {version}", server.address)),
         started: game.started,
         server_icon: Some(format!("https://api.mcstatus.io/v2/icon/{}", server.address)),
         server_name: Some(server.name.clone()),
@@ -405,12 +409,15 @@ mod tests {
         assert_eq!(payload["timestamps"]["start"], 123);
     }
     fn game(server: Option<super::ServerPresence>) -> super::Game {
-        super::Game { pclient: true, started: 500, server }
+        super::Game { pclient: true, minecraft: "1.8.9".into(), started: 500, server }
     }
     #[test]
     fn in_game_presence_names_the_brand() {
         let text = super::presence_text(123, true, Some(&game(None)), "tr");
         assert_eq!(text.details, "PClient · Oyunda");
+        assert_eq!(text.state.as_deref(), Some("Minecraft 1.8.9"));
+        let launcher = super::presence_text(123, false, Some(&super::Game { pclient: false, ..game(None) }), "en");
+        assert_eq!((launcher.details.as_str(), launcher.state.as_deref()), ("PatronLauncher · In game", Some("Minecraft 1.8.9")));
         assert_eq!(text.started, 500);
         assert!(text.buttons.is_empty());
     }
@@ -424,7 +431,7 @@ mod tests {
         let text = super::presence_text(123, true, Some(&game(Some(server))), "tr");
         let payload = serde_json::to_value(text.activity()).unwrap();
         assert_eq!(payload["details"], "ChickenNW üzerinde oynuyor");
-        assert_eq!(payload["state"], "play.chickennw.com");
+        assert_eq!(payload["state"], "play.chickennw.com · Minecraft 1.8.9");
         assert_eq!(payload["assets"]["large_image"], "https://api.mcstatus.io/v2/icon/play.chickennw.com");
         assert_eq!(payload["assets"]["small_image"], super::PCLIENT_ICON);
         assert_eq!(payload["buttons"][0]["label"], "Web Sitesi");

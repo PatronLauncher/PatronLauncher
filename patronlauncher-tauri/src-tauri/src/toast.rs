@@ -8,12 +8,7 @@ pub const AUMID: &str = "com.patronlauncher.launcher";
 const ICON: &[u8] = include_bytes!("../icons/icon.png");
 
 /// "Arka planda çalışıyor" bildirimini arka planda gösterir; gösterilemezse sessizce geçilir.
-pub fn background_notice(turkish: bool) {
-    let (title, body) = if turkish {
-        ("PatronLauncher arka planda çalışıyor", "Oyun hazır bekliyor. Tamamen kapatmak için saatin yanındaki simgeye sağ tıkla.")
-    } else {
-        ("PatronLauncher is running in the background", "Your game stays ready. To quit completely, right-click the icon next to the clock.")
-    };
+pub fn background_notice(title: &'static str, body: &'static str) {
     std::thread::spawn(move || {
         if let Err(error) = show(title, body) {
             eprintln!("Bildirim gösterilemedi: {error:#}");

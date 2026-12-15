@@ -1,12 +1,12 @@
 package com.patron.pclient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -27,18 +27,18 @@ public abstract class GameRendererMixin {
 	 * varsayılan ayarda Minecraft katmanı değil bu bükülmeyi gösterir.
 	 */
 	//#if MC >= 1.21.5
-	@Redirect(method = "renderLevel", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 0, remap = false))
-	private float pclient$nausea(float portal, float nausea) {
-		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : Math.max(portal, nausea);
+	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 0, remap = false))
+	private float pclient$nausea(float strength) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : strength;
 	}
 	//#else
 	//#if MC >= 1.15
-	//$ @Redirect(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"))
+	//$ @ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"))
 	//#else
-	//$ @Redirect(method = "setupCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"))
+	//$ @ModifyExpressionValue(method = "setupCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"))
 	//#endif
-	//$ private float pclient$nausea(float partialTick, float previous, float current) {
-	//$ 	return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : net.minecraft.util.Mth.lerp(partialTick, previous, current);
+	//$ private float pclient$nausea(float strength) {
+	//$ 	return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : strength;
 	//$ }
 	//#endif
 

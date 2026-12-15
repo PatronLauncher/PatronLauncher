@@ -1,12 +1,12 @@
 package com.patron.pclient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Hasar sallantısını ve bulantıyı kapatma. */
@@ -21,8 +21,8 @@ public abstract class GameRendererMixin {
 	 * Bulantıda (ve portalda) görüntünün bükülmesi: "Bulantıyı gizle" açıkken şiddeti sıfırdır. Yeşil katman ayrıca gizlenir;
 	 * varsayılan ayarda Minecraft katmanı değil bu bükülmeyi gösterir.
 	 */
-	@Redirect(method = "renderLevel", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 0, remap = false))
-	private float pclient$nausea(float portal, float nausea) {
-		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : Math.max(portal, nausea);
+	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 0, remap = false))
+	private float pclient$nausea(float strength) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0 : strength;
 	}
 }

@@ -186,6 +186,8 @@ pub struct ReleaseInfo {
     pub performance: Option<&'static str>,
     /// Bu sürümün performans modları: görünen ad ve Modrinth kısa adı.
     pub performance_mods: Vec<(&'static str, &'static str)>,
+    /// Shader kullanılabilir mi (Iris eski sürümlere çıkmadı).
+    pub shaders: bool,
 }
 
 /// Seçili yayın; kayıttaki sürüm hazır değilse ya da bilinmiyorsa varsayılan.
@@ -262,6 +264,7 @@ pub fn releases(root: &Path) -> Vec<ReleaseInfo> {
                 .map(|m| (m.title, m.project))
                 .chain(has_iris(r.minecraft).then_some(("Iris", "iris")))
                 .collect(),
+            shaders: has_iris(r.minecraft),
         })
         .collect()
 }
@@ -739,6 +742,8 @@ pub fn prepare(root: &Path) -> Result<crate::model::Profile> {
     migrate_legacy(root)?;
     let profile = profile_for(root, selected(root).minecraft)?;
     crate::profiles::ensure_layout(root, &profile)?;
+    // Çöküp arkada takılı kalmış oyun mod dosyalarını kilitler; kurulumdan önce kapatılır.
+    crate::stuck::release(&game_dir(root).join("mods"));
     install(root, &profile)?;
     adopt_stray_iris(root, &profile)?;
     sync_performance(root, &profile)?;
@@ -778,7 +783,10 @@ fn install(root: &Path, profile: &crate::model::Profile) -> Result<()> {
     }
     let target = mods.join(JAR_NAME);
     if fs::read(&target).ok().as_deref() != Some(jar) {
-        crate::profiles::atomic_write(&target, jar).context("PClient yazılamadı")?;
+        if let Err(error) = crate::profiles::atomic_write(&target, jar) {
+            anyhow::ensure!(!crate::stuck::in_use(&mods), "PClient hâlâ açık. Oyunu kapatıp yeniden dene.");
+            return Err(error.context("PClient yazılamadı"));
+        }
     }
     Ok(())
 }

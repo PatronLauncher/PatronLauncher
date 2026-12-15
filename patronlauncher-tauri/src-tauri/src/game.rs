@@ -612,8 +612,9 @@ fn run(
         .spawn()
         .context("Minecraft başlatılamadı")?;
     notify(format!("Minecraft çalışıyor · işlem {}", child.id()));
-    let readers = attach_readers(&mut child, log, session.access_token, notify.clone());
-    watch(root, &profile, child, readers, &notify)
+    let crash = crate::stuck::Crash::default();
+    let readers = attach_readers(&mut child, log, session.access_token, notify.clone(), &crash);
+    watch(root, &profile, child, readers, &notify, &crash)
 }
 /// Oyun çıktısını günlüğe yazan ve açılış/sunucu işaretlerini `notify`'a ileten okuyucular.
 fn attach_readers(
@@ -621,14 +622,15 @@ fn attach_readers(
     log: Arc<Mutex<fs::File>>,
     token: String,
     notify: Notify,
+    crash: &crate::stuck::Crash,
 ) -> Vec<thread::JoinHandle<()>> {
     let mut readers = vec![];
     let ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(out) = child.stdout.take() {
-        readers.push(log_reader(out, log.clone(), token.clone(), Some((notify, ready))));
+        readers.push(log_reader(out, log.clone(), token.clone(), Some((notify, ready)), crash.clone()));
     }
     if let Some(err) = child.stderr.take() {
-        readers.push(log_reader(err, log, token, None));
+        readers.push(log_reader(err, log, token, None, crash.clone()));
     }
     readers
 }
@@ -639,8 +641,9 @@ fn watch(
     mut child: std::process::Child,
     readers: Vec<thread::JoinHandle<()>>,
     notify: &Notify,
+    crash: &crate::stuck::Crash,
 ) -> Result<()> {
-    let status = child.wait()?;
+    let status = crate::stuck::wait(&mut child, crash)?;
     // Some Windows helper processes can retain an inherited pipe after Java exits.
     // Drain normal output, but never keep the launcher busy waiting on that helper.
     let drain_deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
@@ -659,7 +662,8 @@ fn watch(
             "Oyun ayarları profil klasöründe duruyor; ek yedek oluşturulamadı: {error:#}"
         ));
     }
-    if !status.success() {
+    // PClient takılan kapanışı kendisi bitirince çıkış kodu 0 olur; çökme çıktıdan bilinir.
+    if !status.success() || crash.happened() {
         keep_crash_log(&instance_dir(root, profile));
         bail!(
             "Minecraft hata koduyla kapandı: {status}. Profil klasöründeki patronlauncher-game.log dosyasını kontrol edin."
@@ -697,10 +701,12 @@ fn spawn_warm(
         .spawn()
         .context("Hazır oyun başlatılamadı")?;
     let sink = Arc::new(Mutex::new(None));
-    let readers = attach_readers(&mut child, log, token, crate::warm::WarmGame::forward(&sink));
+    let crash = crate::stuck::Crash::default();
+    let readers = attach_readers(&mut child, log, token, crate::warm::WarmGame::forward(&sink), &crash);
     let mut game = crate::warm::WarmGame::new(child, key, profile);
     game.sink = sink;
     game.readers = readers;
+    game.crash = crash;
     crate::warm::store(game);
     Ok(())
 }
@@ -712,7 +718,7 @@ pub fn adopt(
     notify: Notify,
     server: Option<&ServerTarget>,
 ) -> Result<bool> {
-    let crate::warm::WarmGame { child, stdin, sink, readers, profile, .. } = game;
+    let crate::warm::WarmGame { child, stdin, sink, readers, profile, crash, tether, .. } = game;
     let Some(mut stdin) = stdin else {
         return Ok(false);
     };
@@ -723,9 +729,13 @@ pub fn adopt(
     if writeln!(stdin, "{}", crate::warm::show_line(server)).and_then(|()| stdin.flush()).is_err() {
         return Ok(false);
     }
+    // Oyun artık oyuncunun: launcher kapansa da açık kalır.
+    if let Some(tether) = tether {
+        tether.untie();
+    }
     notify(format!("Minecraft çalışıyor · işlem {}", child.id()));
     // Girdi oyun boyunca açık kalır; gösterildikten sonra kapanması oyunu etkilemez.
-    let result = watch(root, &profile, child, readers, &notify);
+    let result = watch(root, &profile, child, readers, &notify, &crash);
     drop(stdin);
     result.map(|()| true)
 }
@@ -750,6 +760,7 @@ fn log_reader(
     file: Arc<Mutex<fs::File>>,
     token: String,
     ready: Option<(Notify, Arc<std::sync::atomic::AtomicBool>)>,
+    crash: crate::stuck::Crash,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         // Satırlar bayt olarak okunur: Java 17 çıktıyı Windows kod sayfasıyla yazabilir ve UTF-8 olmayan tek bir
@@ -763,6 +774,7 @@ fn log_reader(
                 Ok(_) => {}
             }
             let line = String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']).to_string();
+            crash.observe(&line);
             if let Some((notify, seen)) = &ready
                 && line.contains(READY_MARKER)
                 && !seen.swap(true, std::sync::atomic::Ordering::Relaxed)
@@ -828,7 +840,7 @@ mod tests {
         let sink = seen.clone();
         let notify: Notify = Arc::new(move |s: String| sink.lock().unwrap().push(s));
         let output: &[u8] = b"PClient 1.2.0 haz\xfdr (63 mod\xfcl)\n[INFO]: PCLIENT_READY PClient 1.2.0 a\xe7\xfdld\xfd\n";
-        let reader = log_reader(std::io::Cursor::new(output.to_vec()), file, "0".into(), Some((notify, Arc::default())));
+        let reader = log_reader(std::io::Cursor::new(output.to_vec()), file, "0".into(), Some((notify, Arc::default())), Default::default());
         reader.join().unwrap();
         assert_eq!(seen.lock().unwrap().len(), 1, "açılış işareti görülmeli");
         let written = fs::read_to_string(&path).unwrap();

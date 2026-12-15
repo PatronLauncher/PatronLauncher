@@ -1786,7 +1786,7 @@ test("PClient opens its game folder and offers support when the game fails to st
   await expect(dialog).toHaveCount(0);
   // Oyun açılamadan kapanınca pencere kendiliğinden gelir.
   await page.evaluate(() => (window as any).setState({ status: "Minecraft hata koduyla kapandı: exit code: 1. Profil klasöründeki patronlauncher-game.log dosyasını kontrol edin." }));
-  await expect(dialog.getByRole("heading", { name: "Oyun açılamadı" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Oyun açılamadı" }).getByRole("heading", { name: "Oyun açılamadı" })).toBeVisible();
 });
 
 test("install progress names the PClient version being installed, not the selected profile", async ({ page }) => {
@@ -1806,6 +1806,26 @@ test("install progress names the PClient version being installed, not the select
   // Hedefi olmayan işlem başka bir sürümün adını göstermez.
   await page.evaluate(() => (window as any).setState({ busy: true, working: null }));
   await expect(page.locator(".install-status")).toHaveText(/^Hazırlanıyor \/ kuruluyor/);
+});
+
+test("repair on a PClient version runs the repair and says what it found", async ({ page }) => {
+  await pclientUi(page, "installed");
+  await page.addInitScript(() => {
+    (window as any).pclientReleases[0] = { minecraft: "1.8.9", ready: true, installed: true, selected: true, shaders: false, performance: "installed", performance_mods: [["Phosphor", "phosphor-legacy"]] };
+  });
+  await setup(page, false, "tr");
+  await page.getByRole("button", { name: /Sürümler/ }).first().click();
+  await expect(page.locator(".pc-edition-note")).toHaveText("Bu sürümde shader desteklenmiyor");
+  await page.getByRole("button", { name: "Onar / güncelle" }).click();
+  const commands = () => page.evaluate(() => (window as any).commands.map((c: any) => c.command));
+  await expect.poll(commands).toContain("repair");
+  expect(await commands()).not.toContain("pclient_install");
+  await page.evaluate(() => (window as any).setState({ busy: true, repair_result: null, status: "Onarım başladı…" }));
+  const dialog = page.getByRole("dialog", { name: "Onarım" });
+  await expect(dialog).toContainText("Onarım başladı…");
+  await page.evaluate(() => (window as any).setState({ busy: false, repair_result: ["PClient 1.8.9 dosyaları denetlendi ve onarıldı.", "Bozuk ya da eksik oyun dosyası bulunmadı; dosyalar zaten sağlamdı."] }));
+  await expect(dialog).toContainText("dosyalar zaten sağlamdı");
+  await page.screenshot({ path: "test-results/pclient-repair.png" });
 });
 
 test("community links stay visible with real logos in both interfaces", async ({ page }) => {

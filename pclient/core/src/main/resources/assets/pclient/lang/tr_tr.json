@@ -610,6 +610,8 @@
 	"pclient.modrinth.byline": "%s · %s indirme",
 	"pclient.modrinth.results": "%s sonuç",
 	"pclient.modrinth.count": "%s paket indirildi",
+	"pclient.modrinth.shadersUnsupported": "Minecraft %s sürümünde shader desteklenmiyor. 1.16.5 ve sonrasında kullanabilirsin.",
+	"pclient.modrinth.notSupported": "Desteklenmiyor",
 	"pclient.modrinth.irisMissing": "Shader kullanmak için Iris gerekir.",
 	"pclient.modrinth.sodiumMissing": "Shader için önce launcher'dan performans modlarını kur.",
 	"pclient.modrinth.irisRestart": "Iris indirildi. Etkinleşmesi için oyunu yeniden başlat.",

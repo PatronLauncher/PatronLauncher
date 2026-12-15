@@ -107,6 +107,7 @@ export default function SupportDialog({
                         {(s?.repair_result ?? []).map((line) => (
                           <li key={line}>{statusText(line)}</li>
                         ))}
+                        <li>{t("Oyunu yeniden dene. Yine açılmazsa sorun dosyalarda değildir: 2. adımdaki günlüğü bize gönder.")}</li>
                       </ul>
                     ) : (
                       <p className="pc-launch-status" role="status">

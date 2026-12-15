@@ -574,6 +574,11 @@ public final class PClientModrinthScreen extends PcScreen {
 
 	private int irisBanner(Gfx g, int x1, int y, int x2) {
 		Theme.rounded(g, x1, y, x2, y + 22, 4, 0x30E5A04D);
+		if (!Modrinth.shadersSupported()) {
+			String unsupported = L.t("modrinth.shadersUnsupported", Platform.game().minecraftVersion());
+			g.text(Theme.ellipsize(unsupported, x2 - x1 - 12), x1 + 7, y + 7, 0xFFE5C07A, false);
+			return y + 28;
+		}
 		String text = L.t(Modrinth.irisInstalled() ? "modrinth.irisRestart" : Modrinth.sodiumLoaded() ? "modrinth.irisMissing" : "modrinth.sodiumMissing");
 		boolean canInstall = Modrinth.sodiumLoaded() && !Modrinth.irisInstalled();
 		int room = x2 - x1 - 12 - (canInstall ? 110 : 0);
@@ -746,6 +751,7 @@ public final class PClientModrinthScreen extends PcScreen {
 		boolean active = file != null && (resource ? Modrinth.resourceActive(file) : Modrinth.shaderActive(file));
 		int progress = Modrinth.progress(h.id());
 		if (progress >= 0) return new Act(progress + "%", false, null);
+		if (file == null && !resource && !Modrinth.shadersSupported()) return new Act(L.t("modrinth.notSupported"), false, null);
 		if (file == null) return new Act(L.t("modrinth.download"), true, () -> install(h, null));
 		if (!resource && !Modrinth.irisLoaded()) return new Act(L.t("modrinth.installed"), false, null);
 		return new Act(L.t(active ? "modrinth.disable" : "modrinth.enable"), !active, () -> {

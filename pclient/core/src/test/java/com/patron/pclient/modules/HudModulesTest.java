@@ -10,6 +10,7 @@ import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.platform.FakeGame;
 import com.patron.pclient.platform.FakePlayer;
 import com.patron.pclient.platform.FakeTextures;
+import com.patron.pclient.platform.ItemInfo;
 import com.patron.pclient.platform.Platform;
 import com.patron.pclient.platform.RecordingGfx;
 import java.io.IOException;
@@ -86,5 +87,20 @@ class HudModulesTest {
 		PClientConfig.load();
 		assertTrue(m.isEnabled());
 		assertTrue(m.toggleSneak.on());
+	}
+
+	private static ItemInfo item(String name, int durability) { return new ItemInfo(name, false, true, durability, 0, 1, name); }
+
+	/** 1.8.9 ve 1.12.2'de netherit yoktur: HUD düzenleyicisindeki önizleme oyunu çökertiyordu. */
+	@Test
+	void armorPreviewUsesADiamondSwordWhereNetheriteDoesNotExist() throws IOException {
+		FakeGame game = install("hud-armor");
+		game.inWorld = true;
+		game.items.put("minecraft:diamond_sword", item("sword", 1561));
+		game.items.put("minecraft:diamond_helmet", item("helmet", 363));
+		RecordingGfx g = new RecordingGfx();
+		new ArmorModule().render(g, true);
+		assertTrue(drew(g, "1561"), g.calls.toString());
+		assertTrue(drew(g, "363"));
 	}
 }

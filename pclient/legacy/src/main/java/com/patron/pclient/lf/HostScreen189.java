@@ -48,8 +48,7 @@ public final class HostScreen189 extends Screen {
 		boolean menu = client.world == null || bg == PcScreen.Background.THEME || bg == PcScreen.Background.TITLE;
 		if (bg == PcScreen.Background.PLAIN && client.world != null) return;
 		if (menu) {
-			// 1.8.9 panoraması ana menüye özel; tema yoksa koyu düz arka plan.
-			if (!MenuThemes.draw(g, width, height)) g.gradient(0, 0, width, height, 0xFF10121C, 0xFF05060A);
+			if (!MenuThemes.draw(g, width, height)) Panorama189.draw(width, height);
 			g.gradient(0, 0, width, height, 0x6604050A, 0xB804050A);
 			return;
 		}

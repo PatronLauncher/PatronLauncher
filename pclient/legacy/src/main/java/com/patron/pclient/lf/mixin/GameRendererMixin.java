@@ -1,20 +1,24 @@
 package com.patron.pclient.lf.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.patron.pclient.lf.World189;
 import com.patron.pclient.platform.Hooks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Yakınlaştırma (FOV), hasar sarsıntısı, serbest bakış, fullbright ve iz düşüm için karenin ara değeri. */
+/**
+ * Yakınlaştırma (FOV), hasar sarsıntısı, serbest bakış, fullbright ve iz düşüm için karenin ara değeri.
+ * Redirect kullanılmaz: aynı yeri değiştiren başka bir mod (ör. AxolotlClient) varken oyun açılmıyordu.
+ */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
 	@Unique private float pclient$yaw, pclient$pitch, pclient$prevYaw, pclient$prevPitch;
@@ -34,9 +38,9 @@ public abstract class GameRendererMixin {
 	}
 
 	/** Serbest bakışta fare hareketi oyuncuyu döndürmez, kamerayı döndürür. */
-	@Redirect(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;increaseTransforms(FF)V"), require = 2)
-	private void pclient$turn(net.minecraft.entity.player.ClientPlayerEntity player, float dx, float dy) {
-		if (!Hooks.freelookTurn(dx, dy)) player.increaseTransforms(dx, dy);
+	@WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;increaseTransforms(FF)V"), require = 2)
+	private void pclient$turn(net.minecraft.entity.player.ClientPlayerEntity player, float dx, float dy, Operation<Void> original) {
+		if (!Hooks.freelookTurn(dx, dy)) original.call(player, dx, dy);
 	}
 
 	/** Kamera yerleşirken varlığın bakışı geçici olarak serbest bakış açısı olur; sonra geri alınır. */
@@ -65,21 +69,21 @@ public abstract class GameRendererMixin {
 	}
 
 	/** Fullbright: ışık haritası parlaklığı (gamma) yükseltilir. */
-	@Redirect(method = "updateLightmap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;gamma:F"))
-	private float pclient$gamma(GameOptions options) {
+	@ModifyExpressionValue(method = "updateLightmap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;gamma:F"))
+	private float pclient$gamma(float gamma) {
 		float boost = Hooks.fullbright();
-		return boost > 0 ? Math.max(options.gamma, boost * 15f) : options.gamma;
+		return boost > 0 ? Math.max(gamma, boost * 15f) : gamma;
 	}
 
 	/** Bulantı ve portal titreşimi (görüntünün eğilip dalgalanması) kapatılır; etki oyunda sürer. */
-	@Redirect(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;timeInPortal:F"))
-	private float pclient$nausea(net.minecraft.entity.player.ClientPlayerEntity player) {
-		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : player.timeInPortal;
+	@ModifyExpressionValue(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;timeInPortal:F"))
+	private float pclient$nausea(float time) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : time;
 	}
 
-	@Redirect(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;lastTimeInPortal:F"))
-	private float pclient$nauseaLast(net.minecraft.entity.player.ClientPlayerEntity player) {
-		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : player.lastTimeInPortal;
+	@ModifyExpressionValue(method = "setupCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/player/ClientPlayerEntity;lastTimeInPortal:F"))
+	private float pclient$nauseaLast(float time) {
+		return com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideNausea() ? 0f : time;
 	}
 	//#if MC >= 1.12
 

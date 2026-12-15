@@ -19,6 +19,7 @@ import LanguageGrid from "./LanguageGrid";
 import ImportPanel from "./ImportPanel";
 import { statusText } from "../statusText";
 import Modal from "./Modal";
+import RepairDialog from "./RepairDialog";
 import { JavaCard } from "./Management";
 import { MusicSettings } from "./MusicPlayer";
 import wordmark from "../assets/patronlauncher3transparent-cropped.png";
@@ -684,27 +685,7 @@ export default function SettingsPage({
   );
   return (
     <div className="settings-shell">
-      {repairing && (
-        <Modal title={t("Onarım")} close={() => setRepairing(false)}>
-          {s.busy && !s.repair_result ? (
-            <div className="import-progress" role="status">
-              <span className="import-spinner" aria-hidden="true" />
-              <span>{statusText(s.status)}</span>
-            </div>
-          ) : (
-            <ul className="crash-steps">
-              {(s.repair_result ?? []).map((line) => (
-                <li key={line}>{statusText(line)}</li>
-              ))}
-            </ul>
-          )}
-          <div className="import-actions">
-            <button className="btn primary" disabled={s.busy} onClick={() => setRepairing(false)}>
-              {t("Kapat")}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {repairing && <RepairDialog s={s} close={() => setRepairing(false)} />}
       {importing && (
         <Modal title={t("Başka launcher'dan içe aktar")} close={() => setImporting(false)}>
           <ImportPanel finish={() => setImporting(false)} finishLabel={t("Kapat")} />

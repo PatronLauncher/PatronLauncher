@@ -23,11 +23,11 @@ public final class ArmorModule extends HudModule {
 	private List<ItemInfo> stacks(boolean preview) {
 		List<ItemInfo> out = new ArrayList<>();
 		if (preview) {
-			if (mainHand.on()) out.add(Platform.game().item("minecraft:netherite_sword"));
-			out.add(Platform.game().item("minecraft:diamond_helmet"));
-			out.add(Platform.game().item("minecraft:diamond_chestplate"));
-			out.add(Platform.game().item("minecraft:diamond_leggings"));
-			out.add(Platform.game().item("minecraft:diamond_boots"));
+			if (mainHand.on()) addSample(out, "minecraft:netherite_sword", "minecraft:diamond_sword");
+			addSample(out, "minecraft:diamond_helmet");
+			addSample(out, "minecraft:diamond_chestplate");
+			addSample(out, "minecraft:diamond_leggings");
+			addSample(out, "minecraft:diamond_boots");
 			return out;
 		}
 		PlayerView p = Platform.game().player();
@@ -35,6 +35,16 @@ public final class ArmorModule extends HudModule {
 		if (mainHand.on() && !p.mainHand().empty) out.add(p.mainHand());
 		for (String s : SLOTS) if (!p.slot(s).empty) out.add(p.slot(s));
 		return out;
+	}
+
+	/** Bu Minecraft sürümünde var olan ilk eşyayı ekler (netherit 1.16 öncesinde yoktur: null ya da boş döner). */
+	private static void addSample(List<ItemInfo> out, String... ids) {
+		for (String id : ids) {
+			ItemInfo item = Platform.game().item(id);
+			if (item == null || item.empty) continue;
+			out.add(item);
+			return;
+		}
 	}
 
 	@Override public boolean visible(boolean preview) { return worldless(preview) || !stacks(preview).isEmpty(); }

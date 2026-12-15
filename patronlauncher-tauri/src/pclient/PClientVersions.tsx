@@ -10,6 +10,7 @@ import { versionEffect } from "../versionEffects";
 import VersionFx from "../components/VersionFx";
 import VersionTitle from "../components/VersionTitle";
 import Modal from "../components/Modal";
+import RepairDialog from "../components/RepairDialog";
 import { ensurePerformanceChoice, type PClientRelease as Release } from "./PerformancePrompt";
 
 /** Kapaktaki sürüm yazısı ve parlaması o sürüm ailesinin renklerini alır. */
@@ -40,6 +41,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
   // Kaldırma onayı bekleyen sürüm ve kaldırma sonrası bilgi.
   const [removing, setRemoving] = useState<Release | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
+  const [repairing, setRepairing] = useState(false);
   const [notice, setNoticeText] = useState("");
   // Bilgi satırı birkaç saniye sonra ya da yeni bir işlemde kendiliğinden kaybolur.
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -118,6 +120,12 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
     if (!(await ensurePerformanceChoice())) return;
     announceLaunch("install");
     await run("pclient_install", {});
+  };
+  /** Kurulu sürüm: dosyalar baştan denetlenir, PClient ve performans modları güncellenir; sonuç pencerede yazar. */
+  const repair = () => {
+    setNotice("");
+    setRepairing(true);
+    void run("repair", { pclientOnly: true });
   };
   // Kartın kendisi seçim düğmesidir; içindeki düğmeler kendi işini yapar.
   const pick = (r: Release) => {
@@ -200,6 +208,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                 <span>{working === r.minecraft ? t("Kuruluyor…") : t("Performans modları")}</span>
                 <i aria-hidden="true" />
               </button>
+              {r.shaders === false && <p className="pc-edition-note">{t("Bu sürümde shader desteklenmiyor")}</p>}
               <footer>
                 {/* Kurulu olmayan sürüm tek adımda seçilip kurulur; kurulu olan seçilir, seçili olan onarılır. */}
                 {!r.installed ? (
@@ -211,7 +220,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
                     {t("Bu sürümü seç")}
                   </button>
                 ) : (
-                  <button className="pc-edition-pick ghost" disabled={!free} onClick={(e) => inside(e, () => void install(r))}>
+                  <button className="pc-edition-pick ghost" disabled={!free} onClick={(e) => inside(e, repair)}>
                     {t("Onar / güncelle")}
                   </button>
                 )}
@@ -232,6 +241,7 @@ export default function PClientVersions({ s, run }: { s: Snapshot; run: Run }) {
           );
         })}
       </div>
+      {repairing && <RepairDialog s={s} close={() => setRepairing(false)} />}
       {removing && (
         <Modal title={t("PClient {version} kaldırılsın mı?", { version: removing.minecraft })} close={() => setRemoving(null)} locked={removeBusy}>
           <p>

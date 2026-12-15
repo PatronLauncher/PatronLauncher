@@ -704,6 +704,14 @@ public final class Modrinth {
 		if (!Platform.game().toggleResourcePack(id)) error = id;
 	}
 
+	/** Bu Minecraft sürümünde shader kullanılabilir mi (Iris 1.16.5'ten eski sürümlere çıkmadı). */
+	public static boolean shadersSupported() { return shadersSupported(Platform.game().minecraftVersion()); }
+
+	static boolean shadersSupported(String minecraft) {
+		String[] parts = minecraft.split("\\.");
+		return !parts[0].equals("1") || parts.length < 2 || Integer.parseInt(parts[1]) >= 16;
+	}
+
 	public static boolean irisLoaded() { return Platform.game().isModLoaded("iris"); }
 
 	public static boolean sodiumLoaded() { return Platform.game().isModLoaded("sodium"); }

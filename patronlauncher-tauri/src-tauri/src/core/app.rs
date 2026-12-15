@@ -133,6 +133,8 @@ pub struct App {
     java_retry: Option<(Message, Option<game::ServerTarget>)>,
     /// Çalışan oyun PClient ile mi açıldı.
     launch_pclient: bool,
+    /// Açılan oyunun Minecraft sürümü (Discord etkinliği için).
+    launch_version: String,
     /// Oyun doğrudan bir sunucuya bağlanmak üzere açıldıysa o adres.
     launch_target: Option<String>,
     /// Başlatma hedefinin ilk bağlantı satırı henüz görülmedi.
@@ -241,6 +243,7 @@ impl App {
             join: None,
             java_retry: None,
             launch_pclient: false,
+            launch_version: String::new(),
             launch_target: None,
             launch_target_pending: false,
             _instance_lock: lock.ok().map(Arc::new),
@@ -481,7 +484,7 @@ impl App {
                         }
                         if s.starts_with("Minecraft çalışıyor") {
                             self.running = true;
-                            crate::discord::game_started(self.launch_pclient);
+                            crate::discord::game_started(self.launch_pclient, &self.launch_version);
                             crate::patron_account::game_started();
                             if let Some(address) = self.launch_target.clone() {
                                 self.publish_server(address);
@@ -1139,6 +1142,7 @@ impl App {
     fn start_game(&mut self, mut state: State, version: Version, server: Option<game::ServerTarget>, launch: Launch) {
         let pclient = matches!(launch, Launch::PClient { .. });
         self.launch_pclient = pclient;
+        self.launch_version = version.id.clone();
         crate::patron_account::game_preparing(&version.id, pclient);
         self.launch_target = server.as_ref().map(|target| match target.port {
             Some(port) => format!("{}:{port}", target.host),
@@ -1807,13 +1811,13 @@ impl App {
                 return Ok(self.reply(false));
             }
             Action::Read | Action::Cancel | Action::News { .. } => unreachable!(),
-            Action::Repair => {
+            Action::Repair { pclient_only } => {
                 // Onarım PClient'ın ve seçili profilin dosyalarını kurulum yoluyla baştan denetler.
                 let pclient = self.versions.iter().find(|v| v.id == crate::pclient::selected(&self.root).minecraft).cloned();
                 let profile = self
                     .state
                     .profile()
-                    .filter(|p| p.kind == model::ProfileKind::Custom)
+                    .filter(|p| !pclient_only && p.kind == model::ProfileKind::Custom)
                     .and_then(|p| self.versions.iter().find(|v| v.id == p.version).cloned().map(|v| (p, v)));
                 self.repair_result = None;
                 self.begin(None);
@@ -1837,7 +1841,12 @@ impl App {
                     if crate::repair::appearance(&root) {
                         lines.push("Görünüm ayarları bozuktu; varsayılanlara döndürüldü.".to_string());
                     }
+                    if crate::stuck::release(&crate::pclient::game_dir(&root).join("mods")) > 0 {
+                        lines.push("Arkada takılı kalan oyun kapatıldı.".to_string());
+                    }
                     crate::repair::forget_verified(&root);
+                    let written = crate::net::written();
+                    let mut failed = false;
                     if let Some(version) = pclient.filter(|_| crate::pclient::game_dir(&root).join("mods").is_dir()) {
                         let mc = version.id.clone();
                         let result = (|| -> anyhow::Result<()> {
@@ -1853,7 +1862,10 @@ impl App {
                         })();
                         lines.push(match result {
                             Ok(()) => format!("PClient {mc} dosyaları denetlendi ve onarıldı."),
-                            Err(error) => format!("PClient {mc} onarılamadı: {error:#}"),
+                            Err(error) => {
+                                failed = true;
+                                format!("PClient {mc} onarılamadı: {error:#}")
+                            }
                         });
                     }
                     if let Some((p, version)) = profile {
@@ -1866,8 +1878,15 @@ impl App {
                         })();
                         lines.push(match result {
                             Ok(()) => format!("{} profilinin dosyaları denetlendi ve onarıldı.", p.name),
-                            Err(error) => format!("{} profili onarılamadı: {error:#}", p.name),
+                            Err(error) => {
+                                failed = true;
+                                format!("{} profili onarılamadı: {error:#}", p.name)
+                            }
                         });
+                    }
+                    let replaced = crate::net::written() - written;
+                    if replaced > 0 || !failed {
+                        lines.push(crate::repair::summary(replaced));
                     }
                     lines.push("Dünyalara, oyun ayarlarına, hesaplara ve modlara dokunulmadı.".to_string());
                     let _ = tx.send(Event::Repaired(lines));
@@ -2275,7 +2294,7 @@ impl App {
     }
     pub(super) fn cancel_on_shutdown(&self) {
         self.cancel.store(true, Ordering::Relaxed);
-        crate::warm::discard();
+        crate::warm::discard_on_exit();
     }
 }
 
@@ -2621,11 +2640,11 @@ mod tests {
     fn repair_refused_while_running_and_reports_lines() {
         let mut app = command_fixture();
         app.running = true;
-        assert!(app.dispatch(super::super::types::Action::Repair).is_err());
+        assert!(app.dispatch(super::super::types::Action::Repair { pclient_only: false }).is_err());
         app.running = false;
         std::fs::create_dir_all(&app.root).unwrap();
         std::fs::write(app.root.join("appearance.json"), b"{broken").unwrap();
-        app.dispatch(super::super::types::Action::Repair).unwrap();
+        app.dispatch(super::super::types::Action::Repair { pclient_only: false }).unwrap();
         finish_import(&mut app);
         let lines = app.repair_result.clone().expect("onarım sonucu");
         assert!(lines.iter().any(|l| l.contains("Görünüm ayarları")), "{lines:?}");
@@ -3222,6 +3241,7 @@ mod tests {
             join: None,
             java_retry: None,
             launch_pclient: false,
+            launch_version: String::new(),
             launch_target: None,
             launch_target_pending: false,
             _instance_lock: None,

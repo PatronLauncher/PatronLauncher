@@ -610,6 +610,8 @@
 	"pclient.modrinth.byline": "%s · %s downloads",
 	"pclient.modrinth.results": "%s results",
 	"pclient.modrinth.count": "%s packs downloaded",
+	"pclient.modrinth.shadersUnsupported": "Shaders are not supported on Minecraft %s. They work on 1.16.5 and newer.",
+	"pclient.modrinth.notSupported": "Not supported",
 	"pclient.modrinth.irisMissing": "Shaders need Iris.",
 	"pclient.modrinth.sodiumMissing": "Install the performance mods from the launcher first.",
 	"pclient.modrinth.irisRestart": "Iris downloaded. Restart the game to enable it.",

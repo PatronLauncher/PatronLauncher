@@ -50,6 +50,7 @@ mod runtime;
 mod servers;
 mod storage;
 mod store;
+mod stuck;
 mod toast;
 mod uninstall;
 mod verified;
@@ -64,20 +65,31 @@ fn show_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         let _ = window.set_focus();
     }
 }
-fn tray<R: tauri::Runtime, M: Manager<R>>(app: &M) -> tauri::Result<()> {
+fn tray_menu<R: tauri::Runtime, M: Manager<R>>(app: &M, text: &background::TrayText) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{Menu, MenuItem};
+    let open = MenuItem::with_id(app, "open", text.open, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", text.quit, true, None::<&str>)?;
+    Menu::with_items(app, &[&open, &quit])
+}
+/// Launcher'ın dili değişti: açık tepsi simgesinin menüsü ve ipucu yeni dile geçer.
+pub(crate) fn tray_language(app: &tauri::AppHandle, language: Option<&str>) {
+    let Some(tray) = app.tray_by_id("main") else { return };
+    let text = background::tray_text(language);
+    if let Ok(menu) = tray_menu(app, &text) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    let _ = tray.set_tooltip(Some(text.running));
+}
+fn tray<R: tauri::Runtime, M: Manager<R>>(app: &M) -> tauri::Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     if app.app_handle().tray_by_id("main").is_some() {
         return Ok(());
     }
-    let turkish = appearance::Preferences::load(&model::data_root()).language.as_deref() == Some("tr");
-    let (open_label, quit_label) = if turkish { ("PatronLauncher'ı aç", "Tamamen kapat") } else { ("Open PatronLauncher", "Quit") };
-    let open = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let text = background::tray_text(appearance::Preferences::load(&model::data_root()).language.as_deref());
+    let menu = tray_menu(app, &text)?;
     let show = |app: &tauri::AppHandle<R>| show_main(app);
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip(if turkish { "PatronLauncher arka planda çalışıyor" } else { "PatronLauncher is running in the background" })
+        .tooltip(text.running)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -186,8 +198,8 @@ fn main() {
                 let _ = window.hide();
                 let _ = tray(window.app_handle());
                 // Lunar Client gibi: kapatınca sağ altta "arka planda çalışıyor" bildirimi.
-                let turkish = appearance::Preferences::load(&model::data_root()).language.as_deref() == Some("tr");
-                toast::background_notice(turkish);
+                let text = background::tray_text(appearance::Preferences::load(&model::data_root()).language.as_deref());
+                toast::background_notice(text.running, text.hint);
             }
         })
         .invoke_handler(tauri::generate_handler![

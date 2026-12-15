@@ -154,7 +154,9 @@ public class FakeGame implements Game {
 	@Override public boolean toggleCrouch() { return toggleCrouch; }
 	@Override public void setToggleCrouch(boolean on) { toggleCrouch = on; }
 	@Override public EffectInfo effect(String id, int amplifier, int durationTicks) { return new EffectInfo(id, id, amplifier, durationTicks, false); }
-	@Override public ItemInfo item(String id) { return null; }
+	/** Oyunda var olan eşyalar; diğerleri eski sürümlerdeki gibi bilinmez (null). */
+	public final java.util.Map<String, ItemInfo> items = new java.util.HashMap<>();
+	@Override public ItemInfo item(String id) { return items.get(id); }
 	@Override public void trackTnt(double range) {}
 	@Override public java.util.List<int[]> tntMarks(int screenWidth, int screenHeight) { return new java.util.ArrayList<>(); }
 	public boolean smoothCamera;

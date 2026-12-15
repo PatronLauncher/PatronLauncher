@@ -220,7 +220,7 @@ export interface CommandArgs {
   join_server: { id: string; pclient?: boolean };
   cancel_operation: Record<string, never>;
   crash_fix: Record<string, never>;
-  repair: Record<string, never>;
+  repair: { pclientOnly?: boolean };
   repair_hint_dismiss: Record<string, never>;
   crash_dismiss: Record<string, never>;
   import_start: { source: string; pclient: boolean; profileVersion: string | null; packs: boolean };

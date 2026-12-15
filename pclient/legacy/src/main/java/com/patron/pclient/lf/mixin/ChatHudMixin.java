@@ -1,5 +1,6 @@
 package com.patron.pclient.lf.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.patron.pclient.modules.InterfaceModules;
 import com.patron.pclient.modules.PClientBadge;
 import com.patron.pclient.platform.Hooks;
@@ -10,8 +11,6 @@ import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Sohbet: zaman damgası, PClient rozeti, tekrar birleştirme, anılma vurgusu ve uzun geçmiş. */
@@ -28,6 +27,6 @@ public abstract class ChatHudMixin {
 		return new LiteralText(time).setStyle(new Style().setFormatting(Text189.nearest(Hooks.chatTimeColor()))).append(decorated.copy());
 	}
 
-	@ModifyConstant(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", constant = @Constant(intValue = 100))
+	@ModifyExpressionValue(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At(value = "CONSTANT", args = "intValue=100"))
 	private int pclient$history(int vanilla) { return InterfaceModules.ChatPlus.historyLimit(); }
 }

@@ -1,5 +1,6 @@
 package com.patron.pclient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.patron.pclient.modules.InterfaceModules;
 import java.util.List;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -9,8 +10,6 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Sohbet süslemeleri: saat, tekrarları birleştirme, adın geçince vurgu ve uzun geçmiş. */
@@ -36,6 +35,6 @@ public abstract class ChatComponentMixin {
 		return time == null || decorated == null ? decorated : Component.literal(time).withColor(com.patron.pclient.platform.Hooks.chatTimeColor()).append(decorated.copy());
 	}
 
-	@ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100))
+	@ModifyExpressionValue(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, at = @At(value = "CONSTANT", args = "intValue=100"))
 	private int pclient$history(int vanilla) { return InterfaceModules.ChatPlus.historyLimit(); }
 }

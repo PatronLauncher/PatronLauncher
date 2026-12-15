@@ -1,5 +1,6 @@
 package com.patron.pclient.lf;
 
+import com.patron.pclient.config.PClientConfig;
 import com.patron.pclient.gui.HudEditorScreen;
 import com.patron.pclient.gui.ModuleSettingsScreen;
 import com.patron.pclient.gui.ModulesScreen;
@@ -168,6 +169,13 @@ public final class DevShots189 {
 			if (tick == 105 + i * 20) shot(mc, "31-model-" + i);
 		}
 		measure("ana menü", 170, 210);
+		if (tick == 4) {
+			PClientConfig.get().menuTheme = com.patron.pclient.gui.MenuThemes.VANILLA;
+		}
+		if (tick == 30) {
+			shot(mc, "32-minecraft-theme");
+			PClientConfig.get().menuTheme = "crimson";
+		}
 		if (tick == 212) mc.setScreen(HostScreen189.of(new ModulesScreen(ModulesScreen.Tab.MODULES)));
 		measure("modüller", 220, 258);
 	}
@@ -206,7 +214,10 @@ public final class DevShots189 {
 			// Ortak ayar eşitlemesi: oyunun kaydı options.txt'ye çevrilmeli.
 			mc.options.save();
 		}
-		if (worldTick == 290) {
+		// Dünyadayken HUD düzenleyicisi: önizleme gerçek eşyaları çizer (menüdeki çekim çizmez).
+		if (worldTick == 270) mc.setScreen(HostScreen189.of(new HudEditorScreen(null)));
+		if (worldTick == 290) shot(mc, "23-hud-editor-ingame");
+		if (worldTick == 295) {
 			PClientLegacy.LOG.info("devshot bitti");
 			mc.scheduleStop();
 		}

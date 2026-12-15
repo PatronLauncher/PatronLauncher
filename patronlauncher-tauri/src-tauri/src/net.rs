@@ -42,6 +42,12 @@ pub fn digest_file(path: &Path, sha256: bool) -> Result<String> {
         format!("{:x}", a.finalize())
     })
 }
+/// Diske yazılan dosya sayısı: onarım kaç dosyanın bozuk ya da eksik olduğunu bununla söyler.
+static WRITTEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub fn written() -> usize {
+    WRITTEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn download(client: &Client, url: &str, path: &Path, hash: &str, sha256: bool) -> Result<()> {
     download_cancellable(
         client,
@@ -130,6 +136,7 @@ pub fn download_cancellable(
         bail!("İndirilen dosyanın bütünlük kontrolü başarısız.")
     }
     fs::rename(&part, path)?;
+    WRITTEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     crate::verified::remember(path, hash);
     Ok(())
 }

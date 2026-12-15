@@ -7,6 +7,10 @@ const templates = [
   // Onarım
   msg("Onarım başladı…"),
   msg("Onarım tamamlandı."),
+  msg("Arkada takılı kalan oyun kapatıldı."),
+  msg("Bozuk ya da eksik oyun dosyası bulunmadı; dosyalar zaten sağlamdı."),
+  msg("{count} bozuk ya da eksik oyun dosyası yeniden indirildi."),
+  msg("PClient hazırlanamadı: PClient hâlâ açık. Oyunu kapatıp yeniden dene."),
   msg("Görünüm ayarları bozuktu; varsayılanlara döndürüldü."),
   msg("PClient {mc} dosyaları denetlendi ve onarıldı."),
   msg("PClient {mc} onarılamadı: {error}"),

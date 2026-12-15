@@ -1,5 +1,7 @@
 package com.patron.pclient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.patron.pclient.modules.CpsModule;
 import net.minecraft.client.MouseHandler;
@@ -10,7 +12,6 @@ import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Tıklama sayacı (CPS), yakınlaştırırken tekerlekle oran ayarı ve serbest bakışta fare hareketi. */
@@ -34,8 +35,8 @@ public abstract class MouseHandlerMixin {
 		if (com.patron.pclient.platform.Hooks.zoomScroll(yOffset)) ci.cancel();
 	}
 
-	@Redirect(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
-	private void pclient$freelook(LocalPlayer player, double dx, double dy) {
-		if (!com.patron.pclient.platform.Hooks.freelookTurn(dx, dy)) player.turn(dx, dy);
+	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
+	private void pclient$freelook(LocalPlayer player, double dx, double dy, Operation<Void> original) {
+		if (!com.patron.pclient.platform.Hooks.freelookTurn(dx, dy)) original.call(player, dx, dy);
 	}
 }

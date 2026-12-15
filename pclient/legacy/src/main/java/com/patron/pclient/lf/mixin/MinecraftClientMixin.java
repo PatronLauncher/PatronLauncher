@@ -1,5 +1,7 @@
 package com.patron.pclient.lf.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.patron.pclient.lf.HostScreen189;
 import com.patron.pclient.lf.VanillaMenus189;
 import com.patron.pclient.module.ModuleManager;
@@ -14,7 +16,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -42,12 +43,12 @@ public abstract class MinecraftClientMixin {
 
 	/** Yakınlaştırırken tekerlek oranı değiştirir, eşya seçimi değişmez. */
 	//#if MC >= 1.12
-	//$ @Redirect(method = "tickMouse", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
+	//$ @WrapOperation(method = "tickMouse", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
 	//#else
-	@Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
+	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;scrollInHotbar(I)V"))
 	//#endif
-	private void pclient$scroll(PlayerInventory inventory, int amount) {
-		if (!Hooks.zoomScroll(Math.signum(amount))) inventory.scrollInHotbar(amount);
+	private void pclient$scroll(PlayerInventory inventory, int amount, Operation<Void> original) {
+		if (!Hooks.zoomScroll(Math.signum(amount))) original.call(inventory, amount);
 	}
 
 	/** 1.8.9 menülerde 30 FPS'e sabitler; PClient oyuncunun sınırını ekran yenileme hızına kadar kullanır. */

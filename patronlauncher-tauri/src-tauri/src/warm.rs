@@ -38,11 +38,15 @@ pub struct WarmGame {
     pub sink: Arc<Mutex<Option<Notify>>>,
     pub readers: Vec<JoinHandle<()>>,
     pub profile: Profile,
+    pub crash: crate::stuck::Crash,
+    /// Launcher'la birlikte kapanma bağı; devralınınca çözülür.
+    pub tether: Option<crate::stuck::Tether>,
 }
 
 impl WarmGame {
     pub fn new(mut child: Child, key: Key, profile: Profile) -> Self {
         let stdin = child.stdin.take();
+        let tether = crate::stuck::Tether::attach(&child);
         Self {
             child,
             stdin,
@@ -51,6 +55,8 @@ impl WarmGame {
             sink: Arc::new(Mutex::new(None)),
             readers: vec![],
             profile,
+            crash: Default::default(),
+            tether,
         }
     }
 
@@ -63,6 +69,13 @@ impl WarmGame {
                 notify(status);
             }
         })
+    }
+}
+
+impl WarmGame {
+    /// Oynanabilir durumda mı. Çöken oyun kapanmamış olsa bile çalışmıyor sayılır.
+    fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None)) && !self.crash.happened()
     }
 }
 
@@ -85,7 +98,7 @@ pub fn store(game: WarmGame) {
 /// Anahtar eşleşir, süreç yaşıyor ve `MAX_AGE`'den gençse hazır oyunu verir; aksi halde varsa kapatır.
 pub fn take(key: &Key) -> Option<WarmGame> {
     let mut game = SLOT.lock().ok()?.take()?;
-    let alive = matches!(game.child.try_wait(), Ok(None));
+    let alive = game.alive();
     if alive && game.key == *key && game.started.elapsed() < MAX_AGE {
         return Some(game);
     }
@@ -113,6 +126,15 @@ pub fn discard() {
     }
 }
 
+/// Launcher kapanıyor: hazır oyuna kapanması söylenir, kısa süre beklenir, kapanmazsa sonlandırılır.
+/// (Beklenmeden çıkılınca takılmış bir oyun arkada açık kalıp mod dosyalarını kilitliyordu.)
+pub fn discard_on_exit() {
+    let game = SLOT.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(game) = game {
+        close_within(game, Duration::from_millis(1500));
+    }
+}
+
 /// Saklanan hazır oyunun anahtarı (yoksa None).
 pub fn current_key() -> Option<Key> {
     SLOT.lock().ok().and_then(|slot| slot.as_ref().map(|game| game.key.clone()))
@@ -137,11 +159,12 @@ pub fn reap() -> bool {
     let Ok(mut slot) = SLOT.lock() else {
         return false;
     };
-    let dead = slot
-        .as_mut()
-        .is_some_and(|game| !matches!(game.child.try_wait(), Ok(None)));
+    let dead = slot.as_mut().is_some_and(|game| !game.alive());
     if dead {
-        slot.take();
+        // Çöküp kapanmayan oyun da burada kapatılır; kapanana kadar yeni hazırlık başlamaz.
+        if let Some(game) = slot.take() {
+            close(game, false);
+        }
         FAILURES.fetch_add(1, Ordering::Relaxed);
     }
     dead
@@ -208,21 +231,10 @@ pub fn show_line(server: Option<&ServerTarget>) -> String {
 }
 
 /// Oyuna kapanmasını söyler; süre dolarsa süreci sonlandırır. `wait` değilse çağıranı bekletmez.
-fn close(mut game: WarmGame, wait: bool) {
-    if let Some(mut stdin) = game.stdin.take() {
-        let _ = writeln!(stdin, "QUIT");
-        let _ = stdin.flush();
-    }
+fn close(game: WarmGame, wait: bool) {
     CLOSING.fetch_add(1, Ordering::AcqRel);
-    let mut finish = move || {
-        let deadline = Instant::now() + QUIT_GRACE;
-        while Instant::now() < deadline && matches!(game.child.try_wait(), Ok(None)) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        if matches!(game.child.try_wait(), Ok(None)) {
-            let _ = game.child.kill();
-        }
-        let _ = game.child.wait();
+    let finish = move || {
+        close_within(game, QUIT_GRACE);
         CLOSING.fetch_sub(1, Ordering::AcqRel);
     };
     if wait {
@@ -230,6 +242,21 @@ fn close(mut game: WarmGame, wait: bool) {
     } else {
         std::thread::spawn(finish);
     }
+}
+
+fn close_within(mut game: WarmGame, grace: Duration) {
+    if let Some(mut stdin) = game.stdin.take() {
+        let _ = writeln!(stdin, "QUIT");
+        let _ = stdin.flush();
+    }
+    let deadline = Instant::now() + grace;
+    while Instant::now() < deadline && matches!(game.child.try_wait(), Ok(None)) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if matches!(game.child.try_wait(), Ok(None)) {
+        let _ = game.child.kill();
+    }
+    let _ = game.child.wait();
 }
 
 #[cfg(test)]
@@ -366,6 +393,28 @@ pub(crate) mod tests {
         assert!(reap());
         assert_eq!(failures(), before + 1);
         assert!(take(&key(1)).is_none());
+    }
+
+    #[test]
+    fn crashed_game_that_stays_open_is_reaped_and_closed() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let game = WarmGame::new(waiting_process(), key(5), profile());
+        let pid = game.child.id();
+        game.crash.observe("#@!@# Game crashed! Crash report saved to: #@!@# x.txt");
+        store(game);
+        assert!(reap());
+        assert!(!exists());
+        assert!(process_gone(pid, Duration::from_secs(8)));
+    }
+
+    #[test]
+    fn closing_the_launcher_waits_for_the_hidden_game() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let game = WarmGame::new(waiting_process(), key(6), profile());
+        let pid = game.child.id();
+        store(game);
+        discard_on_exit();
+        assert!(process_gone(pid, Duration::from_millis(300)), "launcher kapanırken gizli oyun açık kaldı");
     }
 
     #[test]

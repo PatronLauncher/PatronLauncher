@@ -403,11 +403,12 @@ public final class PClientTitleScreen extends PcScreen {
 		if (trendingRequested) return;
 		trendingRequested = true;
 		java.util.concurrent.CompletableFuture<Modrinth.Page> resources = Modrinth.search(Modrinth.Kind.RESOURCE, "", 0, "follows", Lists.of());
-		java.util.concurrent.CompletableFuture<Modrinth.Page> shaders = Modrinth.search(Modrinth.Kind.SHADER, "", 0, "follows", Lists.of());
+		java.util.concurrent.CompletableFuture<Modrinth.Page> shaders = Modrinth.shadersSupported()
+			? Modrinth.search(Modrinth.Kind.SHADER, "", 0, "follows", Lists.of()) : java.util.concurrent.CompletableFuture.completedFuture(null);
 		resources.thenCombine(shaders, (r, s) -> {
 			List<Modrinth.Hit> mixed = new ArrayList<>();
-			for (int i = 0; i < 4; i++) {
-				if (i < s.hits().size()) mixed.add(s.hits().get(i));
+			for (int i = 0; i < (s == null ? 8 : 4); i++) {
+				if (s != null && i < s.hits().size()) mixed.add(s.hits().get(i));
 				if (i < r.hits().size()) mixed.add(r.hits().get(i));
 			}
 			return mixed;

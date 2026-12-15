@@ -14,6 +14,8 @@ export type PClientRelease = {
   performance: "installed" | "declined" | null;
   /** Bu sürümün performans modları: görünen ad ve Modrinth kısa adı. */
   performance_mods: [string, string][];
+  /** Shader kullanılabilir mi (Iris eski sürümlere çıkmadı). */
+  shaders?: boolean;
 };
 type Request = { minecraft: string; mods: [string, string][]; done: (proceed: boolean) => void };
 

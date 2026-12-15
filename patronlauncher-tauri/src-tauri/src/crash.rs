@@ -32,8 +32,11 @@ fn re(pattern: &str) -> regex::Regex {
 /// Günlükte Fabric'in mod çözümleme hatası varsa tanısı; başka çökmelerde None.
 /// Oyun açılırken çöken mod: Fabric giriş noktası hatası ya da mixin uygulama hatası.
 static RUNTIME: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-    re(r"Could not execute entrypoint stage '\w+' due to errors, provided by '([^']+)'|Mixin \[[^\]]* from mod ([\w.-]+)\] from phase|Mixin apply for mod ([\w.-]+) failed")
+    re(r"Could not execute entrypoint stage '\w+' due to errors, provided by '([^']+)'|Mixin \[[^\]]* from mod ([\w.-]+)\] from phase|Mixin apply for mod ([\w.-]+) failed|Critical injection failure: .* from mod ([\w.-]+) failed injection check")
 });
+/// İki mod aynı yeri değiştirmek istiyor; biri atlanır ve çoğunlukla açılışta çöker.
+static CONFLICT: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| re(r"conflict\. Skipping .*? from mod ([\w.-]+)->.* already redirected by .*? from mod ([\w.-]+)->"));
 static DEP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| re(r"[A-Z_]+ (\S+) \S+ \{\w+ (\S+) @"));
 static FIX: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| re(r"Fix: add \[(.*?)\], remove \[(.*?)\], replace \[(.*)\]\s*$"));
@@ -64,7 +67,7 @@ pub fn parse(log: &str) -> Option<Diagnosis> {
             d.replace.extend(re(r"(?:^|\], )\[(\S+) ").captures_iter(&c[3]).map(|m| m[1].to_owned()));
         }
         for c in RUNTIME.captures_iter(line) {
-            let id = c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)).map(|m| m.as_str().to_owned()).unwrap_or_default();
+            let id = (1..=4).find_map(|i| c.get(i)).map(|m| m.as_str().to_owned()).unwrap_or_default();
             if !id.is_empty() && !d.remove.contains(&id) {
                 ids.insert(id.clone());
                 d.remove.push(id);
@@ -77,6 +80,13 @@ pub fn parse(log: &str) -> Option<Diagnosis> {
             if !file.is_empty() && !d.corrupt.contains(&file) {
                 d.corrupt.push(file);
             }
+        }
+    }
+    // Çöken mod başka bir modla çakıştıysa o da karışanlar arasındadır (çöken PClient ise suçlu odur).
+    for c in CONFLICT.captures_iter(log) {
+        if d.remove.iter().any(|id| *id == c[1] || *id == c[2]) {
+            ids.insert(c[1].to_owned());
+            ids.insert(c[2].to_owned());
         }
     }
     ids.extend(d.add.iter().cloned());
@@ -625,6 +635,26 @@ Caused by: java.lang.NoSuchMethodError: 'void net.minecraft.class_304.<init>(jav
         assert_eq!(parse(log).unwrap().remove, ["shulkerboxtooltip"]);
         let other = "[main/ERROR]: Mixin apply for mod litematica failed litematica.mixins.json:MixinX -> net.minecraft.class_1: x";
         assert_eq!(parse(other).unwrap().remove, ["litematica"]);
+    }
+
+    /// Oyuncunun günlüğü: AxolotlClient ile PClient aynı yeri değiştirince 1.8.9 hiç açılmadı, düzeltme önerilmedi.
+    const CONFLICT_LOG: &str = "[22:04:01] [Client thread/WARN]: @Redirect conflict. Skipping axolotlclient.mixins.json:GameRendererMixin from mod axolotlclient->@Redirect::axolotlclient$setGamma(Lnet/minecraft/class_347;)F with priority 1000, already redirected by pclient.mixins.json:GameRendererMixin from mod pclient->@Redirect::pclient$gamma(Lnet/minecraft/class_347;)F with priority 1000
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InjectionError: Critical injection failure: Redirector axolotlclient$setGamma(Lnet/minecraft/class_347;)F in axolotlclient.mixins.json:GameRendererMixin from mod axolotlclient failed injection check, (0/1) succeeded. Scanned 0 target(s). Using refmap AxolotlClient-refmap.json
+";
+
+    #[test]
+    fn a_mod_that_clashes_with_another_is_turned_off() {
+        let store = |file: &str, id: &str| Jar { file: file.into(), id: id.into(), kind: Kind::Store { project: format!("p-{id}"), installed_at: 1 } };
+        let jars = [Jar { file: "PClient.jar".into(), id: "pclient".into(), kind: Kind::Base }, store("PatronMod-a.jar", "axolotlclient"), store("PatronMod-k.jar", "ksyxis")];
+        let off = [Step::Disable { id: "axolotlclient".into(), name: "axolotlclient".into(), project: "p-axolotlclient".into() }];
+        let d = parse(CONFLICT_LOG).unwrap();
+        assert_eq!(d.remove, ["axolotlclient"]);
+        assert_eq!(plan(&d, &jars, true), off);
+        // PClient'ın mixin'i çökse de PClient'a dokunulmaz; çakıştığı mod kapatılır.
+        let swapped = CONFLICT_LOG.replace("from mod axolotlclient failed injection", "from mod pclient failed injection");
+        let d = parse(&swapped).unwrap();
+        assert_eq!(d.remove, ["pclient"]);
+        assert_eq!(plan(&d, &jars, true), off);
     }
 
     #[test]

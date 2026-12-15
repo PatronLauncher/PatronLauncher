@@ -2443,6 +2443,7 @@ main.pc-main.is-home {
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s, background 0.2s;
 }
+.pc-edition-note { margin: 6px 2px 0; color: var(--muted); font-size: 11.5px; }
 .pc-edition-perf > span { flex: 1; }
 .pc-edition-perf .pc-i { width: 14px; height: 14px; }
 .pc-edition-perf i {
