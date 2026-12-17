@@ -15,6 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BlockEntityRenderDispatcherMixin {
 	@Inject(method = "renderEntity(Lnet/minecraft/block/entity/BlockEntity;FI)V", at = @At("HEAD"), cancellable = true)
 	private void pclient$far(BlockEntity be, float tickDelta, int stage, CallbackInfo ci) {
+		if (com.patron.pclient.lf.Cull189.hiddenBlock(be)) {
+			ci.cancel();
+			return;
+		}
 		if (!Hooks.fpsBoost()) return;
 		BlockPos p = be.getPos();
 		if (Hooks.skipBlockEntity(be instanceof BeaconBlockEntity, p.getX(), p.getY(), p.getZ())) ci.cancel();

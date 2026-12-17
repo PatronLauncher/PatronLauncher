@@ -21,7 +21,11 @@ public abstract class KeyBindingMixin {
 			if (button == 0 || button == 1) com.patron.pclient.modules.CpsModule.click(LwjglKeys.mouse(button));
 			return;
 		}
-		if (mc.currentScreen == null && mc.player != null && Hooks.onKey(LwjglKeys.toSdl(code))) ci.cancel();
+		if (mc.currentScreen == null && mc.player != null && Hooks.onKey(LwjglKeys.toSdl(code))) {
+			// 1.8.9 aynı tuş olayını hemen ardından açılan ekrana da verir; ekran onunla kapanmasın.
+			com.patron.pclient.lf.HostScreen189.ignoreCurrentKey();
+			ci.cancel();
+		}
 	}
 
 	/** Eğilme aç/kapat: eğilme tuşu basılı sayılır mı (oyun hareketi bu değeri okur). */

@@ -3,9 +3,11 @@
 	"package": "com.patron.pclient.lf.mixin",
 	"compatibilityLevel": "JAVA_8",
 	"client": [
+		"BlockEntityMixin",
 		"BlockEntityRenderDispatcherMixin",
 		"CameraAccessor",
 		"ChatHudMixin",
+		"EntityMixin",
 		"EntityRendererMixin",
 		"GameOptionsMixin",
 		"GameRendererMixin",

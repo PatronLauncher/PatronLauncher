@@ -17,9 +17,12 @@ public final class RecommendedSettings {
 
 	private RecommendedSettings() {}
 
-	/** Oyuna ayrılan belleğe göre öneri: 3 GB'tan az bellekte görüş mesafesi kısalır. */
-	public static VideoSettings forMemory(long maxMemoryBytes) {
-		int render = maxMemoryBytes < LOW_MEMORY ? 8 : 12;
+	/**
+	 * Sürüme ve oyuna ayrılan belleğe göre öneri: 3 GB'tan az bellekte ya da Sodium'un bulunmadığı sürümlerde
+	 * (1.16'dan eski) görüş mesafesi 8 chunk'tır.
+	 */
+	public static VideoSettings recommended(String minecraft, long maxMemoryBytes) {
+		int render = maxMemoryBytes < LOW_MEMORY || !com.patron.pclient.bridge.Modrinth.shadersSupported(minecraft) ? 8 : 12;
 		return new VideoSettings(render, 8, UNLIMITED_FPS, false, true, true, true, false, true);
 	}
 
@@ -36,7 +39,7 @@ public final class RecommendedSettings {
 
 	/** Önerilen ayarları oyunun ayarlarına yazar ve kaydeder. Ana iş parçacığında. */
 	public static void apply() {
-		Platform.game().applyVideoSettings(forMemory(Runtime.getRuntime().maxMemory()));
+		Platform.game().applyVideoSettings(recommended(Platform.game().minecraftVersion(), Runtime.getRuntime().maxMemory()));
 	}
 
 	/** Testler için. */

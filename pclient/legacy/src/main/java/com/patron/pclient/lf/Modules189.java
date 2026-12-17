@@ -75,7 +75,7 @@ public final class Modules189 {
 		out.add(new InterfaceModules.HitColor().fresh());
 		out.add(new InterfaceModules.HandView().fresh());
 		// Performans
-		out.add(new PerformanceModules.FpsBoost().fresh());
+		out.add(new PerformanceModules.FpsBoost().withWallCulling().fresh());
 		out.add(new PerformanceModules.Particles().fresh());
 		// Geliştirme aşamasındakiler
 		out.add(new SoonModule("schematics", "house", true));

@@ -20,6 +20,7 @@ public abstract class EntityRendererMixin {
 	private void pclient$far(Entity entity, CameraView view, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
 		if (Hooks.fpsBoost() && Hooks.skipEntity(entity instanceof PlayerEntity, entity instanceof ArmorStandEntity, entity.squaredDistanceTo(x, y, z)))
 			cir.setReturnValue(false);
+		else if (com.patron.pclient.lf.Cull189.hiddenOther(entity)) cir.setReturnValue(false);
 	}
 
 	@ModifyVariable(method = "renderLabelIfPresent", at = @At("HEAD"), argsOnly = true, ordinal = 0)

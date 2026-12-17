@@ -45,6 +45,9 @@ public interface Game {
 	/** Kaynak paketini açar/kapatır ve kaynakları yeniden yükler; paket eklenemezse false. */
 	boolean toggleResourcePack(String id);
 
+	/** Silinecek paketin dosyası açık tutuluyorsa kapatır (eski sürümler paket listesindeki dosyaları açık bırakır). */
+	default void releaseResourcePack(String id) {}
+
 	/**
 	 * Oyun oturumunu launcher'dan gelen hesaba geçirir. Ağ gerektiren hazırlık çağıran iş parçacığında, oyun durumu
 	 * ana iş parçacığında değişir; bir dünyadaysa değişmez. Bitince done ana iş parçacığında çağrılır.

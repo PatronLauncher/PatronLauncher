@@ -237,6 +237,12 @@ public final class PClientModrinthScreen extends PcScreen {
 			return;
 		}
 		int current = ++generation, offset = append ? hits.size() : 0;
+		// Shader'ın çalışmadığı sürümde liste hiç gelmez; yerine açıklama yazılır.
+		if (shadersBlocked()) {
+			loading = failed = false;
+			total = 0;
+			return;
+		}
 		loading = true;
 		failed = false;
 		Modrinth.Kind kind = tab == Tab.SHADER ? Modrinth.Kind.SHADER : tab == Tab.MOD ? Modrinth.Kind.MOD : Modrinth.Kind.RESOURCE;
@@ -255,6 +261,8 @@ public final class PClientModrinthScreen extends PcScreen {
 			total = result.total();
 		}));
 	}
+
+	private static boolean shadersBlocked() { return tab == Tab.SHADER && !Modrinth.shadersSupported(); }
 
 	/** Depodaki modların adını ve simgesini Modrinth'ten okur; gelince İndirilenler listesi yenilenir. */
 	private void loadModHits() {
@@ -518,7 +526,7 @@ public final class PClientModrinthScreen extends PcScreen {
 			sidebar(g, x1, y, x2, bottom);
 			return;
 		}
-		if (tab == Tab.SHADER && !Modrinth.irisLoaded()) y = irisBanner(g, x1, y, listRight);
+		if (tab == Tab.SHADER && Modrinth.shadersSupported() && !Modrinth.irisLoaded()) y = irisBanner(g, x1, y, listRight);
 		listY1 = y;
 		listY2 = bottom;
 		list(g, x1, listRight);
@@ -574,11 +582,6 @@ public final class PClientModrinthScreen extends PcScreen {
 
 	private int irisBanner(Gfx g, int x1, int y, int x2) {
 		Theme.rounded(g, x1, y, x2, y + 22, 4, 0x30E5A04D);
-		if (!Modrinth.shadersSupported()) {
-			String unsupported = L.t("modrinth.shadersUnsupported", Platform.game().minecraftVersion());
-			g.text(Theme.ellipsize(unsupported, x2 - x1 - 12), x1 + 7, y + 7, 0xFFE5C07A, false);
-			return y + 28;
-		}
 		String text = L.t(Modrinth.irisInstalled() ? "modrinth.irisRestart" : Modrinth.sodiumLoaded() ? "modrinth.irisMissing" : "modrinth.sodiumMissing");
 		boolean canInstall = Modrinth.sodiumLoaded() && !Modrinth.irisInstalled();
 		int room = x2 - x1 - 12 - (canInstall ? 110 : 0);
@@ -665,6 +668,15 @@ public final class PClientModrinthScreen extends PcScreen {
 		scroll += (scrollTarget - scroll) * Math.min(1, dt * 16);
 		if (!loading && tab != Tab.INSTALLED && hits.size() < total && scrollTarget >= maxScroll - ROW) load(true);
 		int cx = (x1 + x2) / 2;
+		if (shadersBlocked()) {
+			PixelIcons.drawCentered(g, "sun", cx, listY1 + 24, 2, DIM);
+			int line = listY1 + 42;
+			for (String part : L.t("modrinth.shadersUnsupported", Platform.game().minecraftVersion()).split("(?<=\\.) ")) {
+				Draw.centeredText(g, Theme.ellipsize(part, x2 - x1 - 8), cx, line, Theme.MUTED, true);
+				line += 12;
+			}
+			return;
+		}
 		if (hits.isEmpty()) {
 			String key = loading ? "modrinth.loading" : failed ? "modrinth.failed"
 				: tab == Tab.INSTALLED ? (installedAll.isEmpty() ? "modrinth.noneInstalled" : show == Show.FAVORITE && Strings.isBlank(localSearch.value()) ? "modrinth.noFavorites" : show == Show.ACTIVE && Strings.isBlank(localSearch.value()) ? "modrinth.noActive" : "modrinth.noMatch")
@@ -743,6 +755,37 @@ public final class PClientModrinthScreen extends PcScreen {
 		}));
 	}
 
+	/** Buradan indirilen mod, kaynak paketi ya da shader kaldırılabilir mi (etkin olsa da). */
+	private static boolean removable(Modrinth.Hit h) {
+		return h.kind() == Modrinth.Kind.MOD ? ModStore.installed(h.id()) && !INSTALLING.contains(h.id()) : Modrinth.removable(h.id());
+	}
+
+	private void askRemove(Modrinth.Hit h) {
+		boolean mod = h.kind() == Modrinth.Kind.MOD;
+		askConfirm("trash", L.t("modrinth.removeTitle"), L.t(mod ? "modrinth.removeModText" : "modrinth.removeText", h.title()), L.t("modrinth.remove"), () -> {
+			Modrinth.clearError();
+			if (mod) {
+				modChange(h, ModStore.remove(h.id()));
+				return;
+			}
+			Modrinth.remove(h);
+			if (tab == Tab.INSTALLED) load(false);
+		});
+	}
+
+	/** Kırmızı yazılı kaldırma düğmesi. */
+	private void removeButton(Gfx g, Modrinth.Hit h, int x1, int y1, int x2, int y2, boolean clip) {
+		boolean hov = clip ? clipped(x1, y1, x2, y2, () -> askRemove(h)) : hit(x1, y1, x2, y2, () -> askRemove(h));
+		Theme.rounded(g, x1, y1, x2, y2, 4, hov ? Theme.withAlpha(RED, 0x40) : CONTROL);
+		int cy = (y1 + y2) / 2;
+		if (x2 - x1 < 24) PixelIcons.drawCentered(g, "trash", (x1 + x2) / 2, cy, 1, RED);
+		else {
+			String text = Theme.ellipsize(L.t("modrinth.remove"), x2 - x1 - 8);
+			g.text(text, (x1 + x2 - font().width(text)) / 2, cy - 4, RED, false);
+		}
+		if (hov) tipNow(L.t(h.kind() == Modrinth.Kind.MOD ? "mods.remove" : "modrinth.removePack"));
+	}
+
 	/** Paketin durumuna göre ana düğme: indir, indiriliyor, etkinleştir ya da kapat. */
 	private Act action(Modrinth.Hit h) {
 		if (h.kind() == Modrinth.Kind.MOD) return modAction(h);
@@ -776,20 +819,12 @@ public final class PClientModrinthScreen extends PcScreen {
 		brandButton(g, bx, by, bx + bw, by + 17, act.label, act.brand, thenRefresh(act.run), true);
 		String file = Modrinth.installedFile(h.id());
 		if (file != null && tab == Tab.INSTALLED) favoriteStar(g, h, x2 - 17, y + 4, true);
-		boolean resource = h.kind() == Modrinth.Kind.RESOURCE, active = active(h);
-		if (h.kind() == Modrinth.Kind.MOD && ModStore.installed(h.id()) && !INSTALLING.contains(h.id())) {
-			int tx = bx - 18;
-			boolean hovTrash = clipped(tx, by, tx + 15, by + 17, () -> modChange(h, ModStore.remove(h.id())));
-			PixelIcons.drawCentered(g, "trash", tx + 7, by + 8, 1, hovTrash ? RED : DIM);
-			if (hovTrash) tipNow(L.t("mods.remove"));
-		} else if (file != null && !active && !Modrinth.local(h.id()) && Modrinth.progress(h.id()) < 0) {
-			int tx = bx - 18;
-			boolean hovTrash = clipped(tx, by, tx + 15, by + 17, () -> {
-				Modrinth.remove(h);
-				if (tab == Tab.INSTALLED) load(false);
-			});
-			PixelIcons.drawCentered(g, "trash", tx + 7, by + 8, 1, hovTrash ? RED : DIM);
-			if (hovTrash) tipNow(L.t("modrinth.remove"));
+		boolean active = active(h);
+		int tagRight = bx - 4;
+		if (removable(h)) {
+			int rw = x2 - x1 >= 290 ? Math.max(44, font().width(L.t("modrinth.remove")) + 12) : 17;
+			removeButton(g, h, bx - 4 - rw, by, bx - 4, by + 17, true);
+			tagRight = bx - 8 - rw;
 		}
 		if (h.downloads() > 0) {
 			String count = compact(h.downloads()), stars = compact(h.follows());
@@ -811,10 +846,10 @@ public final class PClientModrinthScreen extends PcScreen {
 		if (tab == Tab.INSTALLED) {
 			// İndirilen paketlerde etiket yerine tür, durum ve sürüm gösterilir.
 			String kindKey = h.kind() == Modrinth.Kind.SHADER ? "modrinth.kind.shader" : h.kind() == Modrinth.Kind.MOD ? "modrinth.kind.mod" : "modrinth.kind.resource";
-			cx = badge(g, L.t(kindKey), cx, y + 33, bx - 22, SUB, 0x22FFFFFF);
-			if (active) cx = badge(g, L.t("modrinth.activeBadge"), cx, y + 33, bx - 22, GREEN, GREEN_SOFT);
+			cx = badge(g, L.t(kindKey), cx, y + 33, tagRight, SUB, 0x22FFFFFF);
+			if (active) cx = badge(g, L.t("modrinth.activeBadge"), cx, y + 33, tagRight, GREEN, GREEN_SOFT);
 			String number = Modrinth.installedNumber(h.id());
-			if (!number.isEmpty()) badge(g, "v" + number, cx, y + 33, bx - 22, DIM, 0x14FFFFFF);
+			if (!number.isEmpty()) badge(g, "v" + number, cx, y + 33, tagRight, DIM, 0x14FFFFFF);
 			return;
 		}
 		for (String c : h.categories()) {
@@ -822,7 +857,7 @@ public final class PClientModrinthScreen extends PcScreen {
 			// "minecraft", "iris" gibi yükleyici etiketleri filtre değildir, gösterilmez.
 			if (label.startsWith("pclient.")) continue;
 			int w = (int) (font().width(label) * 0.75f) + 8;
-			if (cx + w > bx - 22) break;
+			if (cx + w > tagRight) break;
 			Theme.rounded(g, cx, y + 33, cx + w, y + 44, 3, 0x22FFFFFF);
 			Theme.scaledText(g, label, cx + 4, y + 35.5f, 0.75f, SUB, false);
 			cx += w + 3;
@@ -885,6 +920,8 @@ public final class PClientModrinthScreen extends PcScreen {
 		Act act = action(detail);
 		brandButton(g, bx, y, x2, y + 20, act.label, act.brand, act.run, false);
 		if (Modrinth.installedFile(detail.id()) != null) favoriteStar(g, detail, bx - 18, y + 3, false);
+		boolean removable = removable(detail);
+		if (removable) removeButton(g, detail, bx, y + 44, x2, y + 60, false);
 		brandButton(g, bx, y + 24, x2, y + 40, L.t("modrinth.openWeb"), false, () -> Platform.game().openUri("https://modrinth.com/project/" + detail.id()), false);
 		boolean copy = detail.kind() == Modrinth.Kind.MOD && ModDuplicates.moduleFor(detail.slug()) != null
 			&& !ModStore.installed(detail.id()) && !INSTALLING.contains(detail.id());
@@ -892,7 +929,7 @@ public final class PClientModrinthScreen extends PcScreen {
 			Modrinth.Hit shown = detail;
 			brandButton(g, bx, y + 44, x2, y + 60, L.t("mods.forceInstall"), false, () -> forceInstall(shown, null), false);
 		}
-		y += copy ? 67 : 47;
+		y += copy || removable ? 67 : 47;
 		int tabs = x1;
 		for (Page p : Page.values()) {
 			String label = L.t("modrinth.page." + p.name().toLowerCase(Locale.ROOT)) + (project == null ? "" : p == Page.GALLERY ? " " + project.gallery().size()
@@ -1047,7 +1084,9 @@ public final class PClientModrinthScreen extends PcScreen {
 					get = ModDuplicates.performancePack(shown.slug()) && Platform.game().isModLoaded(ModDuplicates.fabricId(shown.slug())) ? null
 						: ModDuplicates.moduleFor(shown.slug()) != null ? () -> forceInstall(shown, release.id()) : () -> installMod(shown, release.id());
 				}
-				brandButton(g, buttonX, y + 4, x2 - 5, y + 21, L.t(current ? "modrinth.installed" : "modrinth.download"), !current && get != null, current || busy ? null : get, true);
+				boolean blocked = detail.kind() == Modrinth.Kind.SHADER && !Modrinth.shadersSupported();
+				if (blocked) get = null;
+				brandButton(g, buttonX, y + 4, x2 - 5, y + 21, L.t(current ? "modrinth.installed" : blocked ? "modrinth.notSupported" : "modrinth.download"), !current && get != null, current || busy ? null : get, true);
 			}
 			y += 28;
 		}

@@ -23,6 +23,7 @@ public abstract class InGameHudMixin {
 	@Inject(method = "render", at = @At("TAIL"))
 	private void pclient$hud(float delta, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
+		com.patron.pclient.lf.DevBench189.frame();
 		boolean editing = mc.currentScreen instanceof HostScreen189 && ((HostScreen189) mc.currentScreen).screen() instanceof HudEditorScreen;
 		boolean hud = mc.player != null && !editing && !mc.options.hudHidden;
 		Gfx189 gfx = Gfx189.INSTANCE;

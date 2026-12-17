@@ -15,6 +15,16 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 /** Baktığın bloğun çerçevesi: renk ve kalınlık (Minecraft siyah, %40 saydam, 2 piksel çizer). */
 @Mixin(WorldRenderer.class)
 public abstract class WorldRendererMixin {
+	@org.spongepowered.asm.mixin.injection.Inject(method = "renderEntities", at = @At("HEAD"))
+	private void pclient$cullStart(net.minecraft.entity.Entity camera, net.minecraft.client.render.CameraView view, float tickDelta, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		com.patron.pclient.lf.Cull189.begin();
+	}
+
+	@org.spongepowered.asm.mixin.injection.Inject(method = "renderEntities", at = @At("RETURN"))
+	private void pclient$cullEnd(net.minecraft.entity.Entity camera, net.minecraft.client.render.CameraView view, float tickDelta, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		com.patron.pclient.lf.Cull189.end();
+	}
+
 	//#if MC >= 1.12
 	//$ @ModifyArg(method = "drawBlockOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;method_12304(F)V"))
 	//$ private float pclient$width(float width) {

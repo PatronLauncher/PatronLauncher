@@ -495,6 +495,9 @@ public final class Modrinth {
 		Files.createDirectories(dir);
 		Path target = dir.resolve(r.file), temp = dir.resolve(r.file + ".part");
 		MessageDigest digest = MessageDigest.getInstance("SHA-512");
+		// Aynı dosya zaten duruyorsa (ör. silinmeyi bekliyordu) yeniden indirilmez.
+		if (Files.isRegularFile(target) && Files.size(target) == r.size
+			&& Strings.hex(digest.digest(Files.readAllBytes(target))).equalsIgnoreCase(r.sha512)) return;
 		HttpURLConnection c = (HttpURLConnection) uri.toURL().openConnection();
 		c.setConnectTimeout(10_000);
 		c.setReadTimeout(30_000);
@@ -585,7 +588,7 @@ public final class Modrinth {
 			return Files.exists(folder(Kind.valueOf(parts[1])).resolve(parts[2])) ? parts[2] : null;
 		}
 		JsonObject o = records().get(id);
-		if (o == null) return null;
+		if (o == null || id.startsWith(DELETED)) return null;
 		String file = text(o, "file");
 		Kind kind = Kind.valueOf(text(o, "kind"));
 		return Files.isRegularFile(folder(kind).resolve(file)) ? file : null;
@@ -649,11 +652,19 @@ public final class Modrinth {
 		error = null;
 		return CompletableFuture.runAsync(() -> {
 			try {
+				// Shader'ın çalışmadığı sürümde hiçbir dosya indirilmez.
+				if (hit.kind == Kind.SHADER && !shadersSupported()) throw new IOException(L.t("modrinth.shadersUnsupported", gameVersion()));
 				Release chosen = release != null ? release : latest(hit.id, loaders(hit.kind, gameVersion()), ".zip");
 				Remote remote = chosen.file;
 				String previous = installedFile(hit.id);
-				download(remote, folder(hit.kind), hit.id);
-				if (previous != null && !previous.equals(remote.file)) Files.deleteIfExists(folder(hit.kind).resolve(previous));
+				boolean waiting = forget(hit.kind, remote.file);
+				try {
+					download(remote, folder(hit.kind), hit.id);
+				} catch (IOException e) {
+					if (waiting) discard(hit.kind, remote.file);
+					throw e;
+				}
+				if (previous != null && !previous.equals(remote.file)) discard(hit.kind, previous);
 				JsonObject o = new JsonObject();
 				o.addProperty("file", remote.file);
 				o.addProperty("version", chosen.id);
@@ -679,16 +690,76 @@ public final class Modrinth {
 		}, Async.io());
 	}
 
-	public static synchronized void remove(Hit hit) {
+	/** Silinmeyi bekleyen dosya kayıtlarının öneki. */
+	private static final String DELETED = "deleted:";
+
+	private static String deletedKey(Kind kind, String file) { return DELETED + kind.name() + ":" + file; }
+
+	/** Buradan indirilmiş paket kaldırılabilir mi (elle eklenen dosyalara dokunulmaz). */
+	public static boolean removable(String id) { return !local(id) && installedFile(id) != null && progress(id) < 0; }
+
+	/**
+	 * Paketi kapatır ve dosyasını siler. Oyun dosyayı hâlâ açık tutuyorsa (Windows silmeye izin vermez)
+	 * kısa süre yeniden denenir; yine olmazsa oyunun sonraki açılışında silinir. Listeden hemen çıkar.
+	 */
+	public static CompletableFuture<Void> remove(Hit hit) {
 		String file = installedFile(hit.id);
-		try {
-			if (file != null) Files.deleteIfExists(folder(hit.kind).resolve(file));
+		if (file == null || !removable(hit.id)) return CompletableFuture.completedFuture(null);
+		if (hit.kind == Kind.RESOURCE && resourceActive(file)) toggleResource(file);
+		else if (hit.kind == Kind.SHADER && shaderActive(file)) toggleShader(file);
+		if (hit.kind == Kind.RESOURCE) Platform.game().releaseResourcePack(packId(file));
+		synchronized (Modrinth.class) {
 			records().remove(hit.id);
-			saveRecords();
-		} catch (IOException e) {
-			error = e.getMessage();
+			discard(hit.kind, file);
 		}
+		return CompletableFuture.runAsync(() -> {
+			for (int i = 0; i < 20 && !sweep(); i++) {
+				try {
+					Thread.sleep(500);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
+		}, Async.io());
 	}
+
+	/** Dosyayı siler; silinemezse beklemeye alır. */
+	private static synchronized void discard(Kind kind, String file) {
+		JsonObject o = new JsonObject();
+		o.addProperty("file", file);
+		o.addProperty("kind", kind.name());
+		records().put(deletedKey(kind, file), o);
+		if (!sweep()) saveRecords();
+	}
+
+	/** Dosya yeniden indiriliyor: silme bekliyorsa vazgeçilir. */
+	private static synchronized boolean forget(Kind kind, String file) {
+		boolean waiting = records().remove(deletedKey(kind, file)) != null;
+		if (waiting) saveRecords();
+		return waiting;
+	}
+
+	/** Bekleyen silmeleri dener; hepsi bittiyse true. Oyun açılırken de çağrılır. */
+	public static synchronized boolean sweep() {
+		boolean changed = false, done = true;
+		for (java.util.Iterator<Map.Entry<String, JsonObject>> it = records().entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<String, JsonObject> e = it.next();
+			if (!e.getKey().startsWith(DELETED)) continue;
+			try {
+				Files.deleteIfExists(folder(Kind.valueOf(text(e.getValue(), "kind"))).resolve(text(e.getValue(), "file")));
+				it.remove();
+				changed = true;
+			} catch (IOException | RuntimeException locked) {
+				done = false;
+			}
+		}
+		if (changed) saveRecords();
+		return done;
+	}
+
+	/** Testler için: kayıtlar diskten yeniden okunur. */
+	static synchronized void reload() { installed = null; }
 
 	// ---------------- Etkinleştirme ----------------
 
@@ -707,7 +778,7 @@ public final class Modrinth {
 	/** Bu Minecraft sürümünde shader kullanılabilir mi (Iris 1.16.5'ten eski sürümlere çıkmadı). */
 	public static boolean shadersSupported() { return shadersSupported(Platform.game().minecraftVersion()); }
 
-	static boolean shadersSupported(String minecraft) {
+	public static boolean shadersSupported(String minecraft) {
 		String[] parts = minecraft.split("\\.");
 		return !parts[0].equals("1") || parts.length < 2 || Integer.parseInt(parts[1]) >= 16;
 	}

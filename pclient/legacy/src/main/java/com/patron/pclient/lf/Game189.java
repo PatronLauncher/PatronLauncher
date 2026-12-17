@@ -95,6 +95,8 @@ public final class Game189 implements Game {
 
 	@Override public boolean resourcePackActive(String id) { return mc().options.resourcePacks.contains(packFile(id)); }
 
+	@Override public void releaseResourcePack(String id) { ResourcePacks189.release(packFile(id)); }
+
 	@Override public boolean toggleResourcePack(String id) {
 		String file = packFile(id);
 		GameOptions o = mc().options;

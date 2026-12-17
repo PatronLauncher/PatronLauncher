@@ -92,6 +92,7 @@ class MediaGuard {
   private failures = 0;
   private running = false;
   private blocked = false;
+  private yields = true;
   private noticeId = 0;
   private first: Promise<void> | null = null;
   private listeners = new Set<() => void>();
@@ -131,6 +132,14 @@ class MediaGuard {
     } else void this.poll();
   }
 
+  /** Kapalıyken başka bir oynatıcı çalsa da launcher müziği susmaz. */
+  setYields(yields: boolean) {
+    this.yields = yields;
+    if (yields) return;
+    this.state = initialGuard;
+    this.dismissNotice();
+  }
+
   private schedule(ms: number) {
     clearTimeout(this.timer);
     if (this.running && !this.blocked) this.timer = setTimeout(() => void this.poll(), ms);
@@ -163,6 +172,7 @@ class MediaGuard {
   }
 
   private apply(reading: Reading) {
+    if (!this.yields) return;
     const [state, action] = guardStep(this.state, reading, music.state.playing);
     this.state = state;
     if (action === "resume") void music.resume();
@@ -190,6 +200,7 @@ class MediaGuard {
 
   /** Otomatik başlatmalar için: dışarıda müzik çalıyorsa launcher müziğini hiç başlatmadan uyarır. */
   async startUnlessPlaying(start: () => void) {
+    if (!this.yields) return start();
     const check = this.first ?? this.poll();
     await Promise.race([check, new Promise((done) => setTimeout(done, START_WAIT_MS))]);
     this.first = null;

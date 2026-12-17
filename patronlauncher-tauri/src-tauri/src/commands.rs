@@ -1100,7 +1100,11 @@ pub async fn content_versions(
 ) -> Result<Vec<crate::content::ContentVersion>, String> {
     let profile = content_profile(&state.call(Action::Read).await?.state, profile)?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::content::versions(crate::content::Kind::parse(&kind)?, &project, &profile.version)
+        let kind = crate::content::Kind::parse(&kind)?;
+        if kind == crate::content::Kind::Shader {
+            crate::content::shaders_usable(&crate::model::data_root(), &profile)?;
+        }
+        crate::content::versions(kind, &project, &profile.version)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1256,6 +1260,9 @@ pub async fn curseforge_files(
     let profile = content_profile(&state.call(Action::Read).await?.state, profile)?;
     cf_blocking(move || {
         crate::curseforge::class(&kind)?;
+        if kind == "shader" {
+            crate::content::shaders_usable(&crate::model::data_root(), &profile)?;
+        }
         crate::curseforge::files(project, &profile.version, (kind == "mod").then_some(profile.loader))
     })
     .await

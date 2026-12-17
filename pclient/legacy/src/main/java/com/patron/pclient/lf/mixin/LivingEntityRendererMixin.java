@@ -12,6 +12,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Kendi isim etiketin (üçüncü şahıs) ve hasar rengi. */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
+	@org.spongepowered.asm.mixin.Shadow public abstract void method_10208(net.minecraft.entity.Entity entity, double x, double y, double z);
+
+	/** Duvarın arkasındaki varlığın gövdesi çizilmez; isim etiketi Minecraft'taki gibi kalır. */
+	@Inject(method = "render(Lnet/minecraft/entity/LivingEntity;DDDFF)V", at = @At("HEAD"), cancellable = true)
+	private void pclient$behindWall(LivingEntity entity, double x, double y, double z, float yaw, float tickDelta, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (!com.patron.pclient.lf.Cull189.hiddenLiving(entity)) return;
+		method_10208(entity, x, y, z);
+		ci.cancel();
+	}
+
 	@Inject(method = "hasLabel(Lnet/minecraft/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
 	private void pclient$ownName(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
 		if (InterfaceModules.OwnName.shows(entity)) cir.setReturnValue(true);

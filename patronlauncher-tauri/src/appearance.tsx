@@ -21,8 +21,6 @@ import {
 } from "./i18n";
 import SetupWizard from "./components/SetupWizard";
 import Portal from "./pclient/Portal";
-import { ambience, ambienceLayers, type AmbienceLayer } from "./ambience";
-import { useSyncExternalStore } from "react";
 export interface CustomTheme {
   accent: string;
   accent2: string;
@@ -35,14 +33,6 @@ export interface CustomTheme {
   /** 0-100 */
   glow: number;
 }
-export interface Ambience {
-  volume: number;
-  looped: boolean;
-  rain: number;
-  wind: number;
-  birds: number;
-  fire: number;
-}
 export interface MusicPrefs {
   volume: number;
   muted: boolean;
@@ -50,6 +40,10 @@ export interface MusicPrefs {
   shuffle: boolean;
   repeat: "all" | "one";
   pause_in_game: boolean;
+  /** Spotify gibi başka bir oynatıcı çalarken sus. */
+  pause_on_media: boolean;
+  /** Pencere küçültülünce ya da tepsiye inince sus. */
+  pause_hidden: boolean;
   widget: boolean;
   compact: boolean;
   source: "launcher" | "spotify";
@@ -61,6 +55,8 @@ export const musicDefaults: MusicPrefs = {
   shuffle: true,
   repeat: "all",
   pause_in_game: true,
+  pause_on_media: true,
+  pause_hidden: false,
   widget: true,
   compact: false,
   source: "launcher",
@@ -84,7 +80,6 @@ export interface Appearance {
   home_on_launch: boolean;
   server_panel_collapsed: boolean;
   custom_theme: CustomTheme;
-  ambience: Ambience;
   music: MusicPrefs;
   /** Son kullanılan arayüz. */
   ui_mode: UiMode;
@@ -119,14 +114,6 @@ export const customThemeDefaults: CustomTheme = {
   particle_speed: 100,
   glow: 30,
 };
-const ambienceDefaults: Ambience = {
-  volume: 50,
-  looped: true,
-  rain: 60,
-  wind: 25,
-  birds: 40,
-  fire: 0,
-};
 /** Özel tema için hazır başlangıç paletleri. */
 const themePresets: [string, Partial<CustomTheme>][] = [
   [msg("Gün batımı"), { accent: "#ff5a36", accent2: "#c2185b", background: "#0c0a12", particle_color: "#ffb454" }],
@@ -148,7 +135,6 @@ const defaults: Appearance = {
   home_on_launch: true,
   server_panel_collapsed: false,
   custom_theme: customThemeDefaults,
-  ambience: ambienceDefaults,
   music: musicDefaults,
   ui_mode: "launcher",
   startup_ui: null,
@@ -177,11 +163,11 @@ function normalize(raw: any): Appearance | null {
     ...defaults,
     ...raw,
     custom_theme: { ...customThemeDefaults, ...(raw.custom_theme ?? {}) },
-    ambience: { ...ambienceDefaults, ...(raw.ambience ?? {}) },
     music: { ...musicDefaults, ...(raw.music ?? {}) },
   };
+  // Kaldırılan ambiyans seslerinin eski kaydı geri yazılmaz.
+  delete v.ambience;
   const c = v.custom_theme,
-    a = v.ambience,
     m = v.music;
   const ok =
     skins.some(([key]) => key === v.skin) &&
@@ -189,12 +175,10 @@ function normalize(raw: any): Appearance | null {
     within(c.particle_density, 0, 100) &&
     within(c.particle_speed, 25, 300) &&
     within(c.glow, 0, 100) &&
-    [a.volume, a.rain, a.wind, a.birds, a.fire].every((x) => within(x, 0, 100)) &&
-    typeof a.looped === "boolean" &&
     within(m.volume, 0, 100) &&
     (m.repeat === "all" || m.repeat === "one") &&
     (m.source === "launcher" || m.source === "spotify") &&
-    ["muted", "autoplay", "shuffle", "pause_in_game", "widget", "compact"].every(
+    ["muted", "autoplay", "shuffle", "pause_in_game", "pause_on_media", "pause_hidden", "widget", "compact"].every(
       (k) => typeof (m as any)[k] === "boolean",
     ) &&
     [
@@ -391,90 +375,6 @@ export function CustomThemeEditor() {
     </section>
   );
 }
-const layerInfo: Record<AmbienceLayer, [string, string]> = {
-  rain: ["🌧", msg("Yağmur")],
-  wind: ["🌬", msg("Rüzgâr")],
-  birds: ["🐦", msg("Kuş cıvıltısı")],
-  fire: ["🔥", msg("Şömine ateşi")],
-};
-export const useAmbiencePlaying = () =>
-  useSyncExternalStore(ambience.subscribe, () => ambience.playing);
-/** Prosedürel ambiyans sesleri ve Spotify (yakında) kartı. */
-export function AmbienceControls() {
-  const { prefs, update } = useAppearance();
-  const playing = useAmbiencePlaying();
-  const [error, setError] = useState("");
-  const a = prefs.ambience,
-    set = (p: Partial<Ambience>) => update({ ambience: { ...a, ...p } });
-  return (
-    <section className={"ambience-controls " + (playing ? "playing" : "")}>
-      <div className="ambience-head">
-        <button
-          className="btn primary ambience-play"
-          aria-pressed={playing}
-          onClick={() =>
-            void ambience.toggle().then(
-              () => setError(""),
-              (e) => setError(String(e)),
-            )
-          }
-        >
-          {playing ? "❚❚ " + t("Durdur") : "▶ " + t("Oynat")}
-        </button>
-        <span className="ambience-eq" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      </div>
-      <Range
-        label={t("Ses düzeyi")}
-        value={a.volume}
-        min={0}
-        max={100}
-        onChange={(volume) => set({ volume })}
-      />
-      <div className="ambience-layers">
-        {ambienceLayers.map((key) => (
-          <div className={"ambience-layer " + (a[key] > 0 ? "on" : "")} key={key}>
-            <span className="ambience-emoji" aria-hidden="true">
-              {layerInfo[key][0]}
-            </span>
-            <Range
-              label={t(layerInfo[key][1])}
-              value={a[key]}
-              min={0}
-              max={100}
-              onChange={(v) => set({ [key]: v })}
-            />
-          </div>
-        ))}
-      </div>
-      <label className="appearance-switch">
-        <span>{t("Döngü")}</span>
-        <Toggle
-          type="checkbox"
-          role="switch"
-          checked={a.looped}
-          onChange={(e) => set({ looped: e.target.checked })}
-        />
-      </label>
-      <p className="lbl">
-        {a.looped
-          ? t("Sesler sen durdurana kadar kesintisiz çalar.")
-          : t("Döngü kapalıyken ses 3 dakika sonra yavaşça kapanır.")}{" "}
-        {t("Tüm sesler cihazında anlık üretilir; indirme veya lisans gerekmez.")}
-      </p>
-      {error && (
-        <p role="alert" className="lbl">
-          {error}
-        </p>
-      )}
-    </section>
-  );
-}
 export function AppearanceControls() {
   const { prefs, update, preview, error } = useAppearance();
   return (
@@ -503,8 +403,6 @@ export function AppearanceControls() {
       <button className="btn" onClick={preview}>
         {t("Açılışı önizle")}
       </button>
-      <h4 className="appearance-sub">{t("Ses ve ambiyans")}</h4>
-      <AmbienceControls />
       {error && (
         <p role="alert" className="lbl">
           {error}
@@ -663,8 +561,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => setVisible(false), 1300);
     return () => clearTimeout(t);
   }, [splash]);
-  useEffect(() => ambience.configure(prefs.ambience), [prefs.ambience]);
-  useEffect(() => () => ambience.stop(), []);
   const update = (p: Partial<Appearance>) => {
     revision.current++;
     const next = { ...latest.current, ...p };

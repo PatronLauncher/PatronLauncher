@@ -20,8 +20,9 @@ pub struct Preferences {
     pub server_panel_collapsed: bool,
     /// skin == "custom" iken uygulanan kullanıcı teması.
     pub custom_theme: CustomTheme,
-    /// Prosedürel ambiyans sesleri.
-    pub ambience: Ambience,
+    /// Kaldırılan ambiyans seslerinin eski kaydı: okunur ama kullanılmaz ve geri yazılmaz.
+    #[serde(skip_serializing)]
+    pub ambience: serde::de::IgnoredAny,
     /// Launcher içi müzik çalar.
     pub music: Music,
     /// Son kullanılan arayüz: "launcher" (PatronLauncher) veya "pclient".
@@ -56,6 +57,10 @@ pub struct Music {
     pub repeat: String,
     /// Oyun açıkken müziği duraklat.
     pub pause_in_game: bool,
+    /// Başka bir oynatıcı çalarken sus.
+    pub pause_on_media: bool,
+    /// Pencere küçültülünce ya da tepsiye inince sus.
+    pub pause_hidden: bool,
     /// Sağ üstteki çalar penceresi görünür mü.
     pub widget: bool,
     /// Çalar küçük (yalnızca şerit) mi.
@@ -72,6 +77,8 @@ impl Default for Music {
             shuffle: true,
             repeat: "all".into(),
             pause_in_game: true,
+            pause_on_media: true,
+            pause_hidden: false,
             widget: true,
             compact: false,
             source: "launcher".into(),
@@ -105,24 +112,6 @@ impl Default for CustomTheme {
         }
     }
 }
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default, deny_unknown_fields)]
-pub struct Ambience {
-    /// Ana ses düzeyi, 0-100.
-    pub volume: u8,
-    /// Kapalıyken ses birkaç dakika sonra yavaşça kapanır.
-    pub looped: bool,
-    /// Katman düzeyleri, 0-100 (0: kapalı).
-    pub rain: u8,
-    pub wind: u8,
-    pub birds: u8,
-    pub fire: u8,
-}
-impl Default for Ambience {
-    fn default() -> Self {
-        Self { volume: 50, looped: true, rain: 60, wind: 25, birds: 40, fire: 0 }
-    }
-}
 fn hex_color(v: &str) -> bool {
     v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
@@ -142,7 +131,7 @@ impl Default for Preferences {
             home_on_launch: true,
             server_panel_collapsed: false,
             custom_theme: CustomTheme::default(),
-            ambience: Ambience::default(),
+            ambience: serde::de::IgnoredAny,
             music: Music::default(),
             ui_mode: "launcher".into(),
             startup_ui: None,
@@ -182,10 +171,6 @@ impl Preferences {
             || c.glow > 100
         {
             return Err("Özel tema değerleri geçersiz.".into());
-        }
-        let a = &self.ambience;
-        if [a.volume, a.rain, a.wind, a.birds, a.fire].iter().any(|v| *v > 100) {
-            return Err("Ambiyans ses düzeyleri geçersiz.".into());
         }
         let m = &self.music;
         if m.volume > 100
@@ -256,7 +241,7 @@ mod tests {
         assert_eq!(old.custom_theme, super::CustomTheme::default());
     }
     #[test]
-    fn custom_theme_and_ambience_are_validated() {
+    fn custom_theme_is_validated_and_old_ambience_is_dropped() {
         let ok: Preferences = serde_json::from_str(
             r##"{"skin":"custom","custom_theme":{"accent":"#112233","particle_speed":250},"ambience":{"rain":0,"fire":80}}"##,
         )
@@ -269,9 +254,7 @@ mod tests {
         let mut bad = ok.clone();
         bad.custom_theme.particle_speed = 10;
         assert!(bad.validate().is_err());
-        let mut bad = ok.clone();
-        bad.ambience.volume = 101;
-        assert!(bad.validate().is_err());
+        assert!(!serde_json::to_string(&ok).unwrap().contains("ambience"), "eski ambiyans kaydı geri yazılmaz");
         assert!(serde_json::from_str::<Preferences>(r#"{"custom_theme":{"evil":1}}"#).is_err());
         let mut bad = ok.clone();
         bad.music.repeat = "never".into();

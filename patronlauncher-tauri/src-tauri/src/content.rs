@@ -93,6 +93,29 @@ pub fn versions(kind: Kind, project: &str, mc: &str) -> Result<Vec<ContentVersio
         .collect())
 }
 
+/// Iris 1.16 öncesine çıkmadı; daha eski sürümlerde shader yalnızca OptiFine ile çalışır. Çalışmayacak
+/// bir shader hiç indirilmez.
+pub fn shaders_usable(root: &Path, profile: &Profile) -> Result<()> {
+    let mut parts = profile.version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let modern = parts.next() != Some(1) || parts.next().is_none_or(|minor| minor >= 16);
+    let optifine = || {
+        fs::read_dir(crate::profiles::dir(root, profile).join("mods"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                let name = e.file_name().to_string_lossy().to_lowercase();
+                name.contains("optifine") && name.ends_with(".jar")
+            })
+    };
+    ensure!(
+        modern || optifine(),
+        "Minecraft {} sürümünde shader desteklenmiyor. 1.16 ve sonrasında ya da OptiFine kurulu bir profilde kullanabilirsin.",
+        profile.version
+    );
+    Ok(())
+}
+
 fn world_ok(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 120
@@ -153,6 +176,9 @@ pub fn install(
     version: &str,
     world: Option<&str>,
 ) -> Result<String> {
+    if kind == Kind::Shader {
+        shaders_usable(root, profile)?;
+    }
     modrinth::id(version)?;
     let v: modrinth::Version = serde_json::from_value(modrinth::get(&format!("version/{version}"), &[])?)?;
     ensure!(v.project_id == project, "Sürüm bu projeye ait değil.");
@@ -377,6 +403,29 @@ pub fn remove(root: &Path, profile: &Profile, kind: Kind, filename: &str, world:
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shaders_need_iris_era_versions_or_optifine() {
+        let root = std::env::temp_dir().join(format!("patron-shader-{}", uuid::Uuid::new_v4()));
+        let mut p = Profile {
+            appearance: Default::default(),
+            kind: crate::model::ProfileKind::Custom,
+            id: uuid::Uuid::new_v4(),
+            name: "Shader".into(),
+            version: String::new(),
+            loader: crate::model::Loader::Fabric,
+            loader_version: None,
+        };
+        for (mc, ok) in [("1.8.9", false), ("1.14.4", false), ("1.16.5", true), ("1.21.11", true), ("26.3", true)] {
+            p.version = mc.into();
+            assert_eq!(shaders_usable(&root, &p).is_ok(), ok, "{mc}");
+        }
+        p.version = "1.8.9".into();
+        let mods = crate::profiles::dir(&root, &p).join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join("OptiFine_1.8.9_HD_U_M5.jar"), b"x").unwrap();
+        assert!(shaders_usable(&root, &p).is_ok());
+        fs::remove_dir_all(&root).unwrap();
+    }
     #[test]
     fn kinds_and_world_names_are_validated() {
         assert!(Kind::parse("mod").is_err());

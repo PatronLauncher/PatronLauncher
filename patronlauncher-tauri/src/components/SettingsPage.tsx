@@ -4,7 +4,6 @@ import type { Snapshot } from "../types/core";
 import type { Run } from "../backend";
 import type { Page } from "../navigation";
 import {
-  AmbienceControls,
   appearanceDefaults,
   CustomThemeEditor,
   SkinPicker,
@@ -492,14 +491,6 @@ export default function SettingsPage({
       title: t("Müzik çalar"),
       description: t("Launcher müziklerini ve sağ üstteki çaları yönet."),
       body: <MusicSettings />,
-    },
-    {
-      id: "ambience",
-      category: "general",
-      icon: "sparkle",
-      title: t("Ses ve ambiyans"),
-      description: t("Launcher açıkken yağmur, rüzgâr, kuş ve ateş sesleri çal."),
-      body: <AmbienceControls />,
     },
     {
       id: "motion",

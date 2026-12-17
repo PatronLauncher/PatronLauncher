@@ -122,8 +122,17 @@ public final class HostScreen189 extends Screen {
 		return (hasControlDown() ? Keys.MOD_CONTROL : 0) | (hasShiftDown() ? Keys.MOD_SHIFT : 0) | (hasAltDown() ? Keys.MOD_ALT : 0);
 	}
 
+	/** Ekranı açan tuş olayının zamanı: aynı olay ekrana da gelirse yok sayılır. */
+	private static long ignoredEvent = -1;
+
+	/** Şu an işlenen klavye olayı bir kısayolla ekran açtı. */
+	public static void ignoreCurrentKey() { ignoredEvent = Keyboard.getEventNanoseconds(); }
+
 	/** ESC'yi de çekirdek ekran işler (kapanmayan ana menüde yutar); vanilla kapatma yolu çağrılmaz. */
 	@Override protected void keyPressed(char c, int key) {
+		boolean opener = ignoredEvent != -1 && ignoredEvent == Keyboard.getEventNanoseconds();
+		ignoredEvent = -1;
+		if (opener) return;
 		screen.keyTyped(c, LwjglKeys.toSdl(key), key, mods());
 	}
 

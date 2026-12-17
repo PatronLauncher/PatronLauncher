@@ -23,11 +23,39 @@ class MusicModuleTest {
 		Platform.init(FakeGame.install(), screens, null, RecordingGfx.FONTS, Paths.get("build", "test-config"));
 		MusicModule music = new MusicModule();
 		ModuleManager.init(Arrays.<Module>asList(music));
+		music = ModuleManager.get(MusicModule.class);
 		music.setEnabled(true);
 		assertTrue(music.visible(true));
 		music.player.set(false);
 		assertFalse(music.visible(true));
 		assertTrue(Hooks.onKey(music.controlsKey.get()));
 		assertEquals("MusicOverlayScreen", screens.current().getClass().getSimpleName());
+	}
+
+	/** Modül (ekrandaki kutu) kapalıyken de J çalışır: tuş sessizce yok sayılınca oyuncu oynatıcıyı bozuk sanıyordu. */
+	@Test
+	void theKeyWorksWhileTheModuleIsOff() {
+		PcScreenTest.FakeScreens screens = new PcScreenTest.FakeScreens();
+		Platform.init(FakeGame.install(), screens, null, RecordingGfx.FONTS, Paths.get("build", "test-config"));
+		ModuleManager.init(Arrays.<Module>asList(new MusicModule()));
+		MusicModule music = ModuleManager.get(MusicModule.class);
+		music.setEnabled(false);
+		assertTrue(Hooks.onKey(music.controlsKey.get()));
+		assertEquals("MusicOverlayScreen", screens.current().getClass().getSimpleName());
+	}
+
+	@Test
+	void anUnassignedKeyOpensNothing() {
+		PcScreenTest.FakeScreens screens = new PcScreenTest.FakeScreens();
+		Platform.init(FakeGame.install(), screens, null, RecordingGfx.FONTS, Paths.get("build", "test-config"));
+		ModuleManager.init(Arrays.<Module>asList(new MusicModule()));
+		MusicModule music = ModuleManager.get(MusicModule.class);
+		int before = music.controlsKey.get();
+		music.controlsKey.set(com.patron.pclient.platform.Keys.UNKNOWN);
+		try {
+			assertFalse(Hooks.onKey(com.patron.pclient.platform.Keys.UNKNOWN));
+		} finally {
+			music.controlsKey.set(before);
+		}
 	}
 }

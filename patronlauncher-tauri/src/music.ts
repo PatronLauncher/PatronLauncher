@@ -1,5 +1,7 @@
 // Launcher içi müzik çalar. Parçalar uygulamaya gömülüdür; ilk çalışta blob adresine
 // alınır (tam ileri/geri sarma için) ve Web Audio çözümleyicisiyle görselleştirilir.
+import bubble from "./assets/music/bubble.opus";
+import land from "./assets/music/land.opus";
 import { msg } from "./i18n";
 
 export interface Track {
@@ -9,10 +11,13 @@ export interface Track {
   /** Kapak gradyanı için iki renk. */
   hue: [number, number];
 }
-// Lisanslı/telifsiz parçalar eklenene kadar liste boştur; çalar Spotify ile kullanılır.
-export const tracks: Track[] = [];
-/** Liste boşken arayüzün kapak ve başlık için kullandığı yer tutucu. */
-export const noTrack: Track = { id: "none", title: "", src: "", hue: [262, 330] };
+/** PatronLauncher'ın kendi parçaları. */
+export const tracks: Track[] = [
+  { id: "land", title: "Land", src: land, hue: [152, 190] },
+  { id: "bubble", title: "Bubble", src: bubble, hue: [208, 286] },
+];
+/** Müziğin kendiliğinden duraklatılma nedeni; hepsi kalkınca kaldığı yerden devam eder. */
+export type Suspend = "game" | "hidden";
 
 export interface MusicState {
   index: number;
@@ -40,8 +45,7 @@ class MusicEngine {
   private muted = false;
   shuffle = true;
   repeat: "all" | "one" = "all";
-  /** Oyun açılınca duraklatıldıysa, kapanınca kaldığı yerden devam eder. */
-  suspendedByGame = false;
+  private suspended = new Set<Suspend>();
   /** Kullanıcı müziği kendi eliyle başlattığında çağrılır (Spotify koruması bunu dinler). */
   onUserStart: (() => void) | null = null;
   private pendingGesture: ((e: Event) => void) | null = null;
@@ -195,7 +199,7 @@ class MusicEngine {
       this.set({ error: msg("Parça çalınamadı."), playing: false });
       return;
     }
-    this.suspendedByGame = false;
+    this.suspended.clear();
     this.set({ playing: true, error: "" });
     await this.ramp(1);
   }
@@ -278,15 +282,16 @@ class MusicEngine {
     }
   }
 
-  /** Oyun açılınca duraklat, kapanınca devam et. */
-  gameRunning(running: boolean) {
-    if (running && this.state.playing) {
-      this.suspendedByGame = true;
-      void this.pause();
-    } else if (!running && this.suspendedByGame) {
-      this.suspendedByGame = false;
-      void this.resume();
-    }
+  /** Çalıyorsa (ya da zaten bekletiliyorsa) bu neden kalkana kadar duraklatır. */
+  suspend(reason: Suspend) {
+    if (!this.state.playing && !this.suspended.size) return;
+    this.suspended.add(reason);
+    if (this.state.playing) void this.pause();
+  }
+
+  /** Nedeni kaldırır; müziğin artık devam etmesi gerekiyorsa true döner. */
+  release(reason: Suspend) {
+    return this.suspended.delete(reason) && !this.suspended.size;
   }
 
   stop() {

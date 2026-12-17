@@ -616,6 +616,9 @@ pub fn install_content(
     file_id: u32,
     world: Option<&str>,
 ) -> Result<String> {
+    if kind == content::Kind::Shader {
+        content::shaders_usable(root, p)?;
+    }
     let info = &get(&format!("mods/{project}"), &[])?["data"];
     ensure!(info["classId"] == class(kind_name)?, "Proje bu içerik türünde değil.");
     let name = info["name"].as_str().unwrap_or("Paket").to_string();

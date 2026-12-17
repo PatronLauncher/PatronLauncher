@@ -24,7 +24,18 @@ public final class PerformanceModules {
 		private static boolean on, hideStands;
 		private static double entitySq, blockSq, camX, camY, camZ;
 
+		/** Duvar arkası eleme ayarı; Sodium'un kendi elemesi olan sürümlerde yoktur (null). */
+		private static BoolSetting walls;
+
 		public FpsBoost() { super("fpsboost", Category.PERFORMANCE, "speed", false); }
+
+		/** Sodium'un olmadığı sürümler: duvarın arkasındaki varlıklar çizilmez. Modül kapalıyken de çalışır. */
+		public FpsBoost withWallCulling() {
+			walls = add(new BoolSetting("wallCulling", "setting.wallCulling", true));
+			return this;
+		}
+
+		public static boolean culling() { return walls != null && walls.on(); }
 
 		private void refreshLimits() {
 			double e = entityDistance.get(), b = blockEntityDistance.get();

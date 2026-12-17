@@ -17,6 +17,7 @@ public final class PClientCore {
 		ModuleManager.init(modules);
 		Nav.registerAll();
 		PClientConfig.load();
+		com.patron.pclient.bridge.Modrinth.sweep();
 		PClientConfig.installPresets();
 		// Arkadaş mesajları ve durumları: launcher açıksa anlık olaylar dinlenir (değilse sessizce bekler).
 		Social.start();

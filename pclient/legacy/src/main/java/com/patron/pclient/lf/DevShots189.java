@@ -62,13 +62,54 @@ public final class DevShots189 {
 		new Shot("12-servers", () -> HostScreen189.of(new PClientServersScreen(new PClientTitleScreen()))),
 		new Shot("13-server-add", () -> HostScreen189.of(PClientServerEditScreen.add(null, d -> {}))),
 		new Shot("14-vanilla-select-world", () -> new SelectWorldScreen(null)),
-		new Shot("15-vanilla-multiplayer", () -> new MultiplayerScreen(null)));
+		new Shot("15-vanilla-multiplayer", () -> new MultiplayerScreen(null)),
+		new Shot("16-modrinth-shaders", () -> modrinth("SHADER", null)),
+		new Shot("17-modrinth-resource", () -> modrinth("RESOURCE", null)),
+		new Shot("18-modrinth-installed", () -> modrinth("INSTALLED", null)),
+		new Shot("19-modrinth-detail", () -> modrinth(null, com.patron.pclient.bridge.Modrinth.installedHits().stream().findFirst().orElse(null))));
+
+	private static Screen modrinth(String tab, com.patron.pclient.bridge.Modrinth.Hit open) {
+		try {
+			if (tab != null) {
+				java.lang.reflect.Field f = com.patron.pclient.gui.PClientModrinthScreen.class.getDeclaredField("tab");
+				f.setAccessible(true);
+				for (Object t : f.getType().getEnumConstants()) if (t.toString().equals(tab)) f.set(null, t);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		return HostScreen189.of(open == null ? new com.patron.pclient.gui.PClientModrinthScreen(null) : new com.patron.pclient.gui.PClientModrinthScreen(null, open));
+	}
+
+	/** Gerçek indirme: bir kaynak paketi kurulur ve etkinleştirilir; shader indirmesi reddedilmeli. */
+	private static void modrinthInstall(MinecraftClient mc) {
+		com.patron.pclient.bridge.Modrinth.search(com.patron.pclient.bridge.Modrinth.Kind.SHADER, "", 0).thenCompose(p -> com.patron.pclient.bridge.Modrinth.install(
+			p.hits().isEmpty() ? com.patron.pclient.bridge.Modrinth.installedHits().get(0) : p.hits().get(0)))
+			.whenComplete((v, e) -> {
+				note("shader indirme: " + (e == null ? "İNDİ (hata)" : com.patron.pclient.bridge.Modrinth.error()));
+				com.patron.pclient.bridge.Modrinth.search(com.patron.pclient.bridge.Modrinth.Kind.RESOURCE, "pvp", 0).thenCompose(p -> com.patron.pclient.bridge.Modrinth.install(p.hits().get(0)))
+					.whenComplete((w, x) -> mc.submit(() -> {
+						com.patron.pclient.bridge.Modrinth.installedHits().forEach(h -> com.patron.pclient.bridge.Modrinth.toggleResource(com.patron.pclient.bridge.Modrinth.installedFile(h.id())));
+						note("paket kuruldu: " + (x == null ? com.patron.pclient.bridge.Modrinth.installedHits().size() : x));
+					}));
+			});
+	}
+
+	/** Etkin paketi kaldırır; dosyanın gerçekten silindiği yazılır. */
+	private static void modrinthRemove(MinecraftClient mc) {
+		for (com.patron.pclient.bridge.Modrinth.Hit h : com.patron.pclient.bridge.Modrinth.installedHits()) {
+			String file = com.patron.pclient.bridge.Modrinth.installedFile(h.id());
+			boolean active = com.patron.pclient.bridge.Modrinth.resourceActive(file);
+			com.patron.pclient.bridge.Modrinth.remove(h).whenComplete((v, e) -> note("kaldırma: etkin=" + active + " dosya duruyor="
+				+ new File(mc.runDirectory, "resourcepacks/" + file).exists() + " listede=" + com.patron.pclient.bridge.Modrinth.installedHits().size()));
+		}
+	}
 
 	private DevShots189() {}
 
 	public static boolean active() { return DIR != null; }
 
-	private static void shot(MinecraftClient mc, String name) {
+	static void shot(MinecraftClient mc, String name) {
 		//#if MC >= 1.12
 		//$ ScreenshotUtils.method_12154(new File(DIR), name + ".png", mc.width, mc.height, mc.getFramebuffer());
 		//#else
@@ -95,7 +136,7 @@ public final class DevShots189 {
 		if (t == 300) mc.scheduleStop();
 	}
 
-	private static void note(String line) {
+	static void note(String line) {
 		try {
 			java.nio.file.Files.write(java.nio.file.Paths.get(DIR, "notes.txt"), (System.currentTimeMillis() + " " + line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
@@ -112,6 +153,10 @@ public final class DevShots189 {
 			return;
 		}
 		mc.options.pauseOnLostFocus = false;
+		if (DevBench189.ON) {
+			DevBench189.tick(mc);
+			return;
+		}
 		if (tick < 0) {
 			if (!(mc.currentScreen instanceof HostScreen189)) return;
 			tick = 0;
@@ -131,6 +176,7 @@ public final class DevShots189 {
 		}
 		int w = phase - SHOTS.size() * 25;
 		if (w == 0) {
+			modrinthRemove(mc);
 			for (String id : new String[] { "fps", "cps", "ping", "clock", "coords", "keystrokes", "armor", "effects", "direction" }) {
 				com.patron.pclient.module.Module m = ModuleManager.byId(id);
 				if (m != null) m.setEnabled(true);
@@ -144,6 +190,8 @@ public final class DevShots189 {
 
 	/** Gerçek girdiyle deneme: alt çubuğa tıklar, sunucu formuna yazar, modeli döndürür ve kare süresini ölçer. */
 	private static void interact(MinecraftClient mc) {
+		if (tick == 1) note("açılışta paket klasörü: " + Arrays.toString(new File(mc.runDirectory, "resourcepacks").list()));
+		if (tick == 2) modrinthInstall(mc);
 		if (tick == 40) {
 			java.util.Set<String> opened = new java.util.LinkedHashSet<>();
 			Screen title = mc.currentScreen;

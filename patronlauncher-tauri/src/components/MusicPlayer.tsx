@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../i18n";
 import { useAppearance, type MusicPrefs } from "../appearance";
-import { formatTime, music, noTrack, tracks } from "../music";
+import { type Suspend, formatTime, music, tracks } from "../music";
 import { mediaGuard } from "../media";
 import Icon from "./Icon";
 import { Toggle } from "./Controls";
@@ -194,16 +194,7 @@ function LauncherTab() {
   const s = useMusic();
   const [m, set] = useMusicPrefs();
   const [list, setList] = useState(false);
-  const track = tracks[s.index] ?? noTrack;
-  if (!tracks.length)
-    return (
-      <div className="mp-body">
-        <div className="mp-meta">
-          <strong className="mp-title">{t("Launcher müzikleri yakında")}</strong>
-          <small>{t("Şimdilik Medya sekmesinden bilgisayarında çalan müziği yönetebilirsin.")}</small>
-        </div>
-      </div>
-    );
+  const track = tracks[s.index];
   return (
     <div className="mp-body">
       <div
@@ -430,6 +421,42 @@ function MediaTab({ visible }: { visible: boolean }) {
   );
 }
 
+type MusicSwitch = "widget" | "autoplay" | "pause_in_game" | "pause_on_media" | "pause_hidden" | "shuffle";
+/** Çaların içindeki ve Ayarlar'daki ortak müzik seçenekleri. */
+function MusicSwitches({ keys }: { keys: MusicSwitch[] }) {
+  const [m, set] = useMusicPrefs();
+  const text: Record<MusicSwitch, [string, string]> = {
+    widget: [t("Müzik çaları göster"), t("Sağ üstteki çalar penceresi. Başlık çubuğundaki nota simgesiyle de açılıp kapanır.")],
+    autoplay: [t("Açılışta müziği başlat"), t("Launcher açıldığında parçalar rastgele sırayla çalmaya başlar.")],
+    pause_in_game: [t("Oyun açıkken duraklat"), t("Minecraft başlayınca müzik yavaşça susar, oyun kapanınca kaldığı yerden devam eder.")],
+    pause_on_media: [t("Başka müzik çalarken sus"), t("Spotify gibi bir oynatıcı çalmaya başlayınca launcher müziği durur.")],
+    pause_hidden: [t("Arka plandayken duraklat"), t("Launcher küçültülünce ya da tepsiye inince müzik durur, geri dönünce devam eder.")],
+    shuffle: [t("Karışık çal"), t("Kapalıyken parçalar liste sırasıyla çalar.")],
+  };
+  return (
+    <>
+      {keys.map((key) => (
+        <label className="appearance-switch" key={key}>
+          <span>
+            {text[key][0]}
+            <small className="lbl">{text[key][1]}</small>
+          </span>
+          <Toggle role="switch" checked={m[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+        </label>
+      ))}
+    </>
+  );
+}
+
+/** Çalar penceresinin dişli simgesiyle açılan ayarları. */
+function PlayerOptions() {
+  return (
+    <div className="mp-body mp-options music-settings">
+      <MusicSwitches keys={["autoplay", "pause_in_game", "pause_on_media", "pause_hidden"]} />
+    </div>
+  );
+}
+
 type Offset = { x: number; y: number };
 const POS_KEY = "patron-music-offset";
 function readOffset(): Offset {
@@ -505,10 +532,11 @@ function useDrag() {
 export default function MusicPlayer({ running }: { running: boolean }) {
   const [m, set] = useMusicPrefs();
   const drag = useDrag();
+  const [options, setOptions] = useState(false);
   const place = { translate: `${drag.offset.x}px ${drag.offset.y}px` } as CSSProperties;
   const s = useMusic();
   const media = useMedia();
-  const track = tracks[s.index] ?? noTrack;
+  const track = tracks[s.index];
   const started = useRef(false);
   useEffect(() => {
     music.configure(m);
@@ -524,6 +552,30 @@ export default function MusicPlayer({ running }: { running: boolean }) {
     }, 900);
     return () => clearTimeout(id);
   }, []);
+  const release = (reason: Suspend) => {
+    if (music.release(reason)) void mediaGuard.startUnlessPlaying(() => void music.resume());
+  };
+  useEffect(() => mediaGuard.setYields(m.pause_on_media), [m.pause_on_media]);
+  // Pencere küçültülünce ya da tepsiye inince (isteğe bağlı) susar, dönünce devam eder.
+  useEffect(() => {
+    if (!isTauri() || !m.pause_hidden) return;
+    const win = getCurrentWindow();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      const away = (await win.isMinimized()) || !(await win.isVisible());
+      if (away) music.suspend("hidden");
+      else release("hidden");
+    };
+    const unlisten = win.onFocusChanged(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void check().catch(() => {}), 250);
+    });
+    return () => {
+      clearTimeout(timer);
+      release("hidden");
+      void unlisten.then((off) => off());
+    };
+  }, [m.pause_hidden]);
   useEffect(() => {
     mediaGuard.start();
     return () => mediaGuard.stop();
@@ -531,8 +583,8 @@ export default function MusicPlayer({ running }: { running: boolean }) {
   useEffect(() => {
     mediaGuard.setBlocked(running && m.pause_in_game);
     if (!m.pause_in_game) return;
-    if (running) music.gameRunning(true);
-    else if (music.suspendedByGame) void mediaGuard.startUnlessPlaying(() => music.gameRunning(false));
+    if (running) music.suspend("game");
+    else release("game");
   }, [running, m.pause_in_game]);
   useEffect(() => () => music.stop(), []);
   if (!m.widget) return <MusicNotice />;
@@ -611,7 +663,10 @@ export default function MusicPlayer({ running }: { running: boolean }) {
             role="tab"
             aria-selected={m.source === "launcher"}
             className={m.source === "launcher" ? "active" : ""}
-            onClick={() => set({ source: "launcher" })}
+            onClick={() => {
+              setOptions(false);
+              set({ source: "launcher" });
+            }}
           >
             <Icon name="music" /> {t("Launcher")}
           </button>
@@ -619,11 +674,23 @@ export default function MusicPlayer({ running }: { running: boolean }) {
             role="tab"
             aria-selected={m.source === "spotify"}
             className={m.source === "spotify" ? "active" : ""}
-            onClick={() => set({ source: "spotify" })}
+            onClick={() => {
+              setOptions(false);
+              set({ source: "spotify" });
+            }}
           >
             <Icon name="volume" /> {t("Medya")}
           </button>
         </div>
+        <button
+          className={"mp-icon " + (options ? "on" : "")}
+          aria-label={t("Müzik ayarları")}
+          title={t("Müzik ayarları")}
+          aria-expanded={options}
+          onClick={() => setOptions(!options)}
+        >
+          <Icon name="settings" />
+        </button>
         <button
           className="mp-icon"
           aria-label={t("Müzik çaları küçült")}
@@ -634,7 +701,7 @@ export default function MusicPlayer({ running }: { running: boolean }) {
         </button>
         {close}
       </header>
-      {m.source === "launcher" ? <LauncherTab /> : <MediaTab visible />}
+      {options ? <PlayerOptions /> : m.source === "launcher" ? <LauncherTab /> : <MediaTab visible />}
     </aside>
     </>
   );
@@ -665,27 +732,9 @@ export function MusicToggle() {
 /** Ayarlar › Genel içindeki müzik çalar seçenekleri. */
 export function MusicSettings() {
   const [m, set] = useMusicPrefs();
-  const rows: [keyof MusicPrefs, string, string][] = [
-    ["widget", t("Müzik çaları göster"), t("Sağ üstteki çalar penceresi. Başlık çubuğundaki nota simgesiyle de açılıp kapanır.")],
-    ["autoplay", t("Açılışta müziği başlat"), t("Launcher açıldığında parçalar rastgele sırayla çalmaya başlar.")],
-    ["pause_in_game", t("Oyun açıkken duraklat"), t("Minecraft başlayınca müzik yavaşça susar, oyun kapanınca kaldığı yerden devam eder.")],
-    ["shuffle", t("Karışık çal"), t("Kapalıyken parçalar liste sırasıyla çalar.")],
-  ];
   return (
     <section className="music-settings">
-      {rows.map(([key, label, hint]) => (
-        <label className="appearance-switch" key={key}>
-          <span>
-            {label}
-            <small className="lbl">{hint}</small>
-          </span>
-          <Toggle
-            role="switch"
-            checked={m[key] as boolean}
-            onChange={(e) => set({ [key]: e.target.checked })}
-          />
-        </label>
-      ))}
+      <MusicSwitches keys={["widget", "autoplay", "pause_in_game", "pause_on_media", "pause_hidden", "shuffle"]} />
       <Volume
         value={m.volume}
         muted={m.muted}

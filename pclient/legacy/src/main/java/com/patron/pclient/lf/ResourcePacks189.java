@@ -10,6 +10,12 @@ import java.util.List;
 final class ResourcePacks189 {
 	private ResourcePacks189() {}
 
+	/** Paket listesinin açık tuttuğu zip dosyasını kapatır; yoksa Windows dosyayı sildirmez. */
+	static void release(String name) {
+		for (ResourcePackLoader.Entry e : MinecraftClient.getInstance().getResourcePackLoader().getAvailableResourcePacks())
+			if (e.getName().equals(name)) e.close();
+	}
+
 	static void apply() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ResourcePackLoader loader = mc.getResourcePackLoader();

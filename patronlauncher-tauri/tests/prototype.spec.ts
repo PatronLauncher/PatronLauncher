@@ -1571,7 +1571,7 @@ test("discover nav uses the filled creeper icon", async ({ page }) => {
   await page.locator('[data-p="mods"] .nav-tile').screenshot({ path: "test-results/creeper-tile.png" });
 });
 
-test("custom theme applies CSS variables, persists and ambience plays procedurally", async ({ page }) => {
+test("custom theme applies CSS variables and persists", async ({ page }) => {
   await setup(page);
   await page.getByRole("button", { name: "Görünüm", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -1592,23 +1592,12 @@ test("custom theme applies CSS variables, persists and ambience plays procedural
   expect(saved.args.preferences.skin).toBe("custom");
   expect(saved.args.preferences.custom_theme).toMatchObject({ accent: "#123456", particle_speed: 200 });
   await page.screenshot({ path: "test-results/custom-theme.png" });
-  const play = dialog.locator(".ambience-play");
-  await play.scrollIntoViewIfNeeded();
-  await play.click();
-  await expect(play).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByRole("slider", { name: "Şömine ateşi" }).fill("70");
-  await page.screenshot({ path: "test-results/ambience.png" });
-  await play.click();
-  await expect(play).toHaveAttribute("aria-pressed", "false");
-  const last = await page.evaluate(() =>
-    (window as any).commands.filter((c: any) => c.command === "save_appearance").pop(),
-  );
-  expect(last.args.preferences.ambience.fire).toBe(70);
+  await expect(dialog.getByText("Ses ve ambiyans", { exact: false })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Patron Kırmızı", exact: true }).click();
   expect(await brand()).toBe("");
 });
 
-test("music player popup shows the empty launcher list, collapses, closes and controls the media player", async ({ page }) => {
+test("music player popup shows the launcher tracks and its settings, collapses, closes and controls the media player", async ({ page }) => {
   await setup(page, false, "tr", true);
   await page.evaluate(() => {
     const w = window as any, original = w.__TAURI_INTERNALS__.invoke;
@@ -1622,9 +1611,17 @@ test("music player popup shows the empty launcher list, collapses, closes and co
   const player = page.getByRole("complementary", { name: "Müzik çalar" });
   await expect(player).toBeVisible();
   await page.screenshot({ path: "test-results/music-player.png" });
-  // Lisanslı parçalar eklenene kadar launcher listesi boştur ve Medya sekmesine yönlendirir.
-  await expect(player.locator(".mp-title")).toHaveText("Launcher müzikleri yakında");
-  await expect(player.getByRole("button", { name: "Sonraki parça" })).toHaveCount(0);
+  await expect(player.locator(".mp-title")).toHaveText(/Land|Bubble/);
+  await player.getByRole("button", { name: "Çalma listesi" }).click();
+  await expect(player.locator(".mp-list li")).toHaveCount(2);
+  await player.getByRole("button", { name: "Müzik ayarları" }).click();
+  await page.screenshot({ path: "test-results/music-options.png" });
+  await player.getByRole("switch", { name: "Açılışta müziği başlat" }).click();
+  const music = await page.evaluate(() =>
+    (window as any).commands.filter((c: any) => c.command === "save_appearance").pop().args.preferences.music,
+  );
+  expect(music).toMatchObject({ autoplay: true, pause_on_media: true, pause_hidden: false });
+  await player.getByRole("button", { name: "Müzik ayarları" }).click();
   await player.getByRole("button", { name: "Müzik çaları küçült" }).click();
   await expect(player).toHaveClass(/compact/);
   await page.screenshot({ path: "test-results/music-compact.png" });

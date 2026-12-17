@@ -1,5 +1,5 @@
 /* Ana sayfa hero düzeni, OYUNA GİR retro efekti, sunucu paneli/tarayıcısı, maskot,
-   Creeper simgesi, tema önizlemeleri, özel tema ve ambiyans. En son yüklenir. */
+   Creeper simgesi, tema önizlemeleri, özel tema. En son yüklenir. */
 
 /* Hero: rozetler ve mod düğmeleri aynı ızgarada; üst üste binmez. */
 .home-main>.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"txt modes" "play play" "choice choice";column-gap:16px;row-gap:14px;align-items:start}
@@ -176,23 +176,8 @@ svg.i.i-fill .face{fill:#050806}
 :root[data-skin="custom"] .glow{opacity:var(--glow-opacity,.16)}
 :root[data-skin="custom"] .g2{display:block;opacity:calc(var(--glow-opacity,.16) * .7);background:radial-gradient(closest-side,var(--brand2),var(--clear));bottom:-25vh;left:10vw;top:auto;width:50vw;height:55vh}
 
-/* Ses ve ambiyans */
+/* Görünüm alt başlıkları */
 .appearance-sub{margin:10px 0 0;font-size:14px}
-.ambience-controls{display:grid;gap:12px}
-.ambience-head{display:flex;align-items:center;gap:12px}
-.ambience-play{min-width:120px;font-weight:800}
-.ambience-eq{display:flex;align-items:flex-end;gap:3px;height:22px}
-.ambience-eq i{width:4px;height:4px;border-radius:2px;background:var(--c);opacity:.5}
-.ambience-controls.playing .ambience-eq i{opacity:1;animation:eq .9s ease-in-out infinite alternate}
-.ambience-controls.playing .ambience-eq i:nth-child(2){animation-delay:-.3s}.ambience-controls.playing .ambience-eq i:nth-child(3){animation-delay:-.6s}.ambience-controls.playing .ambience-eq i:nth-child(4){animation-delay:-.15s}.ambience-controls.playing .ambience-eq i:nth-child(5){animation-delay:-.45s}
-@keyframes eq{0%{height:4px}100%{height:22px}}
-.ambience-layers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.ambience-layer{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--text) 3%,var(--clear));transition:border-color .2s,background .2s;opacity:.7}
-.ambience-layer.on{opacity:1;border-color:color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c) 8%,var(--clear))}
-.ambience-layer .ui-range{flex:1;min-width:0}
-.ambience-emoji{font-size:22px;line-height:1}
-.ambience-controls.playing .ambience-layer.on .ambience-emoji{animation:emoji-bob 2.4s ease-in-out infinite alternate}
-@keyframes emoji-bob{to{transform:translateY(-3px) rotate(-6deg)}}
 .spotify-soon{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:14px;opacity:.75}
 .spotify-soon b{display:flex;align-items:center;gap:6px;font-size:13px}
 .spotify-soon .bd{margin:0;padding:3px 7px}

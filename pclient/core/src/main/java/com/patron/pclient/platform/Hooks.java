@@ -57,8 +57,9 @@ public final class Hooks {
 	 * true: tuş tüketildi, oyuna gitmez.
 	 */
 	public static boolean onKey(int key) {
-		MusicModule music = ModuleManager.get(MusicModule.class);
-		if (music.isEnabled() && key == music.controlsKey.get()) {
+		if (key == Keys.UNKNOWN) return false;
+		// Modül yalnızca ekrandaki kutuyu açıp kapatır; oynatıcı tuşu her zaman çalışır.
+		if (key == ModuleManager.get(MusicModule.class).controlsKey.get()) {
 			Platform.screens().open(new MusicOverlayScreen());
 			return true;
 		}
@@ -122,6 +123,9 @@ public final class Hooks {
 
 	/** FPS artırıcı açık mı (kapalıyken karışım hiçbir şey okumadan çıkar). */
 	public static boolean fpsBoost() { return PerformanceModules.FpsBoost.active(); }
+
+	/** Duvar arkasındaki varlıklar atlansın mı (yalnızca Sodium'un olmadığı sürümlerde; modül kapalıyken de geçerli). */
+	public static boolean wallCulling() { return PerformanceModules.FpsBoost.culling(); }
 
 	/** Varlık çizilmesin mi (uzaklık kamera karesi). */
 	public static boolean skipEntity(boolean player, boolean armorStand, double distanceSq) {
