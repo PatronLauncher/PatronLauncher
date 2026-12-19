@@ -150,6 +150,8 @@ loom {
 			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
 			// -Pdevworld: ekran çekimlerini atlar, yalnızca dünya listesi ve oyun içi denetimler yapılır.
 			if (project.hasProperty('devworld')) vmArg "-Dpclient.devworld=true"
+			// -Pdevsite=<adres>: kozmetikler bu siteden sorulur (yerel site ya da sahte sunucu; geliştirme hesabı da sorulur).
+			if (project.hasProperty('devsite')) vmArg "-Dpclient.site=${project.property('devsite')}"
 			// Sodium 0.5+ geliştirme ortamının yeni LWJGL'ini reddeder.
 			if (project.hasProperty('sodium')) vmArg "-Dsodium.checks.issue2561=false"
 			// -Pdevwarm: launcher'ın hazır bekleyen (gizli) oyununu taklit eder; DevShots "SHOW" gönderip açılış işaretini dener.

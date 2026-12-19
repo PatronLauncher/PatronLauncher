@@ -1,7 +1,7 @@
 //! Arkadaşlar ve mesajlar. Launcher, PatronLauncher hesabına girişliyken sitenin anlık bağlantısını
 //! (WebSocket, 60 sn'lik biletle) açık tutar; gelen olayları arayüze (Tauri olayı) ve oyuna (PClient köprüsü,
 //! uzun sorgu) iletir. Yazmalar (mesaj, istek, gizlilik) sitenin REST uçlarına oturum anahtarıyla gider; oyun ve
-//! arayüz yalnızca `/api/social/*` yollarını kullanabilir.
+//! arayüz yalnızca `/api/social/*` yollarını ve oyuncunun kendi kozmetiklerini kullanabilir.
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::{
@@ -84,9 +84,21 @@ pub fn events_since(since: u64, wait: Duration) -> Value {
     json!({ "seq": q.seq, "connected": q.connected, "events": events })
 }
 
-/// Arayüz ve oyun için sitenin sosyal uçlarına aracı: yalnızca `/api/social/` altı, GET ya da POST.
+/// Oyunun, hesabın hangi karakterle oynadığını bildirdiği ve takılı kozmetikleri aldığı uç.
+const WEAR: &str = "/api/cosmetics/wear";
+/// Oyunun gardırobu: hesabın kozmetiklerini listeler, takar, çıkarır ve ücretsiz olanı alır.
+const WARDROBE: &str = "/api/cosmetics/me";
+/// Oyuncunun başlattığı ya da durdurduğu emote (aynı sunucudaki oyunculara iletilir).
+const EMOTE: &str = "/api/cosmetics/emote";
+
+fn allowed(path: &str) -> bool {
+    let route = path.split('?').next().unwrap_or(path);
+    (route.starts_with("/api/social/") || route == WEAR || route == WARDROBE || route == EMOTE) && !path.contains("..") && !path.contains('#') && path.len() <= 300
+}
+
+/// Arayüz ve oyun için sitenin sosyal uçlarına aracı: yalnızca `/api/social/` altı ve oyuncunun kendi kozmetikleri, GET ya da POST.
 pub fn api(method: &str, path: &str, body: Option<Value>) -> Result<Value> {
-    if !path.starts_with("/api/social/") || path.contains("..") || path.contains('#') || path.len() > 300 {
+    if !allowed(path) {
         bail!("Geçersiz istek yolu.");
     }
     if method != "GET" && method != "POST" {
@@ -264,6 +276,8 @@ mod tests {
         assert!(api("GET", "/api/account/export", None).is_err());
         assert!(api("GET", "/api/social/../account/export", None).is_err());
         assert!(api("DELETE", "/api/social/friends", None).is_err());
+        assert!(allowed("/api/social/friends") && allowed("/api/cosmetics/wear") && allowed("/api/cosmetics/me?lang=tr") && allowed("/api/cosmetics/emote"));
+        assert!(!allowed("/api/cosmetics/mex") && !allowed("/api/cosmetics/emotes") && !allowed("/api/admin/cosmetics") && !allowed("/api/cosmetics/me/../../admin"));
     }
 
     #[test]

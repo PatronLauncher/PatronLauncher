@@ -181,6 +181,7 @@ public final class Game121 implements Game {
 	}
 
 	@Override public String playerName() { return mc().getUser().getName(); }
+	@Override public java.util.UUID characterUuid() { return mc().player == null ? null : mc().player.getUUID(); }
 	//#if MC >= 1.19
 	@Override public java.util.UUID playerUuid() { return mc().getUser().getProfileId(); }
 	//#else
@@ -754,14 +755,14 @@ public final class Game121 implements Game {
 		List<int[]> out = new ArrayList<>();
 		if (nearbyTnt.isEmpty()) return out;
 		for (var tnt : nearbyTnt) {
-			float[] s = toScreen(tnt.getX(), tnt.getY() + 1.2, tnt.getZ());
-			if (s == null) continue;
+			int[] at = project(tnt.getX(), tnt.getY() + 1.2, tnt.getZ(), screenWidth, screenHeight);
+			if (at == null) continue;
 			//#if MC >= 1.17
 			int fuse = tnt.getFuse();
 			//#else
 			//$ int fuse = tnt.getLife(); // getFuse burada yalnızca başlangıç süresidir
 			//#endif
-			out.add(new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight), fuse });
+			out.add(new int[] { at[0], at[1], fuse });
 		}
 		return out;
 	}
@@ -805,10 +806,10 @@ public final class Game121 implements Game {
 	//#endif
 
 	/**
-	 * Dünya konumunun ekrandaki yeri (−1…1); kameranın arkasında ya da ekran dışındaysa null. Kameranın görüş × izdüşüm
+	 * Dünya konumunun ekrandaki yeri (arayüz pikseli); kameranın arkasında ya da ekran dışındaysa null. Kameranın görüş × izdüşüm
 	 * matrisi 26.3'teki Camera.getViewRotationProjectionMatrix karşılığıdır.
 	 */
-	private float[] toScreen(double x, double y, double z) {
+	@Override public int[] project(double x, double y, double z, int screenWidth, int screenHeight) {
 		var renderer = mc().gameRenderer;
 		var cam = renderer.getMainCamera();
 		if (!cam.isInitialized()) return null;
@@ -852,12 +853,7 @@ public final class Game121 implements Game {
 		if (pw <= 0.05f) return null;
 		float nx = px / pw, ny = py / pw;
 		if (Math.abs(nx) > 1.1f || Math.abs(ny) > 1.1f) return null;
-		return new float[] { nx, ny };
-	}
-
-	@Override public int[] project(double x, double y, double z, int screenWidth, int screenHeight) {
-		float[] s = toScreen(x, y, z);
-		return s == null ? null : new int[] { Math.round((s[0] + 1) / 2 * screenWidth), Math.round((1 - s[1]) / 2 * screenHeight) };
+		return new int[] { Math.round((nx + 1) / 2 * screenWidth), Math.round((1 - ny) / 2 * screenHeight) };
 	}
 
 	@Override public void actionBar(String text) {

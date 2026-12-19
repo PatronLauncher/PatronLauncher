@@ -17,5 +17,6 @@ public final class FakeTextures implements Textures {
 		BufferedImage img = (BufferedImage) prepared;
 		return of(img.getWidth(), img.getHeight());
 	}
+	@Override public Texture stream(String key, int[] argb, int w, int h) { return of(w, h); }
 	@Override public void release(Texture t) {}
 }

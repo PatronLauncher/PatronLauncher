@@ -29,6 +29,7 @@ public final class Textures189 implements Textures {
 			this.height = height;
 		}
 
+		public Identifier id() { return id; }
 		@Override public int width() { return width; }
 		@Override public int height() { return height; }
 	}
@@ -97,6 +98,20 @@ public final class Textures189 implements Textures {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	@Override public Texture stream(String key, int[] argb, int w, int h) {
+		Tex tex = dynamic.get(key);
+		Object live = tex == null || tex.width != w || tex.height != h ? null : mc().getTextureManager().getTexture(tex.id);
+		if (!(live instanceof NativeImageBackedTexture)) {
+			BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+			image.setRGB(0, 0, w, h, argb, 0, w);
+			return dynamic(key, image, false);
+		}
+		NativeImageBackedTexture texture = (NativeImageBackedTexture) live;
+		System.arraycopy(argb, 0, texture.getPixels(), 0, w * h);
+		texture.upload();
+		return tex;
 	}
 
 	@Override public void release(Texture t) {

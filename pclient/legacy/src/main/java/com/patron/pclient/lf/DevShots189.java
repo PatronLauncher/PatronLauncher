@@ -239,8 +239,87 @@ public final class DevShots189 {
 
 	private static int worldTick;
 
+	/** -Pdevsite=<adres>: yalnızca kozmetikler. Arkadan, önden, eğilirken, elytra ile (1.12.2), gece ve envanterde. */
+	private static void cosmetics(MinecraftClient mc, int w) {
+		com.patron.pclient.platform.Game game = com.patron.pclient.platform.Platform.game();
+		if (w == 60) {
+			mc.setScreen(null);
+			// Yaratıcıda envanter ekranı oyuncuyu göstermez.
+			mc.player.sendChatMessage("/gamemode 0");
+			mc.options.hudHidden = true;
+			game.setCameraView("back");
+			mc.player.sendChatMessage("/time set 6000");
+		}
+		if (w == 160) shot(mc, "70-cosmetics-back");
+		if (w == 162) game.setCameraView("front");
+		if (w == 175) shot(mc, "71-cosmetics-front");
+		if (w == 177) game.setCameraView("back");
+		if (w == 180 || w == 202) net.minecraft.client.option.KeyBinding.setKeyPressed(mc.options.sneakKey.getCode(), w == 180);
+		if (w == 200) shot(mc, "72-cosmetics-sneak");
+		//#if MC >= 1.9
+		//$ if (w == 205) mc.player.sendChatMessage("/replaceitem entity @p slot.armor.chest minecraft:elytra");
+		//$ if (w == 225) shot(mc, "73-cosmetics-elytra");
+		//$ if (w == 228) mc.player.sendChatMessage("/replaceitem entity @p slot.armor.chest minecraft:air");
+		//#endif
+		if (w == 230) mc.player.sendChatMessage("/time set 18000");
+		if (w == 232) game.setCameraView("front");
+		if (w == 270) shot(mc, "74-cosmetics-night");
+		if (w == 272) mc.setScreen(new net.minecraft.client.gui.screen.ingame.SurvivalInventoryScreen(mc.player));
+		if (w == 290) shot(mc, "75-cosmetics-inventory");
+		// Gardırop: market, denenen kozmetik, sonra oyunda çıkarılıp yeniden takma (dünyadaki karakterde hemen görünmeli).
+		if (w == 300) mc.setScreen(HostScreen189.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 370) shot(mc, "76-wardrobe");
+		if (w == 372) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.worn()) com.patron.pclient.cosmetics.Wardrobe.takeOff(e.id);
+		if (w == 390) shot(mc, "77-wardrobe-off");
+		if (w == 392) {
+			mc.setScreen(null);
+			game.setCameraView("back");
+		}
+		if (w == 404) shot(mc, "78-live-off");
+		if (w == 406) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		if (w == 418) shot(mc, "79-live-on");
+		// Emote'lar: arkadan ve önden dans, havada takla, selam, çark ve market.
+		if (w == 420) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("victory-dance")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 438) shot(mc, "80-emote-dance-back");
+		if (w == 440) game.setCameraView("front");
+		if (w == 449) shot(mc, "81-emote-dance-front");
+		if (w == 451) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("backflip")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 464) shot(mc, "82-emote-flip");
+		if (w == 498) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("friendly-wave")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 512) shot(mc, "83-emote-wave");
+		if (w == 568) shot(mc, "84-emote-over");
+		if (w == 570) mc.setScreen(HostScreen189.of(new com.patron.pclient.gui.EmoteWheelScreen()));
+		if (w == 598) shot(mc, "85-emote-wheel");
+		if (w == 600) mc.setScreen(HostScreen189.of(com.patron.pclient.gui.WardrobeScreen.emotes()));
+		if (w == 633) shot(mc, "86-emote-market");
+		// Pet: dururken arkadan, yürürken, koşarken, birinci kişide ve gardıropta.
+		if (w == 635) {
+			mc.setScreen(null);
+			game.setCameraView("back");
+			mc.player.sendChatMessage("/time set 6000");
+			for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) if (e.id.equals("ember-fox")) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		}
+		if (w == 685) shot(mc, "87-pet-idle");
+		if (w == 687 || w == 721) net.minecraft.client.option.KeyBinding.setKeyPressed(mc.options.forwardKey.getCode(), w == 687);
+		if (w == 703 || w == 721) net.minecraft.client.option.KeyBinding.setKeyPressed(mc.options.sprintKey.getCode(), w == 703);
+		if (w == 701) shot(mc, "88-pet-walk");
+		if (w == 719) shot(mc, "89-pet-run");
+		if (w == 731) {
+			game.setCameraView("first");
+			mc.player.increaseTransforms(760, -200);
+		}
+		if (w == 747) shot(mc, "90-pet-first-person");
+		if (w == 749) mc.setScreen(HostScreen189.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 799) shot(mc, "91-pet-wardrobe");
+		if (w == 805) mc.scheduleStop();
+	}
+
 	private static void inWorld(MinecraftClient mc) {
 		worldTick++;
+		if (System.getProperty("pclient.site") != null) {
+			cosmetics(mc, worldTick);
+			return;
+		}
 		if (worldTick == 120) {
 			mc.setScreen(null);
 		}

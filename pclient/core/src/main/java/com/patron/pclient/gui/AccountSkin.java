@@ -3,6 +3,7 @@ package com.patron.pclient.gui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.patron.pclient.bridge.Bridge;
+import com.patron.pclient.cosmetics.Pixels;
 import com.patron.pclient.platform.Async;
 import com.patron.pclient.platform.Platform;
 import com.patron.pclient.platform.Texture;
@@ -23,10 +24,13 @@ public final class AccountSkin {
 		public final Texture texture;
 		/** İnce kollu (Alex) model. */
 		public final boolean slim;
+		/** Gardırop vitrini için okunabilir kopya. */
+		public final Pixels pixels;
 
-		Skin(Texture texture, boolean slim) {
+		Skin(Texture texture, boolean slim, Pixels pixels) {
 			this.texture = texture;
 			this.slim = slim;
+			this.pixels = pixels;
 		}
 	}
 
@@ -67,7 +71,8 @@ public final class AccountSkin {
 			if (png == null || png.isJsonNull()) return null;
 			BufferedImage image = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(png.getAsString())));
 			if (image == null) throw new IOException("skin çözülemedi");
-			return new Object[] { Platform.textures().prepare(modern(image)), reply.has("slim") && reply.get("slim").getAsBoolean() };
+			BufferedImage modern = modern(image);
+			return new Object[] { Platform.textures().prepare(modern), reply.has("slim") && reply.get("slim").getAsBoolean(), new Pixels(modern) };
 		}).whenComplete((loaded, error) -> Platform.game().execute(() -> {
 			if (!wanted.equals(key)) return;
 			loading = false;
@@ -76,7 +81,7 @@ public final class AccountSkin {
 				retryAt = System.currentTimeMillis() + RETRY_MS;
 			} else if (loaded != null) {
 				Texture texture = Platform.textures().dynamic("account-skin", loaded[0], false);
-				if (texture != null) skin = new Skin(texture, (Boolean) loaded[1]);
+				if (texture != null) skin = new Skin(texture, (Boolean) loaded[1], (Pixels) loaded[2]);
 			}
 		}));
 	}

@@ -52,9 +52,11 @@ public class FakeGame implements Game {
 	public final Set<String> activePacks = new HashSet<>();
 	@Override public boolean toggleResourcePack(String id) { return true; }
 	@Override public String playerName() { return "Player"; }
-	public java.util.UUID uuid = new java.util.UUID(0, 1);
+	public java.util.UUID uuid = new java.util.UUID(0, 1), character;
+	public String server;
 
 	@Override public java.util.UUID playerUuid() { return uuid; }
+	@Override public java.util.UUID characterUuid() { return character; }
 	@Override public void textInput(boolean on) {}
 	@Override public void switchSession(String name, String uuid, String token, String xuid, boolean local, Runnable done) { done.run(); }
 	@Override public String worldKey() { return worldKey != null ? worldKey : inWorld ? "sp:test" : null; }
@@ -62,7 +64,7 @@ public class FakeGame implements Game {
 	@Override public double[] playerPos() { return inWorld ? new double[] { 0.5, 64, 0.5 } : null; }
 	@Override public int[] playerBlockPos() { return inWorld ? new int[] { 0, 64, 0 } : null; }
 	@Override public boolean isValidAddress(String address) { return addressesValid && address != null && !address.trim().isEmpty() && !address.contains(" "); }
-	@Override public String currentServer() { return null; }
+	@Override public String currentServer() { return server; }
 	@Override public void disconnect() { calls.add("disconnect"); }
 	@Override public void connect(String address, ScreenRef parent) { calls.add("connect " + address); }
 	@Override public void playChime(float pitch, float volume) { calls.add("chime"); }

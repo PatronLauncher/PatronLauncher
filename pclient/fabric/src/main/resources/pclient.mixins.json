@@ -5,6 +5,9 @@
 	"client": [
 		"CameraMixin",
 		"ChatComponentMixin",
+		"CosmeticMixins$Layer",
+		"CosmeticMixins$Skin",
+		"EmoteMixin",
 		"FramerateLimitTrackerMixin",
 		"GameRendererMixin",
 		"GuiMixin",
@@ -17,6 +20,7 @@
 		"MultiPlayerGameModeMixin",
 		"OverlayTextureAccessor",
 		"PacketDecoderMixin",
+		"PetMixin",
 		"RenderLimitMixins$BlockEntities",
 		"RenderLimitMixins$Entities",
 		"RenderLimitMixins$Hands",

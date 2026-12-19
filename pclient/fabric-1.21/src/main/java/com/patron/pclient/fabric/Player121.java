@@ -35,14 +35,12 @@ final class Player121 implements PlayerView {
 		//#endif
 	}
 
-	/** Süresiz etki bayrağı 1.19.4'te geldi. */
-	private static boolean infinite(MobEffectInstance e) {
-		//#if MC >= 1.19.4
-		return e.isInfiniteDuration();
-		//#else
-		//$ return false;
-		//#endif
-	}
+	//#if MC < 1.19.4
+	//$ /** Süresiz etki bayrağı 1.19.4'te geldi. */
+	//$ private static boolean infinite(MobEffectInstance e) { return false; }
+	//#elif MC < 1.20.5
+	//$ private static boolean infinite(MobEffectInstance e) { return e.isInfiniteDuration(); }
+	//#endif
 
 	@Override public double x() { return p.getX(); }
 	@Override public double y() { return p.getY(); }

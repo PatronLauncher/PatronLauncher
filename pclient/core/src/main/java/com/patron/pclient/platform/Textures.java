@@ -14,5 +14,8 @@ public interface Textures {
 	/** smooth false: pikseller keskin kalır (skin); true: küçültülünce yumuşatılır (kapak, simge). */
 	Texture dynamic(String key, Object prepared, boolean smooth);
 
+	/** Her karede değişen görüntü (ARGB, w×h): aynı anahtarın dokusu yerinde güncellenir. Ana iş parçacığında çağrılır. */
+	Texture stream(String key, int[] argb, int w, int h);
+
 	void release(Texture t);
 }

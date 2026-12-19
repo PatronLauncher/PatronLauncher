@@ -334,6 +334,10 @@ public final class DevShots {
 		}
 		if (worldAt < 0) worldAt = t;
 		int w = t - worldAt;
+		if (System.getProperty("pclient.site") != null) {
+			cosmetics(mc, w);
+			return;
+		}
 		if (w == 20) {
 			for (String id : List.of("minimap", "direction", "target", "items", "crosshair", "playtime", "waypoints", "combo",
 				"light", "rotation", "worldtime", "players", "helditem", "session", "tnttimer", "durawarn", "lowhealth", "tabping", "chatplus",
@@ -437,6 +441,94 @@ public final class DevShots {
 		var server = mc.getSingleplayerServer();
 		if (server == null) return;
 		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), full));
+	}
+
+	/** -Pdevsite=<adres>: yalnızca kozmetikler. Arkadan, önden, eğilirken, elytra ile, gece ve envanterde. */
+	private static void cosmetics(Minecraft mc, int w) {
+		var game = com.patron.pclient.platform.Platform.game();
+		if (w == 10) {
+			//#if MC >= 26.2
+			if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			//#else
+			//$ mc.options.hideGui = true;
+			//#endif
+			game.setCameraView("back");
+			command(mc, "time set noon");
+			ModuleManager.byId("chunkborders").setEnabled(false);
+		}
+		if (w == 100) Screenshot.grab(new File(DIR), "70-cosmetics-back.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 70-cosmetics-back"));
+		if (w == 102) game.setCameraView("front");
+		if (w == 115) Screenshot.grab(new File(DIR), "71-cosmetics-front.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 71-cosmetics-front"));
+		if (w == 117) game.setCameraView("back");
+		if (w >= 120 && w < 142) mc.options.keyShift.setDown(true);
+		if (w == 142) mc.options.keyShift.setDown(false);
+		if (w == 140) Screenshot.grab(new File(DIR), "72-cosmetics-sneak.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 72-cosmetics-sneak"));
+		if (w == 145) chest(mc, net.minecraft.world.item.Items.ELYTRA);
+		if (w == 165) Screenshot.grab(new File(DIR), "73-cosmetics-elytra.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 73-cosmetics-elytra"));
+		if (w == 170) {
+			chest(mc, net.minecraft.world.item.Items.AIR);
+			command(mc, "time set midnight");
+			game.setCameraView("front");
+		}
+		if (w == 210) Screenshot.grab(new File(DIR), "74-cosmetics-night.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 74-cosmetics-night"));
+		if (w == 212) mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+		if (w == 225) Screenshot.grab(new File(DIR), "75-cosmetics-inventory.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 75-cosmetics-inventory"));
+		// Gardırop: market, denenen kozmetik, sonra oyunda çıkarılıp yeniden takma (dünyadaki karakterde hemen görünmeli).
+		if (w == 230) mc.gui.setScreen(HostScreen.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 300) Screenshot.grab(new File(DIR), "76-wardrobe.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 76-wardrobe"));
+		if (w == 302) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.worn()) com.patron.pclient.cosmetics.Wardrobe.takeOff(e.id);
+		if (w == 320) Screenshot.grab(new File(DIR), "77-wardrobe-off.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 77-wardrobe-off"));
+		if (w == 322) {
+			mc.gui.setScreen(null);
+			game.setCameraView("back");
+		}
+		if (w == 334) Screenshot.grab(new File(DIR), "78-live-off.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 78-live-off"));
+		if (w == 336) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		if (w == 348) Screenshot.grab(new File(DIR), "79-live-on.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 79-live-on"));
+		// Emote'lar: arkadan ve önden dans, havada takla, selam, çark ve market.
+		if (w == 350) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("victory-dance")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 368) Screenshot.grab(new File(DIR), "80-emote-dance-back.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 80-emote-dance-back"));
+		if (w == 370) game.setCameraView("front");
+		if (w == 379) Screenshot.grab(new File(DIR), "81-emote-dance-front.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 81-emote-dance-front"));
+		if (w == 381) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("backflip")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 394) Screenshot.grab(new File(DIR), "82-emote-flip.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 82-emote-flip"));
+		if (w == 428) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("friendly-wave")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 442) Screenshot.grab(new File(DIR), "83-emote-wave.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 83-emote-wave"));
+		if (w == 498) Screenshot.grab(new File(DIR), "84-emote-over.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 84-emote-over"));
+		if (w == 500) mc.gui.setScreen(HostScreen.of(new com.patron.pclient.gui.EmoteWheelScreen()));
+		if (w == 528) Screenshot.grab(new File(DIR), "85-emote-wheel.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 85-emote-wheel"));
+		if (w == 530) mc.gui.setScreen(HostScreen.of(com.patron.pclient.gui.WardrobeScreen.emotes()));
+		if (w == 563) Screenshot.grab(new File(DIR), "86-emote-market.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 86-emote-market"));
+		// Pet: dururken arkadan, yürürken, koşarken, birinci kişide ve gardıropta.
+		if (w == 565) {
+			mc.gui.setScreen(null);
+			game.setCameraView("back");
+			command(mc, "time set noon");
+			for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) if (e.id.equals("ember-fox")) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		}
+		if (w == 615) Screenshot.grab(new File(DIR), "87-pet-idle.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 87-pet-idle"));
+		if (w >= 617 && w < 651) mc.options.keyUp.setDown(true);
+		if (w >= 633 && w < 651) mc.options.keySprint.setDown(true);
+		if (w == 651) {
+			mc.options.keyUp.setDown(false);
+			mc.options.keySprint.setDown(false);
+		}
+		if (w == 631) Screenshot.grab(new File(DIR), "88-pet-walk.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 88-pet-walk"));
+		if (w == 649) Screenshot.grab(new File(DIR), "89-pet-run.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 89-pet-run"));
+		if (w == 661) {
+			game.setCameraView("first");
+			mc.player.turn(760, 200);
+		}
+		if (w == 677) Screenshot.grab(new File(DIR), "90-pet-first-person.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 90-pet-first-person"));
+		if (w == 679) mc.gui.setScreen(HostScreen.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 729) Screenshot.grab(new File(DIR), "91-pet-wardrobe.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> PClientFabric.LOG.info("devshot 91-pet-wardrobe"));
+		if (w == 735) mc.stop();
+	}
+
+	private static void chest(Minecraft mc, net.minecraft.world.item.Item item) {
+		var server = mc.getSingleplayerServer();
+		if (server != null) server.execute(() -> server.getPlayerList().getPlayers().get(0)
+			.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(item)));
 	}
 
 	private static int worldAt = -1;

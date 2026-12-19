@@ -163,7 +163,10 @@ public final class Gfx189 implements Gfx {
 		GlStateManager.enableBlend();
 		GlStateManager.blendFuncSeparate(770, 771, 1, 0);
 		GlStateManager.color(1f, 1f, 1f, 1f);
+		// Alfa eşiği çok saydam pikselleri atar: ışıkların kenarı kesik görünürdü.
+		GlStateManager.disableAlphaTest();
 		DrawableHelper.drawTexture(x, y, u, v, regionW, regionH, w, h, (float) texW, (float) texH);
+		GlStateManager.enableAlphaTest();
 	}
 
 	@Override public void item(Object stack, int x, int y) {

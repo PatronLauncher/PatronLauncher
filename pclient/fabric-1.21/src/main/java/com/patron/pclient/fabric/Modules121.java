@@ -79,7 +79,7 @@ public final class Modules121 {
 		// Geliştirme aşamasındakiler
 		out.add(new SoonModule("schematics", "house", true));
 		out.add(new SoonModule("replay", "rewind", false));
-		out.add(new SoonModule("cosmetics", "shirt", false));
+		out.add(new com.patron.pclient.modules.CosmeticsModule());
 		return out;
 	}
 }

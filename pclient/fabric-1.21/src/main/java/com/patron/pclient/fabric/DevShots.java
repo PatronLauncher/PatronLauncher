@@ -416,6 +416,10 @@ public final class DevShots {
 		}
 		if (worldAt < 0) worldAt = t;
 		int w = t - worldAt;
+		if (System.getProperty("pclient.site") != null) {
+			cosmetics(mc, w);
+			return;
+		}
 		if (w == 20) {
 			for (String id : List.of("minimap", "direction", "target", "items", "crosshair", "playtime", "waypoints", "combo",
 				"light", "rotation", "worldtime", "players", "helditem", "session", "tnttimer", "durawarn", "lowhealth", "tabping", "chatplus",
@@ -566,6 +570,99 @@ public final class DevShots {
 		//#else
 		//$ server.execute(() -> server.getCommands().performCommand(server.createCommandSourceStack().withSuppressedOutput(), "/" + full));
 		//#endif
+	}
+
+	/** -Pdevsite=<adres>: yalnızca kozmetikler. Arkadan, önden, eğilirken, elytra ile, gece ve envanterde. */
+	private static void cosmetics(Minecraft mc, int w) {
+		var game = com.patron.pclient.platform.Platform.game();
+		if (w == 10) {
+			mc.options.hideGui = true;
+			game.setCameraView("back");
+			command(mc, "time set noon");
+			ModuleManager.byId("chunkborders").setEnabled(false);
+		}
+		if (w == 100) grab("70-cosmetics-back.png", msg -> PClientFabric.LOG.info("devshot 70-cosmetics-back"));
+		if (w == 102) game.setCameraView("front");
+		if (w == 115) grab("71-cosmetics-front.png", msg -> PClientFabric.LOG.info("devshot 71-cosmetics-front"));
+		if (w == 117) game.setCameraView("back");
+		//#if MC >= 1.15
+		if (w >= 120 && w < 142) mc.options.keyShift.setDown(true);
+		if (w == 142) mc.options.keyShift.setDown(false);
+		//#else
+		//$ if (w == 120 || w == 142) net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.left.shift"), w == 120);
+		//#endif
+		if (w == 140) grab("72-cosmetics-sneak.png", msg -> PClientFabric.LOG.info("devshot 72-cosmetics-sneak"));
+		if (w == 145) chest(mc, net.minecraft.world.item.Items.ELYTRA);
+		if (w == 165) grab("73-cosmetics-elytra.png", msg -> PClientFabric.LOG.info("devshot 73-cosmetics-elytra"));
+		if (w == 170) {
+			chest(mc, net.minecraft.world.item.Items.AIR);
+			command(mc, "time set midnight");
+			game.setCameraView("front");
+		}
+		if (w == 210) grab("74-cosmetics-night.png", msg -> PClientFabric.LOG.info("devshot 74-cosmetics-night"));
+		if (w == 212) mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+		if (w == 225) grab("75-cosmetics-inventory.png", msg -> PClientFabric.LOG.info("devshot 75-cosmetics-inventory"));
+		// Gardırop: market, denenen kozmetik, sonra oyunda çıkarılıp yeniden takma (dünyadaki karakterde hemen görünmeli).
+		if (w == 230) mc.setScreen(HostScreen.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 300) grab("76-wardrobe.png", msg -> PClientFabric.LOG.info("devshot 76-wardrobe"));
+		if (w == 302) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.worn()) com.patron.pclient.cosmetics.Wardrobe.takeOff(e.id);
+		if (w == 320) grab("77-wardrobe-off.png", msg -> PClientFabric.LOG.info("devshot 77-wardrobe-off"));
+		if (w == 322) {
+			mc.setScreen(null);
+			game.setCameraView("back");
+		}
+		if (w == 334) grab("78-live-off.png", msg -> PClientFabric.LOG.info("devshot 78-live-off"));
+		if (w == 336) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		if (w == 348) grab("79-live-on.png", msg -> PClientFabric.LOG.info("devshot 79-live-on"));
+		// Emote'lar: arkadan ve önden dans, havada takla, selam, çark ve market.
+		if (w == 350) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("victory-dance")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 368) grab("80-emote-dance-back.png", msg -> PClientFabric.LOG.info("devshot 80-emote-dance-back"));
+		if (w == 370) game.setCameraView("front");
+		if (w == 379) grab("81-emote-dance-front.png", msg -> PClientFabric.LOG.info("devshot 81-emote-dance-front"));
+		if (w == 381) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("backflip")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 394) grab("82-emote-flip.png", msg -> PClientFabric.LOG.info("devshot 82-emote-flip"));
+		if (w == 428) for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.emotes()) if (e.id.equals("friendly-wave")) com.patron.pclient.cosmetics.Emotes.play(e);
+		if (w == 442) grab("83-emote-wave.png", msg -> PClientFabric.LOG.info("devshot 83-emote-wave"));
+		if (w == 498) grab("84-emote-over.png", msg -> PClientFabric.LOG.info("devshot 84-emote-over"));
+		if (w == 500) mc.setScreen(HostScreen.of(new com.patron.pclient.gui.EmoteWheelScreen()));
+		if (w == 528) grab("85-emote-wheel.png", msg -> PClientFabric.LOG.info("devshot 85-emote-wheel"));
+		if (w == 530) mc.setScreen(HostScreen.of(com.patron.pclient.gui.WardrobeScreen.emotes()));
+		if (w == 563) grab("86-emote-market.png", msg -> PClientFabric.LOG.info("devshot 86-emote-market"));
+		// Pet: dururken arkadan, yürürken, koşarken, birinci kişide ve gardıropta.
+		if (w == 565) {
+			mc.setScreen(null);
+			game.setCameraView("back");
+			command(mc, "time set noon");
+			for (com.patron.pclient.cosmetics.Wardrobe.Entry e : com.patron.pclient.cosmetics.Wardrobe.entries()) if (e.id.equals("ember-fox")) com.patron.pclient.cosmetics.Wardrobe.wear(e.id);
+		}
+		if (w == 615) grab("87-pet-idle.png", msg -> PClientFabric.LOG.info("devshot 87-pet-idle"));
+		//#if MC >= 1.15
+		if (w >= 617 && w < 651) mc.options.keyUp.setDown(true);
+		if (w >= 633 && w < 651) mc.options.keySprint.setDown(true);
+		if (w == 651) {
+			mc.options.keyUp.setDown(false);
+			mc.options.keySprint.setDown(false);
+		}
+		//#else
+		//$ if (w == 617 || w == 651) net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.w"), w == 617);
+		//$ if (w == 633 || w == 651) net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.left.control"), w == 633);
+		//#endif
+		if (w == 631) grab("88-pet-walk.png", msg -> PClientFabric.LOG.info("devshot 88-pet-walk"));
+		if (w == 649) grab("89-pet-run.png", msg -> PClientFabric.LOG.info("devshot 89-pet-run"));
+		if (w == 661) {
+			game.setCameraView("first");
+			mc.player.turn(760, 200);
+		}
+		if (w == 677) grab("90-pet-first-person.png", msg -> PClientFabric.LOG.info("devshot 90-pet-first-person"));
+		if (w == 679) mc.setScreen(HostScreen.of(new com.patron.pclient.gui.WardrobeScreen(null)));
+		if (w == 729) grab("91-pet-wardrobe.png", msg -> PClientFabric.LOG.info("devshot 91-pet-wardrobe"));
+		if (w == 735) mc.stop();
+	}
+
+	private static void chest(Minecraft mc, net.minecraft.world.item.Item item) {
+		var server = mc.getSingleplayerServer();
+		if (server != null) server.execute(() -> server.getPlayerList().getPlayers().get(0)
+			.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(item)));
 	}
 
 	private static int worldAt = -1;

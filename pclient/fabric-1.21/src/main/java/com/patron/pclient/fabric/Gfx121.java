@@ -143,7 +143,11 @@ public final class Gfx121 implements Gfx {
 		//#else
 		//$ // 1.21.2 öncesi doku hemen çizilir, dolgular toplu: sıra bozulmasın diye bekleyenler önce gönderilir.
 		//$ g.flush();
+		//$ // 1.20'de blit karıştırmayı açmaz: yarı saydam dokular (ışıklar) düz renk çıkardı.
+		//$ com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+		//$ com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
 		//$ g.blit(id, x, y, w, h, u, v, regionW, regionH, texW, texH);
+		//$ com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 		//#endif
 	}
 

@@ -8,7 +8,7 @@ package com.patron.pclient.platform;
 public final class Keys {
 	/** Atanmamış tuş (oyunun UNKNOWN değeri; SDL_SCANCODE_UNKNOWN). */
 	public static final int UNKNOWN = 0;
-	public static final int A = 4, C = 6, J = 13, K = 14, N = 17, R = 21, T = 23, U = 24, V = 25, X = 27, Y = 28, Z = 29;
+	public static final int A = 4, B = 5, C = 6, J = 13, K = 14, N = 17, R = 21, T = 23, U = 24, V = 25, X = 27, Y = 28, Z = 29;
 	public static final int ENTER = 40, ESCAPE = 41, BACKSPACE = 42, TAB = 43, SPACE = 44;
 	public static final int F1 = 58, F12 = 69;
 	public static final int INSERT = 73, HOME = 74, PAGE_UP = 75, DELETE = 76, END = 77, PAGE_DOWN = 78;

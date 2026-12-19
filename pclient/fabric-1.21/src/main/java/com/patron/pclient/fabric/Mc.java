@@ -97,10 +97,12 @@ public final class Mc {
 	//$ }
 	//#endif
 
-	/** ARGB ↔ ABGR. */
-	static int swapRedBlue(int c) {
-		return (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16);
-	}
+	//#if MC < 1.21.2
+	//$ /** ARGB ↔ ABGR. */
+	//$ static int swapRedBlue(int c) {
+	//$ 	return (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16);
+	//$ }
+	//#endif
 
 	//#if MC < 1.15
 	//$ /** Pencerenin bulunduğu ekranın yenileme hızı (1.15 öncesi Window bunu vermez). */
@@ -111,14 +113,13 @@ public final class Mc {
 	//$ }
 	//#endif
 
-	/** Oyunun ağ protokol sürümü (sunucu uyumluluğu için). */
-	public static int protocolVersion() {
-		//#if MC >= 1.15
-		return net.minecraft.SharedConstants.getProtocolVersion();
-		//#else
-		//$ return net.minecraft.SharedConstants.getCurrentVersion().getProtocolVersion();
-		//#endif
-	}
+	//#if MC < 1.15
+	//$ /** Oyunun ağ protokol sürümü (sunucu uyumluluğu için). */
+	//$ public static int protocolVersion() { return net.minecraft.SharedConstants.getCurrentVersion().getProtocolVersion(); }
+	//#elif MC < 1.20.5
+	//$ /** Oyunun ağ protokol sürümü (sunucu uyumluluğu için). */
+	//$ public static int protocolVersion() { return net.minecraft.SharedConstants.getProtocolVersion(); }
+	//#endif
 
 	/** Metin rengi: 1.17'den beri Style.withColor sayı alır, öncesinde TextColor. */
 	//#if MC >= 1.17

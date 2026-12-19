@@ -14,6 +14,9 @@
 //#endif
 		"CameraMixin",
 		"ChatComponentMixin",
+		"CosmeticMixins$Layer",
+		"CosmeticMixins$Skin",
+		"EmoteMixin",
 //#if MC >= 1.21.2
 		"FramerateLimitTrackerMixin",
 //#else
@@ -49,6 +52,7 @@
 		"PacketDecoderMixin",
 //#endif
 		"PauseScreenAccessor",
+		"PetMixin",
 		"RenderLimitMixins$BlockEntities",
 		"RenderLimitMixins$Entities",
 		"RenderLimitMixins$Hands",

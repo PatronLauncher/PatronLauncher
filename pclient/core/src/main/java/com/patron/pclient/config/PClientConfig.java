@@ -13,6 +13,7 @@ import com.patron.pclient.module.HudModule;
 import com.patron.pclient.module.Module;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.module.setting.Setting;
+import com.patron.pclient.modules.CosmeticsModule;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -284,7 +285,8 @@ public final class PClientConfig {
 			for (Module m : ModuleManager.all()) {
 				if (!m.isAvailable()) continue;
 				JsonObject o = new JsonObject();
-				o.addProperty("enabled", preset.modules().contains(m.id));
+				// Kozmetikler oynanış tarzına bağlı değildir, her profilde görünür.
+				o.addProperty("enabled", preset.modules().contains(m.id) || m instanceof CosmeticsModule);
 				modules.add(m.id, o);
 			}
 			JsonObject root = new JsonObject();

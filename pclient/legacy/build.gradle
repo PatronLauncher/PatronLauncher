@@ -65,6 +65,8 @@ loom {
 				programArgs '--width', project.hasProperty('devbench') ? '1920' : '1280', '--height', project.hasProperty('devbench') ? '1080' : '720'
 				// -Pdevwarm: launcher'ın hazır bekleyen (gizli) oyununu taklit eder; DevShots189 "SHOW" gönderir.
 				if (project.hasProperty('devwarm')) vmArg "-Dpclient.warm=true"
+				// -Pdevsite=<adres>: kozmetikler bu siteden sorulur (yerel site ya da sahte sunucu).
+				if (project.hasProperty('devsite')) vmArg "-Dpclient.site=${project.property('devsite')}"
 				// -Pdevbench: J tuşunu dener ve HUD'un kare süresini ölçer (DevBench189).
 				if (project.hasProperty('devbench')) vmArgs '-Dpclient.devbench=true', '-Xms4G', '-Xmx4G', '-XX:+UnlockExperimentalVMOptions', '-XX:+UseG1GC',
 					'-XX:G1NewSizePercent=20', '-XX:G1ReservePercent=20', '-XX:MaxGCPauseMillis=50', '-XX:G1HeapRegionSize=32M'

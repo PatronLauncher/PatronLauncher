@@ -1,12 +1,14 @@
 package com.patron.pclient.platform;
 
 import com.patron.pclient.config.PClientConfig;
+import com.patron.pclient.gui.EmoteWheelScreen;
 import com.patron.pclient.gui.MusicOverlayScreen;
 import com.patron.pclient.gui.PClientFriendsScreen;
 import com.patron.pclient.gui.PClientHomeScreen;
 import com.patron.pclient.module.ModuleManager;
 import com.patron.pclient.modules.MusicModule;
 import com.patron.pclient.modules.CameraModules;
+import com.patron.pclient.modules.CosmeticsModule;
 import com.patron.pclient.modules.FullbrightModule;
 import com.patron.pclient.modules.PerformanceModules;
 import com.patron.pclient.modules.VisualModules;
@@ -53,7 +55,7 @@ public final class Hooks {
 	}
 
 	/**
-	 * Oyundayken (ekran yok, oyuncu var) basılan tuş: müzik kontrolleri, arkadaşlar ya da PClient menüsü açılır.
+	 * Oyundayken (ekran yok, oyuncu var) basılan tuş: müzik kontrolleri, emote çarkı, arkadaşlar ya da PClient menüsü açılır.
 	 * true: tuş tüketildi, oyuna gitmez.
 	 */
 	public static boolean onKey(int key) {
@@ -61,6 +63,10 @@ public final class Hooks {
 		// Modül yalnızca ekrandaki kutuyu açıp kapatır; oynatıcı tuşu her zaman çalışır.
 		if (key == ModuleManager.get(MusicModule.class).controlsKey.get()) {
 			Platform.screens().open(new MusicOverlayScreen());
+			return true;
+		}
+		if (CosmeticsModule.opensWheel(key)) {
+			Platform.screens().open(new EmoteWheelScreen());
 			return true;
 		}
 		if (key == PClientConfig.get().friendsKey) {

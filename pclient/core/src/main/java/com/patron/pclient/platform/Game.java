@@ -57,6 +57,9 @@ public interface Game {
 
 	java.util.UUID playerUuid();
 
+	/** Dünyadaki karakterin UUID'si, sunucunun gördüğü haliyle (çevrimdışı sunucularda hesabınkinden farklıdır); dünyada değilken null. */
+	java.util.UUID characterUuid();
+
 	/** Metin kutusu odağı değişti: bazı sürümler (26.x/SDL) karakter girişini açıkça açıp kapatmayı ister. */
 	void textInput(boolean on);
 

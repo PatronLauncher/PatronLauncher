@@ -47,6 +47,7 @@ public final class DefaultLayout {
 		ON.add("zoom");
 		ON.add("waypoints");
 		ON.add("pclientbadge");
+		ON.add("cosmetics");
 	}
 
 	private DefaultLayout() {}

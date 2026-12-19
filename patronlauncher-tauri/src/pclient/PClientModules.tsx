@@ -77,8 +77,8 @@ const modules: [string, Category, Glyph, boolean][] = [
   ["Hide Notifications", "tools", "eyeOff", true],
   ["Own Nametag", "tools", "eye", true],
   ["Replay", "tools", "rewind", false],
-  ["Capes", "cosmetic", "shirt", false],
-  ["Emotes", "cosmetic", "smile", false],
+  ["Cosmetics", "cosmetic", "shirt", true],
+  ["Emotes", "cosmetic", "smile", true],
 ];
 export default function PClientModules() {
   const [category, setCategory] = useState<Category | "all">("all"),

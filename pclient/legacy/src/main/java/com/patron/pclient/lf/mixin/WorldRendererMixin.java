@@ -25,6 +25,12 @@ public abstract class WorldRendererMixin {
 		com.patron.pclient.lf.Cull189.end();
 	}
 
+	/** Oyuncuların petleri: ışık haritası kapanmadan önce. */
+	@org.spongepowered.asm.mixin.injection.Inject(method = "renderEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;disableLightmap()V"))
+	private void pclient$pets(net.minecraft.entity.Entity camera, net.minecraft.client.render.CameraView view, float tickDelta, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		com.patron.pclient.lf.Pets189.draw(camera, tickDelta);
+	}
+
 	//#if MC >= 1.12
 	//$ @ModifyArg(method = "drawBlockOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;method_12304(F)V"))
 	//$ private float pclient$width(float width) {

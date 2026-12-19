@@ -2,6 +2,8 @@ package com.patron.pclient.bridge;
 
 import com.patron.pclient.util.Lists;
 import com.patron.pclient.util.Strings;
+import com.patron.pclient.cosmetics.Cosmetics;
+import com.patron.pclient.cosmetics.Wardrobe;
 import com.patron.pclient.platform.Async;
 import com.patron.pclient.platform.Http;
 import com.patron.pclient.platform.Platform;
@@ -786,8 +788,12 @@ public final class Social {
 				refreshChats();
 			} break;
 			case "privacy": refreshPrivacy(); break;
+			case "cosmetics": Platform.game().execute(Wardrobe::changed); break;
+			case "friend-cosmetics": Platform.game().execute(Cosmetics::refreshOthers); break;
 			case "connection": {
 				if (ev.has("online") && ev.get("online").getAsBoolean()) refreshAll();
+				// Giriş, çıkış ya da kopan bağlantı: bu arada kaçan kozmetik değişiklikleri de alınır.
+				Platform.game().execute(Wardrobe::changed);
 			} break;
 			default: break;
 		}

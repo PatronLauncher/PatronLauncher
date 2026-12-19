@@ -111,6 +111,7 @@ public final class Game189 implements Game {
 	}
 
 	@Override public String playerName() { return mc().getSession().getUsername(); }
+	@Override public java.util.UUID characterUuid() { return mc().player == null ? null : mc().player.getUuid(); }
 	@Override public java.util.UUID playerUuid() { return mc().getSession().getProfile().getId(); }
 	@Override public void textInput(boolean on) {}
 

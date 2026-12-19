@@ -106,7 +106,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Arayüz derlemesi başarısız: $LASTEXITCODE" }
     Invoke-Native 'cargo' @('test', '--locked', '--manifest-path', $manifestPath)
     if ($LASTEXITCODE -ne 0) { throw "cargo test başarısız: $LASTEXITCODE" }
+    # Dağıtılan EXE'ye bu bilgisayarın klasör yolları (Windows kullanıcı adı) yazılmaz.
+    $env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$projectRoot=.", '-Clink-arg=/PDBALTPATH:%_PDB%') -join [char]0x1f
     Invoke-Native 'cargo' @('build', '--release', '--locked', '--manifest-path', $manifestPath)
+    Remove-Item Env:CARGO_ENCODED_RUSTFLAGS
     if ($LASTEXITCODE -ne 0) { throw "cargo build --release başarısız: $LASTEXITCODE" }
 
     $metadataJson = & cargo metadata --no-deps --format-version 1 --locked --manifest-path $manifestPath

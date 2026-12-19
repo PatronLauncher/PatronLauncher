@@ -63,6 +63,18 @@ public final class Textures26 implements Textures {
 		}
 	}
 
+	@Override public Texture stream(String key, int[] argb, int w, int h) {
+		Tex tex = dynamic.get(key);
+		var manager = Minecraft.getInstance().getTextureManager();
+		DynamicTexture live = tex != null && tex.width() == w && tex.height() == h && manager.getTexture(tex.id()) instanceof DynamicTexture d ? d : null;
+		NativeImage pixels = live != null ? live.getPixels() : new NativeImage(w, h, false);
+		if (pixels == null) return null;
+		for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) pixels.setPixel(x, y, argb[i++]);
+		if (live == null) return dynamic(key, pixels, false);
+		live.upload();
+		return tex;
+	}
+
 	@Override public void release(Texture t) {
 		if (!(t instanceof Tex tex)) return;
 		dynamic.values().remove(tex);

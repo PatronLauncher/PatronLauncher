@@ -147,7 +147,13 @@ public abstract class HudMixin {
 	//#else
 	//$ private void pclient$vignette(Entity camera, CallbackInfo ci) {
 	//#endif
-		if (InterfaceModules.ScreenEffects.hideVignette()) ci.cancel();
+		if (!InterfaceModules.ScreenEffects.hideVignette()) return;
+		ci.cancel();
+		//#if MC < 1.15
+		//$ // Vinyet çizimi biterken derinlik testini geri açar; açılmazsa envanterdeki oyuncu modeli iç içe çizilir.
+		//$ com.patron.pclient.legacy.RenderSystem.enableDepthTest();
+		//$ com.patron.pclient.legacy.RenderSystem.defaultBlendFunc();
+		//#endif
 	}
 
 	@Inject(method = "renderPortalOverlay", at = @At("HEAD"), cancellable = true)

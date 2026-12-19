@@ -38,8 +38,9 @@ public final class Nav {
 		register("mods", PClientModsScreen::new);
 		register("modrinth", PClientModrinthScreen::new);
 		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
-		for (final String soon : new String[] { "schematics", "replay", "cosmetics" })
+		for (final String soon : new String[] { "schematics", "replay" })
 			register(soon, p -> new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), p));
+		register("cosmetics", WardrobeScreen::new);
 		register("minecraft", p -> Platform.screens().vanilla("options"));
 	}
 

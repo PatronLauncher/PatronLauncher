@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.patron.pclient.PClientCore;
 import com.patron.pclient.module.Module;
+import com.patron.pclient.modules.CosmeticsModule;
 import com.patron.pclient.modules.SoonModule;
 import com.patron.pclient.platform.FakeGame;
 import com.patron.pclient.platform.FakeTextures;
@@ -40,7 +41,7 @@ class NavTest {
 		Screens screens = new Screens();
 		Platform.init(game, screens, new FakeTextures(), RecordingGfx.FONTS, Paths.get("build", "test-nav"));
 		PClientCore.init(Arrays.<Module>asList(new SoonModule("schematics", "house", true), new SoonModule("replay", "rewind", false),
-			new SoonModule("cosmetics", "shirt", false)));
+			new CosmeticsModule()));
 		Plain s = new Plain();
 		s.resize(640, 360);
 		Set<String> opened = new LinkedHashSet<>();
@@ -63,6 +64,6 @@ class NavTest {
 	@Test
 	void everyDockButtonOpensItsScreenInTheGame() {
 		Set<String> opened = clickDock(true);
-		assertTrue(opened.containsAll(Arrays.asList("PClientHomeScreen", "ModulesScreen", "HudEditorScreen", "PClientFriendsScreen")), opened.toString());
+		assertTrue(opened.containsAll(Arrays.asList("PClientHomeScreen", "ModulesScreen", "HudEditorScreen", "PClientFriendsScreen", "WardrobeScreen")), opened.toString());
 	}
 }

@@ -96,10 +96,21 @@ public final class GuiGraphics {
 		bind(id);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
+		// 1.17 öncesi: alfa eşiği çok saydam pikselleri atar, ışıkların kenarı kesik görünürdü (1.16'da blit eşiği kendi açar).
+		//#if MC < 1.15
+		//$ RenderSystem.disableAlphaTest();
+		//#elif MC < 1.17
+		//$ RenderSystem.alphaFunc(516, 0f);
+		//#endif
 		//#if MC >= 1.16
 		GuiComponent.blit(pose, x, y, w, h, u, v, regionW, regionH, texW, texH);
 		//#else
 		//$ GuiComponent.blit(x, y, w, h, u, v, regionW, regionH, texW, texH);
+		//#endif
+		//#if MC < 1.15
+		//$ RenderSystem.enableAlphaTest();
+		//#elif MC < 1.17
+		//$ RenderSystem.defaultAlphaFunc();
 		//#endif
 		RenderSystem.disableBlend();
 	}

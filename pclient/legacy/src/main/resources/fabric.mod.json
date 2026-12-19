@@ -3,7 +3,7 @@
 	"id": "pclient",
 	"version": "${version}",
 	"name": "PClient",
-	"description": "PatronLauncher'ın oyun içi istemcisi.",
+	"description": "The in-game client of PatronLauncher.",
 	"authors": ["Patron"],
 	"license": "AGPL-3.0-only",
 	"icon": "assets/pclient/icon.png",
