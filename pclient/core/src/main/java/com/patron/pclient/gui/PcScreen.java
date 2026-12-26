@@ -29,7 +29,7 @@ public abstract class PcScreen implements ScreenRef {
 	/** Sürüm katmanının bu ekranı barındıran nesnesi (ör. 26.3 HostScreen); ekranla birlikte yaşar ve ölür. */
 	public Object host;
 	protected final String title;
-	protected int width, height;
+	public int width, height;
 	private final List<Hit> hits = new ArrayList<>();
 	private final long openedAt = System.nanoTime();
 	private long lastFrame = System.nanoTime();

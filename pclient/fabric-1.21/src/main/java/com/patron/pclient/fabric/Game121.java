@@ -642,6 +642,33 @@ public final class Game121 implements Game {
 
 	@Override public Object levelToken() { return mc().level; }
 
+	/** Etkin kaynak paketlerinden bir dosya (önizlemenin blok dokuları); yoksa null. */
+	@Override public byte[] resource(String path) {
+		try {
+			//#if MC >= 1.19
+			try (java.io.InputStream in = mc().getResourceManager().open(Mc.id(path))) {
+				return bytes(in);
+			}
+			//#else
+			//$ try (net.minecraft.server.packs.resources.Resource r = mc().getResourceManager().getResource(Mc.id(path)); java.io.InputStream in = r.getInputStream()) {
+			//$ 	return bytes(in);
+			//$ }
+			//#endif
+		} catch (java.io.IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	private static byte[] bytes(java.io.InputStream in) throws java.io.IOException {
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		byte[] buf = new byte[8192];
+		for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+		return out.toByteArray();
+	}
+
+	/** Kaynak paketleri değişince önizleme dokuları dünyanın blok modelleriyle birlikte yenilenir (BlockTextures). */
+	@Override public Object resources() { return mc().getResourceManager(); }
+
 	@Override public String singleplayerWorldName() {
 		var server = mc().getSingleplayerServer();
 		//#if MC >= 1.16

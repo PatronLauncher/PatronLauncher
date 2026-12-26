@@ -37,9 +37,9 @@ public final class Nav {
 		register("themes", PClientThemesScreen::new);
 		register("mods", PClientModsScreen::new);
 		register("modrinth", PClientModrinthScreen::new);
-		// "Yakında" sayfaları modül kimliğiyle açılır (alt çubuk ve modül kartları).
-		for (final String soon : new String[] { "schematics", "replay" })
-			register(soon, p -> new ComingSoonScreen((SoonModule) ModuleManager.byId(soon), p));
+		// "Yakında" sayfası modül kimliğiyle açılır (modül kartı).
+		register("replay", p -> new ComingSoonScreen((SoonModule) ModuleManager.byId("replay"), p));
+		register("schematics", BuildsScreen::new);
 		register("cosmetics", WardrobeScreen::new);
 		register("minecraft", p -> Platform.screens().vanilla("options"));
 	}

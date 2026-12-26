@@ -162,6 +162,13 @@ public final class DevShots189 {
 			tick = 0;
 		}
 		tick++;
+		//#if MC < 1.12
+		if (com.patron.pclient.builds.DevGhost.active()) {
+			if (tick == 1) Worlds189.create(new NewWorld("PClient Test " + System.currentTimeMillis(), "1", "creative", "peaceful", "flat", true, false, false));
+			if (tick > 1 && mc.world != null && mc.player != null) ghost(mc, ghostTick++);
+			return;
+		}
+		//#endif
 		if (tick <= 260) {
 			interact(mc);
 			return;
@@ -187,6 +194,54 @@ public final class DevShots189 {
 		if (tick < 0) return;
 		inWorld(mc);
 	}
+
+	//#if MC < 1.12
+	private static int ghostTick;
+
+	/** Sayısal blok tablosu (LegacyBlocks) oyunun kendisiyle karşılaştırılır: her satır var olan bir duruma gitmeli, ortak özellikler aynı olmalı. */
+	private static void checkIds() {
+		int rows = 0, wrong = 0;
+		for (int id = 1; id <= 197; id++)
+			for (int meta = 0; meta < 16; meta++) {
+				com.patron.pclient.builds.BlockDef def = com.patron.pclient.builds.LegacyBlocks.state(id, meta);
+				if (def == null || def.empty()) continue;
+				rows++;
+				Object state = Ghost189.INSTANCE.state(def);
+				String game = state == null ? "yok" : state.toString();
+				boolean ok = state != null && net.minecraft.block.Block.getIdByBlock(((net.minecraft.block.BlockState) state).getBlock()) != 0;
+				if (ok && game.indexOf('[') > 0)
+					for (String p : game.substring(game.indexOf('[') + 1, game.length() - 1).split(",")) {
+						String[] kv = p.split("=");
+						String ours = def.get(kv[0]);
+						if (ours != null && !ours.equals(kv[1])) ok = false;
+					}
+				// Kapının öbür yarısı, düğme ve kolun yön adları oyunda başka yazılır: sayısal değerleri doğrudur.
+				if (!ok && !def.name.endsWith("_door") && !def.name.endsWith("_button") && !def.name.equals("lever") && wrong++ < 80) note("devghost kimlik " + id + ":" + meta + " " + def + " -> " + game);
+			}
+		note("devghost kimlik: " + rows + " satır, " + wrong + " fark");
+	}
+
+	/** -Pdevghost=<klasör>: yalnızca hayalet yapılar (bkz. DevGhost). */
+	private static void ghost(MinecraftClient mc, int w) {
+		if (w == 0) {
+			mc.setScreen(null);
+			mc.options.maxFramerate = 260;
+			mc.options.vsync = false;
+			org.lwjgl.opengl.Display.setVSyncEnabled(false);
+			World189.chunkBorders = false;
+			checkIds();
+		}
+		com.patron.pclient.builds.DevGhost.tick(new com.patron.pclient.builds.DevGhost.Game() {
+			// 1.8.9 blok adlarında ve oyun kiplerinde aynı yazım geçerlidir.
+			@Override public void command(String command) { mc.player.sendChatMessage("/" + command); }
+			@Override public void shot(String name) { DevShots189.shot(mc, name); }
+			@Override public void note(String text) { DevShots189.note("devghost " + text); }
+			@Override public int fps() { return MinecraftClient.getCurrentFps(); }
+			@Override public int ground() { return 4; }
+			@Override public void quit() { mc.scheduleStop(); }
+		}, w);
+	}
+	//#endif
 
 	/** Gerçek girdiyle deneme: alt çubuğa tıklar, sunucu formuna yazar, modeli döndürür ve kare süresini ölçer. */
 	private static void interact(MinecraftClient mc) {

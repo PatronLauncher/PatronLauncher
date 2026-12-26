@@ -18,16 +18,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 	//#if MC >= 1.21.9
-	@Inject(method = "onButton", at = @At("HEAD"))
+	@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
 	private void pclient$onButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
 		int b = info.button();
 	//#else
-	//$ @Inject(method = "onPress", at = @At("HEAD"))
+	//$ @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
 	//$ private void pclient$onButton(long window, int b, int action, int modifiers, CallbackInfo ci) {
 	//#endif
 		// GLFW düğme numaraları çekirdeğin Keys değerlerine çevrilir.
-		if (action == InputConstants.PRESS) CpsModule.click(b == InputConstants.MOUSE_BUTTON_LEFT ? com.patron.pclient.platform.Keys.MOUSE_LEFT
-			: b == InputConstants.MOUSE_BUTTON_RIGHT ? com.patron.pclient.platform.Keys.MOUSE_RIGHT : -1);
+		int button = b == InputConstants.MOUSE_BUTTON_LEFT ? com.patron.pclient.platform.Keys.MOUSE_LEFT : b == InputConstants.MOUSE_BUTTON_RIGHT ? com.patron.pclient.platform.Keys.MOUSE_RIGHT
+			: b == InputConstants.MOUSE_BUTTON_MIDDLE ? com.patron.pclient.platform.Keys.MOUSE_MIDDLE : -1;
+		if (action == org.lwjgl.glfw.GLFW.GLFW_RELEASE) com.patron.pclient.platform.Hooks.onRelease(button);
+		if (action != InputConstants.PRESS) return;
+		CpsModule.click(button);
+		// Oyundayken yapı atölyesi tıklamayı kullanabilir (yapıyı bırakmak, kolay yerleştirme).
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (button > 0 && mc.screen == null && mc.player != null && com.patron.pclient.platform.Hooks.onClick(button)) ci.cancel();
 	}
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)

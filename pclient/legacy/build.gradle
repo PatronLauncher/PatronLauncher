@@ -67,6 +67,8 @@ loom {
 				if (project.hasProperty('devwarm')) vmArg "-Dpclient.warm=true"
 				// -Pdevsite=<adres>: kozmetikler bu siteden sorulur (yerel site ya da sahte sunucu).
 				if (project.hasProperty('devsite')) vmArg "-Dpclient.site=${project.property('devsite')}"
+				// -Pdevghost=<klasör>: yalnızca klasördeki yapılar hayalet olarak gösterilir ve ölçülür.
+				if (project.hasProperty('devghost')) vmArg "-Dpclient.devghost=${project.property('devghost')}"
 				// -Pdevbench: J tuşunu dener ve HUD'un kare süresini ölçer (DevBench189).
 				if (project.hasProperty('devbench')) vmArgs '-Dpclient.devbench=true', '-Xms4G', '-Xmx4G', '-XX:+UnlockExperimentalVMOptions', '-XX:+UseG1GC',
 					'-XX:G1NewSizePercent=20', '-XX:G1ReservePercent=20', '-XX:MaxGCPauseMillis=50', '-XX:G1HeapRegionSize=32M'

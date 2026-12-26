@@ -88,6 +88,8 @@ loom {
 			if (project.hasProperty('devshots')) vmArg "-Dpclient.devshots=${project.property('devshots')}"
 			// -Pdevworld: ekran çekimlerini atlar, yalnızca dünya listesi ve oyun içi denetimler yapılır.
 			if (project.hasProperty('devworld')) vmArg "-Dpclient.devworld=true"
+			// -Pdevghost=<klasör>: yalnızca klasördeki yapılar hayalet olarak gösterilir ve ölçülür (-Pdevshots -Pdevworld ile).
+			if (project.hasProperty('devghost')) vmArg "-Dpclient.devghost=${project.property('devghost')}"
 			// -Pdevsite=<adres>: kozmetikler bu siteden sorulur (yerel site ya da sahte sunucu; geliştirme hesabı da sorulur).
 			if (project.hasProperty('devsite')) vmArg "-Dpclient.site=${project.property('devsite')}"
 		}

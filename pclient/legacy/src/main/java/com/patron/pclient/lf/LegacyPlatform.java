@@ -37,6 +37,9 @@ public final class LegacyPlatform {
 			@Override public void debug(String message, Object... args) { PClientLegacy.LOG.debug(format(message, args), cause(args)); }
 		});
 		Social.toastSink = MessageToasts::show;
+		//#if MC < 1.12
+		Platform.setWorld(Ghost189.INSTANCE);
+		//#endif
 		Platform.setDevShots(DevShots189.active());
 		checkKeys();
 	}

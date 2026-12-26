@@ -40,7 +40,7 @@ class NavTest {
 		game.inWorld = inWorld;
 		Screens screens = new Screens();
 		Platform.init(game, screens, new FakeTextures(), RecordingGfx.FONTS, Paths.get("build", "test-nav"));
-		PClientCore.init(Arrays.<Module>asList(new SoonModule("schematics", "house", true), new SoonModule("replay", "rewind", false),
+		PClientCore.init(Arrays.<Module>asList(new com.patron.pclient.modules.BuildsModule(), new SoonModule("replay", "rewind", false),
 			new CosmeticsModule()));
 		Plain s = new Plain();
 		s.resize(640, 360);
@@ -58,7 +58,7 @@ class NavTest {
 	@Test
 	void everyDockButtonOpensItsScreenInTheMenu() {
 		assertEquals(new LinkedHashSet<>(Arrays.asList("PClientTitleScreen", "HudEditorScreen", "PClientMusicScreen", "PClientThemesScreen",
-			"PClientModsScreen", "PClientModrinthScreen", "ComingSoonScreen", "Vanilla", "ModulesScreen")), clickDock(false));
+			"PClientModsScreen", "PClientModrinthScreen", "BuildsScreen", "Vanilla", "ModulesScreen")), clickDock(false));
 	}
 
 	@Test

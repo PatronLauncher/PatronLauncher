@@ -300,6 +300,19 @@ public final class Game26 implements Game {
 
 	@Override public Object levelToken() { return mc().level; }
 
+	@Override public byte[] resource(String path) {
+		Identifier id = Identifier.tryParse(path);
+		if (id == null) return null;
+		try (java.io.InputStream in = mc().getResourceManager().open(id)) {
+			return in.readAllBytes();
+		} catch (java.io.IOException e) {
+			return null;
+		}
+	}
+
+	/** Kaynak paketleri değişince önizleme dokuları dünyanın blok modelleriyle birlikte yenilenir (BlockTextures). */
+	@Override public Object resources() { return mc().getResourceManager(); }
+
 	@Override public String singleplayerWorldName() {
 		var server = mc().getSingleplayerServer();
 		return server == null ? null : server.getWorldData().getLevelName();

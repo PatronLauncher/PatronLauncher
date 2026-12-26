@@ -238,4 +238,13 @@ public interface Game {
 
 	/** Hazır bekleyen oyunun gizli penceresini gösterir, öne getirir ve ses düzeylerini yeniler (oyun iş parçacığında). */
 	void showWindow();
+
+	/**
+	 * Oyunun kaynaklarındaki dosya ("minecraft:textures/block/stone.png"), etkin kaynak paketleriyle; yoksa null. Yapıların
+	 * önizlemesi blokları oyunun dokularıyla çizer.
+	 */
+	default byte[] resource(String path) { return null; }
+
+	/** Kaynaklar (paketler) her yeniden yüklendiğinde değişen bir nesne; önizleme dokuları buna bakarak yenilenir. */
+	default Object resources() { return null; }
 }

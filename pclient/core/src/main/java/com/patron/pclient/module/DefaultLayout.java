@@ -37,10 +37,13 @@ public final class DefaultLayout {
 		hud("serverip", 0.4994, 0.0592);
 		hud("target", 0.4994, 0.0973);
 		hud("combo", 0.4989, 0.5);
+		hud("schematics", 0.5, 0.27);
 		// Sağ sütun
 		hud("minimap", 0.9954, 0.009);
 		hud("players", 0.9955, 0.1985);
 		hud("items", 0.9957, 0.2747);
+		// Kalan malzemeler: yeri hazır, oyuncu açarsa görünür.
+		HUD.put("buildMaterials", new double[] {0.9957, 0.52});
 		hud("saturation", 0.9952, 0.8111);
 		hud("armor", 0.9956, 0.9911);
 		// HUD dışında yalnızca gündelik oyunda işe yarayanlar.

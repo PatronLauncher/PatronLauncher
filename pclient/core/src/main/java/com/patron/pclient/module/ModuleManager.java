@@ -1,6 +1,8 @@
 package com.patron.pclient.module;
 
+import com.patron.pclient.gui.BuildSiteScreen;
 import com.patron.pclient.platform.Gfx;
+import com.patron.pclient.platform.Platform;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -80,8 +82,11 @@ public final class ModuleManager {
 
 	/** Oyun içi HUD. Çağıran, oyuncu yokken ya da HUD düzenleyicisi açıkken çağırmaz (öğeleri düzenleyici çizer). */
 	public static void renderHud(Gfx g) {
+		// Yapı yerleştirirken ekran yapıya kalır.
+		if (Platform.screens().current() instanceof BuildSiteScreen) return;
 		refreshActive();
 		for (HudModule h : activeHuds) h.render(g, false);
 		for (Overlay o : activeOverlays) o.renderOverlay(g);
+		com.patron.pclient.gui.BuildControls.render(g);
 	}
 }

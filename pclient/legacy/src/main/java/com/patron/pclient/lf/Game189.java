@@ -77,7 +77,15 @@ public final class Game189 implements Game {
 
 	@Override public String keyName(int key) {
 		String name = GameOptions.getFormattedNameForKeyCode(LwjglKeys.fromSdl(key));
-		return name.length() == 1 ? name.toUpperCase(Locale.ROOT) : name;
+		// LWJGL 2'nin eski adları (RETURN, BACK, PRIOR…) oyuncuya anlamsız gelir.
+		switch (name) {
+			case "RETURN": return "Enter";
+			case "NUMPADENTER": return "Num Enter";
+			case "BACK": return "Backspace";
+			case "PRIOR": return "Page Up";
+			case "NEXT": return "Page Down";
+			default: return name.length() == 1 ? name.toUpperCase(Locale.ROOT) : name;
+		}
 	}
 
 	@Override public void execute(Runnable task) {
@@ -362,7 +370,10 @@ public final class Game189 implements Game {
 	}
 
 	@Override public ItemInfo item(String id) {
-		Object stack = itemStack(id);
+		if (mc().world == null) return null;
+		// Bloklar yeni adlarıyla da sorulur (oak_stairs, white_wool).
+		Object stack = WorldBlocks189.item(id);
+		if (stack == null) stack = itemStack(id);
 		return stack == null ? null : Player189.item((ItemStack) stack);
 	}
 
@@ -447,6 +458,20 @@ public final class Game189 implements Game {
 		o.entityShadows = s.entityShadows();
 		o.save();
 	}
+
+	@Override public byte[] resource(String path) {
+		try (java.io.InputStream in = mc().getResourceManager().getResource(new Identifier(path)).getInputStream()) {
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+			byte[] buf = new byte[8192];
+			for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+			return out.toByteArray();
+		} catch (java.io.IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	/** Kaynak paketleri değişince önizleme dokuları dünyanın blok modelleriyle birlikte yenilenir (BlockTextures). */
+	@Override public Object resources() { return mc().getResourceManager(); }
 
 	/** Eski sürümler hazır bekletilmez. */
 	@Override public void showWindow() { Warm189.show(); }

@@ -51,7 +51,8 @@ final class CosmeticPack {
 	}
 
 	static final int STRIDE = 8;
-	private static final int MAX_BONES = 64, MAX_QUADS = 1800;
+	/** Sitenin kabul ettiği en büyük model: 128 kemik, 800 küp (6'şar yüz). */
+	static final int MAX_BONES = 128, MAX_QUADS = 4800;
 	private static final int ROT = 0, POS = 1, SCALE = 2;
 
 	private static final class Bone {

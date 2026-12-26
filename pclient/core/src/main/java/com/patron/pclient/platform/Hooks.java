@@ -32,6 +32,8 @@ public final class Hooks {
 		announceReady();
 		trackServer();
 		com.patron.pclient.config.RecommendedSettings.onTick();
+		com.patron.pclient.builds.Workshop.tick();
+		com.patron.pclient.gui.BuildControls.tick();
 	}
 
 	/**
@@ -69,6 +71,12 @@ public final class Hooks {
 			Platform.screens().open(new EmoteWheelScreen());
 			return true;
 		}
+		// Yapı yerleştirilirken oklar, PgUp/PgDn, R ve Enter yapıyı yönetir.
+		if (com.patron.pclient.gui.BuildControls.key(key)) return true;
+		if (com.patron.pclient.modules.BuildsModule.opens(key)) {
+			com.patron.pclient.modules.BuildsModule.open();
+			return true;
+		}
 		if (key == PClientConfig.get().friendsKey) {
 			Platform.screens().open(new PClientFriendsScreen(null, com.patron.pclient.bridge.Social.takeLastIncoming()));
 			return true;
@@ -81,8 +89,20 @@ public final class Hooks {
 	/** Görüş açısı (Camera.calculateFov dönüşü): yakınlaştırma tuşu basılıyken bölünür. */
 	public static float zoomFov(float fov) { return ModuleManager.get(ZoomModule.class).modifyFov(fov); }
 
-	/** Yakınlaştırırken tekerlek olayı; true: olay tüketildi (oyuna gitmez). */
-	public static boolean zoomScroll(double amount) { return ModuleManager.get(ZoomModule.class).onScroll(amount); }
+	/** Oyundaki tekerlek olayı: yapı taşınırken döndürür, yakınlaştırırken oranı değiştirir; true: olay tüketildi (oyuna gitmez). */
+	public static boolean zoomScroll(double amount) {
+		if (com.patron.pclient.gui.BuildControls.scroll(amount)) return true;
+		return ModuleManager.get(ZoomModule.class).onScroll(amount);
+	}
+
+	/**
+	 * Oyundayken (ekran yok, oyuncu var) basılan fare düğmesi (Keys.MOUSE_*): yapı taşınırken sol tık yapıyı bırakır, kolay
+	 * yerleştirmede sağ tık gereken bloğu koyar. true: tıklama oyuna gitmez.
+	 */
+	public static boolean onClick(int button) { return com.patron.pclient.gui.BuildControls.click(button); }
+
+	/** Fare düğmesi bırakıldı (oyunda ya da ekranda): kolay yerleştirmede basılı tutarak koyma biter. */
+	public static void onRelease(int button) { com.patron.pclient.gui.BuildControls.release(button); }
 
 	/** Işık haritasına uygulanacak gece görüşü gücü (0: etkisiz). */
 	public static float fullbright() { return FullbrightModule.intensity(); }

@@ -77,7 +77,8 @@ public final class Modules121 {
 		out.add(new PerformanceModules.FpsBoost().fresh());
 		out.add(new PerformanceModules.Particles().fresh());
 		// Geliştirme aşamasındakiler
-		out.add(new SoonModule("schematics", "house", true));
+		out.add(new BuildsModule().fresh());
+		out.add(new com.patron.pclient.modules.BuildMaterialsModule().fresh());
 		out.add(new SoonModule("replay", "rewind", false));
 		out.add(new com.patron.pclient.modules.CosmeticsModule());
 		return out;

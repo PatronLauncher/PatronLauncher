@@ -22,7 +22,7 @@ public final class ComingSoonScreen extends PcScreen {
 	@Override protected String dock() { return module.id; }
 
 	@Override protected void draw(Gfx g, int mx, int my) {
-		boolean wide = module.id.equals("music") || module.id.equals("schematics");
+		boolean wide = module.id.equals("music");
 		int pw = Math.min(width - 24, wide ? 440 : 320), avail = height - 46 - 8, ph = Math.min(avail - 8, 250);
 		int px = (width - pw) / 2, py = 8 + Math.max(0, (avail - ph) / 2);
 		panel(g, px, py, px + pw, py + ph);
@@ -64,7 +64,6 @@ public final class ComingSoonScreen extends PcScreen {
 			}
 		}
 		if (module.id.equals("music")) musicPreview(g, px + pw / 2 + 8, py + 44, pw / 2 - 26);
-		if (module.id.equals("schematics")) buildsPreview(g, px + pw / 2 + 8, py + 44, pw / 2 - 26);
 	}
 
 	/** Oyun içi müzik çalarının nasıl görüneceğine dair örnek. */
@@ -84,28 +83,5 @@ public final class ComingSoonScreen extends PcScreen {
 		PixelIcons.drawCentered(g, "prev", cx - 22, by + 13, 1, Theme.MUTED);
 		PixelIcons.drawCentered(g, "pause", cx, by + 13, 1, Theme.TEXT);
 		PixelIcons.drawCentered(g, "next", cx + 22, by + 13, 1, Theme.MUTED);
-	}
-
-	/** Yapı kataloğunun nasıl görüneceğine dair örnek kartlar. */
-	private void buildsPreview(Gfx g, int x, int y, int w) {
-		Theme.spaced(g, L.up("soon.preview"), x, y, Theme.FAINT, 2);
-		y += 14;
-		// Dünya yokken eşya bileşenleri hazır değildir; simge kullanılır.
-		String[] ids = { "minecraft:quartz_block", "minecraft:stone_bricks", "minecraft:cherry_planks", "minecraft:oak_log" };
-		Object[] blocks = Platform.game().inWorld() ? new Object[ids.length] : null;
-		if (blocks != null) for (int i = 0; i < ids.length; i++) blocks[i] = Platform.game().itemStack(ids[i]);
-		int cw = (w - 6) / 2, ch = 52;
-		for (int i = 0; i < 4; i++) {
-			int cx = x + i % 2 * (cw + 6), cy = y + i / 2 * (ch + 6);
-			Theme.notched(g, cx, cy, cx + cw, cy + ch, 4, 0x1AFFFFFF);
-			g.push();
-			g.translate(cx + cw / 2f - 12, cy + 4);
-			g.scale(1.5f, 1.5f);
-			if (blocks != null) g.item(blocks[i], 0, 0);
-			else PixelIcons.draw(g, "house", 3, 3, 1, Theme.MUTED);
-			g.pop();
-			Draw.centeredText(g, Theme.ellipsize(L.t("soon.build" + (i + 1)), cw - 8), cx + cw / 2, cy + 32, Theme.TEXT, true);
-			Theme.scaledText(g, L.t("soon.blocks", 1200 + i * 850), cx + 6, cy + 43, 0.75f, Theme.FAINT, false);
-		}
 	}
 }

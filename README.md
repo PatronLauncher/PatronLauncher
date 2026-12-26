@@ -12,8 +12,8 @@ This repository contains two products with **independent version numbers**:
 
 | Product | What | Current version | Where it is shown |
 | --- | --- | --- | --- |
-| **PatronLauncher** | Windows launcher (`patronlauncher-tauri/`) | 1.3.0 | Launcher settings, installer file name |
-| **PClient** | In-game client, a Fabric mod (`pclient/`: shared `core` + per-version adapters) | 1.4.0 (Minecraft 26.3, 26.2, 26.1.2, 1.21.11, 1.21.8, 1.21.4, 1.21.1, 1.20.4, 1.20.1, 1.19.4, 1.18.2, 1.17.1, 1.16.5, 1.14.4, 1.12.2, 1.8.9) | In-game main menu and PClient settings |
+| **PatronLauncher** | Windows launcher (`patronlauncher-tauri/`) | 1.4.0 | Launcher settings, installer file name |
+| **PClient** | In-game client, a Fabric mod (`pclient/`: shared `core` + per-version adapters) | 1.5.0 (Minecraft 26.3, 26.2, 26.1.2, 1.21.11, 1.21.8, 1.21.4, 1.21.1, 1.20.4, 1.20.1, 1.19.4, 1.18.2, 1.17.1, 1.16.5, 1.14.4, 1.12.2, 1.8.9) | In-game main menu and PClient settings |
 
 - PClient is not downloaded separately; it ships inside PatronLauncher and updates with it.
 - That is why every GitHub release is a **PatronLauncher** release (e.g. `v1.1.0`). The release notes
@@ -29,6 +29,7 @@ This repository contains two products with **independent version numbers**:
 | 1.1.0 | 1.2.0 |
 | 1.2.0 | 1.3.0 |
 | 1.3.0 | 1.4.0 |
+| 1.4.0 | 1.5.0 |
 
 ## Building
 

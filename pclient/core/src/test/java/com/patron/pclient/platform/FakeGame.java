@@ -31,12 +31,18 @@ public class FakeGame implements Game {
 	}
 
 	@Override public String minecraftVersion() { return "26.3"; }
-	@Override public Path gameDir() { return Paths.get("build", "test-game"); }
+	public Path gameDir = Paths.get("build", "test-game");
+
+	@Override public Path gameDir() { return gameDir; }
 	@Override public String languageCode() { return language; }
 	@Override public String clipboard() { return clipboard; }
 	@Override public void setClipboard(String s) { clipboard = s; }
 	@Override public boolean inWorld() { return inWorld; }
-	@Override public boolean isLocalServer() { return false; }
+	/** Kendi dünyasında mı. */
+	public boolean local;
+
+	@Override public boolean isLocalServer() { return local; }
+
 	@Override public int fps() { return 60; }
 	@Override public boolean isKeyDown(int key) { return keysDown.contains(key); }
 	@Override public String keyName(int key) { return Keys.name(key); }

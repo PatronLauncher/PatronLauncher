@@ -31,7 +31,7 @@ class DefaultLayoutTest {
 		assertFalse(new ExtraHudModules.Light().enabledByDefault());
 		assertFalse(new FullbrightModule().enabledByDefault());
 		assertNull(DefaultLayout.position("light"));
-		assertEquals(23, DefaultLayout.hudCount());
+		assertEquals(25, DefaultLayout.hudCount());
 		assertTrue(DefaultLayout.enabled("zoom") && DefaultLayout.enabled("waypoints") && DefaultLayout.enabled("pclientbadge"));
 	}
 }

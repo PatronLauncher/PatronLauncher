@@ -51,6 +51,15 @@ public final class PClientConfig {
 	public int backgroundFps = 30;
 	/** Ana menüdeki Sodium ve Lithium önerisi kapatıldı. */
 	public boolean hidePerformanceNotice = false;
+	/** Yapı atölyesi: kolay yerleştirme, hayaletteki blok çizgileri ve yerleştirme ipucunun kaç kez gösterildiği. */
+	public boolean buildsEasyPlace = true, buildsOutlines = true;
+	/** Kolay yerleştirme: basılı tutunca art arda koyar, gereken bloğu ele alır, yapının içine yanlış blok koydurmaz. */
+	public boolean buildsHold = true, buildsAutoPick = true, buildsGuard = true;
+	/** Basılı tutunca koyma hızı: 0 yavaş, 1 normal, 2 hızlı. */
+	public int buildsSpeed = 1;
+	/** Ekranın altındaki ipucu çubuğu; taşırken tekerlek yapıyı döndürür. */
+	public boolean buildsHints = true, buildsWheel = true;
+	public int buildsTips = 0;
 	public static final String DEFAULT_MENU_THEME = "crimson";
 	public static final List<String> MODULE_VIEWS = Lists.of("list", "grid"), MODULE_SORTS = Lists.of("default", "az", "za", "recent");
 	/** Ana menü arka planı. */
@@ -90,6 +99,15 @@ public final class PClientConfig {
 			if (bool(root, "messageToasts")) c.messageToasts = root.get("messageToasts").getAsBoolean();
 			if (bool(root, "messageSound")) c.messageSound = root.get("messageSound").getAsBoolean();
 			if (bool(root, "hidePerformanceNotice")) c.hidePerformanceNotice = root.get("hidePerformanceNotice").getAsBoolean();
+			if (bool(root, "buildsEasyPlace")) c.buildsEasyPlace = root.get("buildsEasyPlace").getAsBoolean();
+			if (bool(root, "buildsOutlines")) c.buildsOutlines = root.get("buildsOutlines").getAsBoolean();
+			if (bool(root, "buildsHold")) c.buildsHold = root.get("buildsHold").getAsBoolean();
+			if (bool(root, "buildsAutoPick")) c.buildsAutoPick = root.get("buildsAutoPick").getAsBoolean();
+			if (bool(root, "buildsGuard")) c.buildsGuard = root.get("buildsGuard").getAsBoolean();
+			if (num(root, "buildsSpeed")) c.buildsSpeed = Math.max(0, Math.min(2, root.get("buildsSpeed").getAsInt()));
+			if (bool(root, "buildsHints")) c.buildsHints = root.get("buildsHints").getAsBoolean();
+			if (bool(root, "buildsWheel")) c.buildsWheel = root.get("buildsWheel").getAsBoolean();
+			if (num(root, "buildsTips")) c.buildsTips = Math.max(0, root.get("buildsTips").getAsInt());
 			if (bool(root, "backgroundFpsLimit")) c.backgroundFpsLimit = root.get("backgroundFpsLimit").getAsBoolean();
 			if (num(root, "backgroundFps")) c.backgroundFps = Math.max(5, Math.min(120, root.get("backgroundFps").getAsInt()));
 			JsonElement a = root.get("accent") instanceof JsonElement ? (JsonElement) root.get("accent") : null;
@@ -187,6 +205,15 @@ public final class PClientConfig {
 		root.addProperty("blur", INSTANCE.blur);
 		root.addProperty("openSound", INSTANCE.openSound);
 		root.addProperty("hidePerformanceNotice", INSTANCE.hidePerformanceNotice);
+		root.addProperty("buildsEasyPlace", INSTANCE.buildsEasyPlace);
+		root.addProperty("buildsOutlines", INSTANCE.buildsOutlines);
+		root.addProperty("buildsHold", INSTANCE.buildsHold);
+		root.addProperty("buildsAutoPick", INSTANCE.buildsAutoPick);
+		root.addProperty("buildsGuard", INSTANCE.buildsGuard);
+		root.addProperty("buildsSpeed", INSTANCE.buildsSpeed);
+		root.addProperty("buildsHints", INSTANCE.buildsHints);
+		root.addProperty("buildsWheel", INSTANCE.buildsWheel);
+		root.addProperty("buildsTips", INSTANCE.buildsTips);
 		root.addProperty("accent", INSTANCE.accent);
 		root.addProperty("backgroundFpsLimit", INSTANCE.backgroundFpsLimit);
 		root.addProperty("backgroundFps", INSTANCE.backgroundFps);

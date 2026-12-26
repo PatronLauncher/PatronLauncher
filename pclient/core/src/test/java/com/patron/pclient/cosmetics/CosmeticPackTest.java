@@ -50,6 +50,20 @@ class CosmeticPackTest {
 		assertArrayEquals(new float[] { 21 / 16f, -2 / 16f, 0 }, xyz(arm, 0), 1e-5f);
 	}
 
+	/** Sitenin sınırları (pack.ts LIMITS): 128 kemik, 800 küp × 6 yüz. */
+	@Test
+	void theLargestModelTheSiteAcceptsLoads() {
+		StringBuilder bones = new StringBuilder();
+		for (int b = 0, left = 4800; b < 128; b++) {
+			int n = b == 127 ? left : 37;
+			left -= n;
+			bones.append(b == 0 ? "" : ",").append(bone(b - 1, b == 0 ? "\"body\"" : "null", "[0,0,0]", "[0,0,1]", String.join(",", java.util.Collections.nCopies(n, FRONT))));
+		}
+		assertEquals(4800 * 4 * CosmeticPack.STRIDE, pack(bones.toString(), "").mesh(State.IDLE, State.IDLE, 1, 0).get(0).vertices.length);
+		String many = String.join(",", java.util.Collections.nCopies(4801, FRONT));
+		assertThrows(IllegalArgumentException.class, () -> pack(bone(-1, "\"body\"", "[0,0,0]", "[0,0,0]", many), ""));
+	}
+
 	@Test
 	void childBonesFollowTheirParents() {
 		// Üst kemik z'de 90° döner (x → y), alt kemik kendi merkezi (16, 0, 0) çevresinde bir 90° daha.

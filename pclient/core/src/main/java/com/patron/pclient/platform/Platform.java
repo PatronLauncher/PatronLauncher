@@ -9,6 +9,7 @@ public final class Platform {
 	private static Textures textures;
 	private static Fonts fonts;
 	private static Path configDir;
+	private static WorldPort world;
 	private static Log log = Log.STDERR;
 
 	private Platform() {}
@@ -30,6 +31,11 @@ public final class Platform {
 	public static Fonts fonts() { return fonts; }
 
 	public static Path configDir() { return configDir; }
+
+	/** Dünyayla bağ (yapı atölyesi); bu sürüme henüz bağlanmadıysa null. */
+	public static WorldPort world() { return world; }
+
+	public static void setWorld(WorldPort port) { world = port; }
 
 	public static Log log() { return log; }
 

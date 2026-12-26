@@ -1,5 +1,6 @@
 package com.patron.pclient.fabric;
 
+import com.patron.pclient.gui.BuildsScreen;
 import com.patron.pclient.gui.ComingSoonScreen;
 import com.patron.pclient.gui.HudEditorScreen;
 import com.patron.pclient.gui.ModuleSettingsScreen;
@@ -94,7 +95,7 @@ public final class DevShots {
 			com.patron.pclient.config.PClientConfig.switchProfile(com.patron.pclient.config.PClientConfig.DEFAULT_PROFILE);
 			return HostScreen.of(new ModulesScreen(ModulesScreen.Tab.MODULES));
 		}),
-		new Shot("08-schematics", () -> HostScreen.of(new ComingSoonScreen((SoonModule) ModuleManager.byId("schematics"), null))),
+		new Shot("08-schematics", () -> HostScreen.of(new BuildsScreen(null))),
 		new Shot("10-worlds", () -> HostScreen.of(new com.patron.pclient.gui.PClientWorldsScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
 		new Shot("11-create-world", () -> HostScreen.of(new com.patron.pclient.gui.PClientCreateWorldScreen(null))),
 		new Shot("12-servers", () -> HostScreen.of(new com.patron.pclient.gui.PClientServersScreen(new com.patron.pclient.gui.PClientTitleScreen()))),
@@ -396,7 +397,10 @@ public final class DevShots {
 				kind.setInt(screen, 1);
 				var hard = screen.getClass().getDeclaredField("difficulty");
 				hard.setAccessible(true);
-				hard.setInt(screen, 3);
+				hard.setInt(screen, com.patron.pclient.builds.DevGhost.active() ? 0 : 3);
+				var structures = screen.getClass().getDeclaredField("structures");
+				structures.setAccessible(true);
+				structures.setBoolean(screen, !com.patron.pclient.builds.DevGhost.active());
 				var create = screen.getClass().getDeclaredMethod("create");
 				create.setAccessible(true);
 				create.invoke(screen);
@@ -416,6 +420,12 @@ public final class DevShots {
 		}
 		if (worldAt < 0) worldAt = t;
 		int w = t - worldAt;
+		//#if MC >= 1.21.11
+		if (com.patron.pclient.builds.DevGhost.active()) {
+			ghost(mc, w);
+			return;
+		}
+		//#endif
 		if (System.getProperty("pclient.site") != null) {
 			cosmetics(mc, w);
 			return;
@@ -561,6 +571,50 @@ public final class DevShots {
 		//$ }
 		//#endif
 	}
+
+	//#if MC >= 1.21.11
+	/** -Pdevghost=<klasör>: yalnızca hayalet yapılar (bkz. DevGhost). Önce Turn'ün dönüşleri oyununkiyle karşılaştırılır. */
+	private static void ghost(Minecraft mc, int w) {
+		if (w == 0) {
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+			ModuleManager.byId("chunkborders").setEnabled(false);
+			checkTurns();
+		}
+		com.patron.pclient.builds.DevGhost.tick(new com.patron.pclient.builds.DevGhost.Game() {
+			@Override public void command(String command) { DevShots.command(mc, command); }
+			@Override public void shot(String name) { Screenshot.grab(new File(DIR), name + ".png", mc.getMainRenderTarget(), 1, msg -> {}); }
+			@Override public void note(String text) { PClientFabric.LOG.info("devghost {}", text); }
+			@Override public int fps() { return mc.getFps(); }
+			@Override public int ground() { return -60; }
+			@Override public void quit() { mc.stop(); }
+		}, w);
+	}
+
+	private static void checkTurns() {
+		int states = 0, wrong = 0;
+		var blocks = new java.util.TreeSet<String>();
+		for (var block : net.minecraft.core.registries.BuiltInRegistries.BLOCK)
+			for (var state : block.getStateDefinition().getPossibleStates()) {
+				states++;
+				var def = com.patron.pclient.builds.BlockDef.parse(state.toString().replace("Block{", "").replace("}", ""));
+				if (def.empty()) continue;
+				var one = new com.patron.pclient.builds.Blueprint.Builder(1, 1, 1);
+				one.set(0, 0, 0, one.add(def));
+				var build = one.build();
+				for (int way = 1; way < 8; way++) {
+					var turn = net.minecraft.world.level.block.Rotation.values()[way & 3];
+					var game = (way < 4 ? state : state.mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK)).rotate(turn);
+					var ours = Ghost121.INSTANCE.state(build.turned(way & 3, way >= 4).palette[1]);
+					if (ours == game) continue;
+					wrong++;
+					if (blocks.add(block + (way < 4 ? " döner" : " aynalanır"))) PClientFabric.LOG.info("devghost dönüş {} {}: oyun {} bizim {}", way, state, game, ours);
+				}
+			}
+		PClientFabric.LOG.info("devghost dönüş: {} durum, {} fark, {} blok", states, wrong, blocks.size());
+	}
+	//#endif
 
 	private static void command(Minecraft mc, String full) {
 		var server = mc.getSingleplayerServer();
