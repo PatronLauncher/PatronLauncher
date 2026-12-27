@@ -101,13 +101,13 @@ export default function CurseForgePage({
   };
   useEffect(refreshInstalled, [target, s.busy]);
   useEffect(() => {
-    if (keyStatus !== "user" && keyStatus !== "bundled") return;
+    if (keyStatus !== "user" && keyStatus !== "site") return;
     void invoke<{ data: Category[] }>("curseforge_categories", { kind })
       .then((r) => setCategories((r?.data ?? []).filter((c) => !c.isClass).sort((a, b) => a.name.localeCompare(b.name))))
       .catch(() => setCategories([]));
   }, [kind, keyStatus]);
   useEffect(() => {
-    if (keyStatus !== "user" && keyStatus !== "bundled") return;
+    if (keyStatus !== "user" && keyStatus !== "site") return;
     let active = true;
     setLoading(true);
     setError("");

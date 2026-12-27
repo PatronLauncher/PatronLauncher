@@ -12,7 +12,7 @@ This repository contains two products with **independent version numbers**:
 
 | Product | What | Current version | Where it is shown |
 | --- | --- | --- | --- |
-| **PatronLauncher** | Windows launcher (`patronlauncher-tauri/`) | 1.5.0 | Launcher settings, installer file name |
+| **PatronLauncher** | Windows launcher (`patronlauncher-tauri/`) | 1.5.1 | Launcher settings, installer file name |
 | **PClient** | In-game client, a Fabric mod (`pclient/`: shared `core` + per-version adapters) | 1.6.0 (Minecraft 26.3, 26.2, 26.1.2, 1.21.11, 1.21.8, 1.21.4, 1.21.1, 1.20.4, 1.20.1, 1.19.4, 1.18.2, 1.17.1, 1.16.5, 1.14.4, 1.12.2, 1.8.9) | In-game main menu and PClient settings |
 
 - PClient is not downloaded separately; it ships inside PatronLauncher and updates with it.
@@ -31,6 +31,7 @@ This repository contains two products with **independent version numbers**:
 | 1.3.0 | 1.4.0 |
 | 1.4.0 | 1.5.0 |
 | 1.5.0 | 1.6.0 |
+| 1.5.1 | 1.6.0 |
 
 ## Building
 
@@ -42,6 +43,9 @@ produces the release EXE and:
   (Europe/Istanbul time, the last 5 builds are kept),
 - produces the installer for players as `dist/PatronLauncher-<version>-setup.exe`
   (NSIS, per-user install, no administrator rights needed).
+
+`./build.ps1 -KeepPClient` packs the PClient jars already in the repository instead of rebuilding them
+(for releases in which PClient did not change).
 
 The Rust toolchain is used from the local install under `.tools/`; the global PATH is not changed.
 
@@ -56,7 +60,6 @@ the related feature stays off:
 | File | Used for |
 | --- | --- |
 | `.secrets/microsoft-client-id` | Azure application ID (GUID) for Microsoft sign-in. |
-| `.secrets/curseforge.key` | API key for CurseForge content search. |
 | `.secrets/contact` | Contact info in the User-Agent sent to Modrinth. |
 
 Microsoft sign-in needs an Azure app registration with the "Mobile and desktop applications"
@@ -67,6 +70,9 @@ application ID must also be approved by Mojang for Minecraft API access.
 
 Settings, profiles, backups and Minecraft accounts are stored on the player's own computer
 (`%APPDATA%\#PatronLauncher`). Microsoft sessions are kept in the Windows Credential Manager.
+
+CurseForge searches go through patronlauncher.net, which adds the API key, so no key is shipped in
+the launcher. The site passes on only the request itself and does not save it in its database.
 
 A **PatronLauncher account** on [patronlauncher.net](https://patronlauncher.net) is optional. It
 is only needed for online features such as friends, messages, joining a friend's server and the

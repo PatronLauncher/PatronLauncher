@@ -1,110 +1,78 @@
-//! OptiFine: sürümler BMCLAPI aynasından listelenir ve indirilir (OptiFine'ın resmî API'si yoktur),
-//! OptiFine'ın kendi Patcher'ı yerel Java ile çalıştırılarak kütüphane üretilir ve
-//! launchwrapper ile başlatılır. Ana ayna dosyayı gönüllü OpenBMCLAPI düğümlerine yönlendirir;
-//! yönlendirme adresindeki SHA-1 ana aynadan alınır ve düğümden gelen dosya buna göre doğrulanır.
+//! OptiFine: dosyalar BMCLAPI aynasından indirilir (OptiFine'ın resmî API'si yoktur), OptiFine'ın kendi
+//! Patcher'ı yerel Java ile çalıştırılarak kütüphane üretilir ve launchwrapper ile başlatılır.
+//! İndirilen jar çalıştırıldığı için aynaya güvenilmez: sürümler ve SHA-1 özetleri launcher'a gömülü listeden
+//! gelir (resources/optifine.json, scripts/optifine-hashes.mjs üretir), listede olmayan dosya çalıştırılmaz.
+//! Sitemiz aynı listenin yenisini sunar; oradan yalnızca yeni sürüm eklenir, gömülü bir özet değiştirilemez.
 use crate::{fabric::LoaderVersion, fabric::LoaderVersions, net, profiles, runtime};
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::blocking::Client;
-use serde::Deserialize;
 use sha1::{Digest, Sha1};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
 const MIRROR: &str = "bmclapi2.bangbang93.com";
 const MAX_JAR: u64 = 64 * 1024 * 1024;
 
-fn approved(url: &str) -> bool {
-    reqwest::Url::parse(url).is_ok_and(|u| {
-        u.scheme() == "https"
-            && u.username().is_empty()
-            && u.password().is_none()
-            && u.port().is_none()
-            && u.host_str() == Some(MIRROR)
-    })
-}
-/// Ana aynaya yönlendirme izlemeden istek atan istemci.
-fn mirror_client() -> Result<Client> {
-    Ok(Client::builder()
-        .https_only(true)
-        .user_agent(concat!("PatronLauncher/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(60))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()?)
-}
-/// Düğümden indirme: herhangi bir HTTPS sunucu olabilir; bütünlük SHA-1 ile sağlanır.
-fn node_client() -> Result<Client> {
-    Ok(Client::builder()
-        .https_only(true)
-        .user_agent(concat!("PatronLauncher/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(300))
-        .redirect(reqwest::redirect::Policy::limited(3))
-        .build()?)
-}
-/// "/download/<sha1>" biçimindeki düğüm adresinden özeti çıkarır.
-fn node_sha1(url: &reqwest::Url) -> Option<String> {
-    let mut segments = url.path_segments()?;
-    (segments.next()? == "download")
-        .then(|| segments.next())
-        .flatten()
-        .filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-        .map(str::to_ascii_lowercase)
-}
-/// Ana aynanın yönlendirmelerini izleyerek düğüm adresini ve SHA-1'i bulur.
-fn resolve_download(start: &str) -> Result<(reqwest::Url, String)> {
-    let client = mirror_client()?;
-    let mut url = reqwest::Url::parse(start)?;
-    for _ in 0..4 {
-        ensure!(approved(url.as_str()), "OptiFine adresi ana aynada değil.");
-        let response = client.get(url.clone()).send()?;
-        ensure!(response.status().is_redirection(), "OptiFine aynası beklenen yönlendirmeyi vermedi.");
-        let location = response
-            .headers()
-            .get(reqwest::header::LOCATION)
-            .and_then(|v| v.to_str().ok())
-            .context("OptiFine yönlendirme adresi eksik")?;
-        let next = url.join(location)?;
-        if next.host_str() == Some(MIRROR) {
-            url = next;
+const LIST: &str = include_str!("../resources/optifine.json");
+
+/// Minecraft sürümü → OptiFine sürümü ("tür+yama") → SHA-1.
+type Hashes = BTreeMap<String, BTreeMap<String, String>>;
+
+/// Gömülü listeye sitedekinin yenilerini ekler; geçersiz kayıtlar atlanır, var olan özet değişmez.
+fn merged(mut list: Hashes, newer: Hashes) -> Hashes {
+    for (mc, files) in newer {
+        if crate::fabric::identifier(&mc).is_err() {
             continue;
         }
-        ensure!(
-            next.scheme() == "https" && next.username().is_empty() && next.password().is_none(),
-            "OptiFine indirme adresi güvenli değil."
-        );
-        let sha1 = node_sha1(&next).context("OptiFine indirme adresinde özet yok.")?;
-        return Ok((next, sha1));
+        let known = list.entry(mc).or_default();
+        for (version, sha1) in files {
+            if split(&version).is_ok() && sha1.len() == 40 && sha1.bytes().all(|b| b.is_ascii_hexdigit()) {
+                known.entry(version).or_insert(sha1.to_ascii_lowercase());
+            }
+        }
     }
-    bail!("OptiFine aynası çok fazla yönlendirme yaptı.")
+    list
 }
+/// Sitedeki liste; ulaşılamazsa gömülü liste yeter.
+fn from_site() -> Result<Hashes> {
+    let base = crate::patron_account::base_url()?;
+    let response = crate::patron_account::client(&base)?
+        .get(format!("{base}/optifine.json"))
+        .timeout(Duration::from_secs(5))
+        .send()?
+        .error_for_status()?;
+    let mut bytes = Vec::new();
+    response.take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 1024 * 1024, "OptiFine listesi çok büyük.");
+    Ok(serde_json::from_slice(&bytes)?)
+}
+fn hashes() -> Result<&'static Hashes> {
+    static HASHES: OnceLock<Hashes> = OnceLock::new();
+    if let Some(list) = HASHES.get() {
+        return Ok(list);
+    }
+    let built_in: Hashes = serde_json::from_str(LIST)?;
+    Ok(HASHES.get_or_init(|| merged(built_in, from_site().unwrap_or_default())))
+}
+/// Yönlendirme herhangi bir HTTPS sunucuya gidebilir (gönüllü düğümler); bütünlük sabit özetle sağlanır.
 fn client() -> Result<Client> {
     Ok(Client::builder()
         .https_only(true)
         .user_agent(concat!("PatronLauncher/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(300))
-        .redirect(reqwest::redirect::Policy::custom(|a| {
-            if a.previous().len() >= 5 || !approved(a.url().as_str()) {
-                a.error("OptiFine yönlendirmesi reddedildi")
-            } else {
-                a.follow()
-            }
-        }))
+        .redirect(reqwest::redirect::Policy::limited(5))
         .build()?)
-}
-#[derive(Deserialize)]
-struct Entry {
-    #[serde(rename = "type")]
-    kind: String,
-    patch: String,
-    filename: String,
 }
 /// Sürüm kimliği "tür+yama" biçimindedir (ör. HD_U+J1).
 fn split(version: &str) -> Result<(&str, &str)> {
@@ -116,27 +84,24 @@ fn split(version: &str) -> Result<(&str, &str)> {
     );
     Ok((kind, patch))
 }
-pub fn versions(mc: &str) -> Result<LoaderVersions> {
-    crate::fabric::identifier(mc)?;
-    let url = format!("https://{MIRROR}/optifine/{mc}");
-    let response = client()?.get(&url).send()?.error_for_status()?;
-    let mut bytes = Vec::new();
-    response.take(2 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= 2 * 1024 * 1024, "OptiFine listesi çok büyük.");
-    let entries: Vec<Entry> = serde_json::from_slice(&bytes)?;
-    let mut versions: Vec<LoaderVersion> = entries
+fn list_versions(list: &Hashes, mc: &str) -> LoaderVersions {
+    let mut versions: Vec<LoaderVersion> = list
+        .get(mc)
         .into_iter()
-        .map(|e| LoaderVersion {
-            stable: !e.filename.starts_with("preview_"),
-            version: format!("{}+{}", e.kind, e.patch),
+        .flat_map(|files| files.keys())
+        .map(|version| LoaderVersion {
+            stable: !version.contains("+pre"),
+            version: version.clone(),
         })
-        .filter(|v| split(&v.version).is_ok())
         .collect();
     // Kararlılar önce; aynı grupta harf/sayı sırasına göre en yeni üstte.
     versions.sort_by(|a, b| b.stable.cmp(&a.stable).then_with(|| b.version.cmp(&a.version)));
-    versions.dedup_by(|a, b| a.version == b.version);
     let default_version = versions.iter().find(|v| v.stable).map(|v| v.version.clone());
-    Ok(LoaderVersions { versions, default_version })
+    LoaderVersions { versions, default_version }
+}
+pub fn versions(mc: &str) -> Result<LoaderVersions> {
+    crate::fabric::identifier(mc)?;
+    Ok(list_versions(hashes()?, mc))
 }
 pub fn resolve(mc: &str, requested: Option<&str>) -> Result<String> {
     let options = versions(mc)?;
@@ -195,8 +160,14 @@ fn install(root: &Path, mc: &str, version: &str, vanilla: &Value, java: &Path, c
     fs::create_dir_all(&stage)?;
     let result = (|| -> Result<Value> {
         notify(format!("OptiFine {} indiriliyor…", version.replace('+', " ")));
-        let (node, expected) = resolve_download(&format!("https://{MIRROR}/optifine/{mc}/{kind}/{patch}"))?;
-        let mut response = node_client()?.get(node).send()?.error_for_status()?;
+        let expected = hashes()?
+            .get(mc)
+            .and_then(|files| files.get(version))
+            .context("Bu OptiFine sürümünün doğrulama özeti bilinmiyor; başka bir sürüm seçin.")?;
+        let mut response = client()?
+            .get(format!("https://{MIRROR}/optifine/{mc}/{kind}/{patch}"))
+            .send()?
+            .error_for_status()?;
         let installer = stage.join("OptiFine.jar");
         let mut out = fs::File::create(&installer)?;
         let mut hash = Sha1::new();
@@ -215,7 +186,7 @@ fn install(root: &Path, mc: &str, version: &str, vanilla: &Value, java: &Path, c
         }
         drop(out);
         ensure!(
-            format!("{:x}", hash.finalize()) == expected,
+            format!("{:x}", hash.finalize()) == *expected,
             "OptiFine dosyası doğrulanamadı (SHA-1 eşleşmiyor)."
         );
         let mut zip = zip::ZipArchive::new(fs::File::open(&installer)?).context("OptiFine dosyası geçersiz")?;
@@ -321,20 +292,40 @@ pub fn prepare(
 mod tests {
     use super::*;
     #[test]
-    fn versions_and_hosts_are_validated() {
+    fn versions_are_validated() {
         assert_eq!(split("HD_U+J1").unwrap(), ("HD_U", "J1"));
         assert_eq!(split("HD_U_J1+pre10").unwrap(), ("HD_U_J1", "pre10"));
         assert!(split("HD_U").is_err());
         assert!(split("HD/U+J1").is_err());
-        assert!(approved("https://bmclapi2.bangbang93.com/maven/com/optifine/x.jar"));
-        assert!(!approved("http://bmclapi2.bangbang93.com/x"));
-        assert!(!approved("https://evil.test/x"));
-        let node = reqwest::Url::parse(
-            "https://bmclapi.node.test:443/download/CEE35B83C75DA33DC07FFBB344386CAE5CDC5C5B?name=a.jar",
-        )
-        .unwrap();
-        assert_eq!(node_sha1(&node).as_deref(), Some("cee35b83c75da33dc07ffbb344386cae5cdc5c5b"));
-        assert!(node_sha1(&reqwest::Url::parse("https://n.test/files/abc").unwrap()).is_none());
+    }
+    #[test]
+    fn built_in_list_is_complete_and_valid() {
+        let list: Hashes = serde_json::from_str(LIST).unwrap();
+        // Geçersiz kayıt olsaydı birleştirme onu atlardı.
+        assert_eq!(merged(Hashes::new(), list.clone()), list);
+        for mc in ["1.8.9", "1.12.2", "1.16.5", "1.20.1", "1.21.1"] {
+            let versions = list_versions(&list, mc);
+            assert!(versions.default_version.is_some(), "{mc}");
+            assert!(versions.versions[0].stable, "{mc}");
+        }
+        assert_eq!(list_versions(&list, "1.21.1").default_version.as_deref(), Some("HD_U+J1"));
+        assert!(list_versions(&list, "9.9.9").versions.is_empty());
+    }
+    #[test]
+    fn site_list_adds_but_never_replaces() {
+        let files = |items: &[(&str, &str)]| -> BTreeMap<String, String> {
+            items.iter().map(|(v, h)| (v.to_string(), h.to_string())).collect()
+        };
+        let (old, new) = ("a".repeat(40), "B".repeat(40));
+        let list = merged(
+            Hashes::from([("1.21.1".into(), files(&[("HD_U+J1", &old)]))]),
+            Hashes::from([
+                ("1.21.1".into(), files(&[("HD_U+J1", &new), ("HD_U+J2", &new), ("HD_U+J3", "x"), ("../x", &new)])),
+                ("../1".into(), files(&[("HD_U+J1", &new)])),
+            ]),
+        );
+        assert_eq!(list.len(), 1);
+        assert_eq!(list["1.21.1"], files(&[("HD_U+J1", &old), ("HD_U+J2", &new.to_lowercase())]));
     }
     #[test]
     fn merge_uses_launchwrapper_and_tweaker() {

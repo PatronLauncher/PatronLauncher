@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿# -KeepPClient: PClient değişmediyse yeniden derlenmez; depodaki, son sürümle dağıtılan jar'lar aynen kullanılır.
+param([switch]$KeepPClient)
+$ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $projectRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $appRoot = Join-Path $projectRoot 'patronlauncher-tauri'
@@ -16,11 +18,6 @@ try {
         $env:CARGO_HOME = Join-Path $projectRoot '.tools/cargo'
         $env:RUSTUP_HOME = Join-Path $projectRoot '.tools/rustup'
         $env:PATH = "$(Split-Path -Parent $localCargo);$env:PATH"
-    }
-    # CurseForge anahtarı git dışındaki dosyadan derlemeye gömülür; dosya yoksa atlanır.
-    $curseForgeKey = Join-Path $projectRoot '.secrets/curseforge.key'
-    if (Test-Path -LiteralPath $curseForgeKey -PathType Leaf) {
-        $env:PATRONLAUNCHER_CURSEFORGE_KEY = (Get-Content -LiteralPath $curseForgeKey -Raw).Trim()
     }
     # Modrinth'e gönderilen User-Agent iletişim bilgisi; kaynak kodda kişisel adres tutulmaz.
     $contact = Join-Path $projectRoot '.secrets/contact'
@@ -55,7 +52,7 @@ try {
     $pclient26 = @('26.2', '26.1.2')
     # Legacy Fabric ile ayrı derleme (pclient/legacy, Java 8 hedefli).
     $pclientLegacy = @('1.12.2', '1.8.9')
-    if ((Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
+    if (-not $KeepPClient -and (Test-Path -LiteralPath $pclientRoot -PathType Container) -and $gradle) {
         # JAVA_HOME geçerli bir JDK'yı göstermiyorsa (ör. sonu \bin) yalnızca bu işlem için düzeltilir.
         $validHome = $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/javac.exe') -PathType Leaf)
         if (-not $validHome -and (Test-Path -LiteralPath $jdk -PathType Container)) { $env:JAVA_HOME = $jdk }
@@ -99,7 +96,7 @@ try {
     } elseif (-not (Test-Path -LiteralPath $pclientJar -PathType Leaf)) {
         throw 'PClient jar yok ve Gradle bulunamadı.'
     } else {
-        Write-Output 'Gradle bulunamadı; son derlenen PClient jar kullanılıyor.'
+        Write-Output 'PClient yeniden derlenmedi; son derlenen jar kullanılıyor.'
     }
     # Arayüz derlemesi Rust tarafına gömüldüğü için Cargo adımlarından önce yapılır.
     Invoke-Native 'npm.cmd' @('run', 'build')

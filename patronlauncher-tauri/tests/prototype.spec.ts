@@ -1443,7 +1443,7 @@ test("CurseForge source searches with the key and installs a mod plan after appr
     w.setState({ profiles: [{ id: "p", name: "OldWorld", version: "1.21.11", loader: "Fabric", loader_version: "0.18.4" }] });
     w.__TAURI_INTERNALS__.invoke = async (command: string, args: any = {}) => {
       if (command.startsWith("curseforge_")) w.commands.push({ command, args });
-      if (command === "curseforge_key_status") return "bundled";
+      if (command === "curseforge_key_status") return "site";
       if (command === "curseforge_categories") return { data: [{ id: 420, name: "Performance" }] };
       if (command === "curseforge_search")
         return { pagination: { totalCount: 1 }, data: [{ id: 394468, name: "Sodium CF", summary: "Fast", downloadCount: 1200000, dateModified: "2026-11-01T00:00:00Z", authors: [{ name: "jelly" }], categories: [{ id: 420, name: "Performance" }] }] };

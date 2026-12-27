@@ -211,8 +211,14 @@ Vanilla, Fabric, Quilt, NeoForge, Forge ve OptiFine `src-tauri/src/loaders.rs` �
 Fabric/Quilt profil JSON'ları resmî Meta servislerinden okunur. NeoForge/Forge için resmî Maven'deki
 kurulum programı SHA-1 ile doğrulanarak indirilir; istemci tarafı işlemcileri (binary patch vb.)
 oyunun Java sürümüyle çalıştırılır ve çıktılar varsa özetleriyle denetlenir. OptiFine'ın resmî
-API'si olmadığından sürümler ve dosyalar BMCLAPI aynasından (bmclapi2.bangbang93.com) alınır;
-aynanın özet bilgisi yoktur, bu yüzden dosyanın yapısı denetlenir ve SHA-1'i kaydedilir.
+API'si olmadığından dosyalar BMCLAPI aynasından (bmclapi2.bangbang93.com) iner. Aynaya güvenilmez:
+sürümler ve SHA-1 özetleri `src-tauri/resources/optifine.json` listesinden gelir, listede olmayan ya da
+özeti tutmayan dosya çalıştırılmaz. Yeni bir OptiFine çıkınca `node scripts/optifine-hashes.mjs --verify`
+listeye yalnızca yenileri ekler (var olan özet değişmez) ve kopyasını `PatronLauncherWeb/public/optifine.json`
+dosyasına yazar; site yayınlanınca yeni sürüm, launcher güncellemesi gerekmeden görünür.
+
+CurseForge araması sitemizdeki `/api/launcher/curseforge` vekilinden geçer; API anahtarı yalnızca sitede
+(`CURSEFORGE_API_KEY` sırrı) durur, launcher'a gömülmez.
 
 Komut satırı testleri (ağ ve Java gerektirir, `PATRONLAUNCHER_DATA_DIR` ile izole çalıştırın):
 `--smoke-install <Minecraft> <fabric|quilt|neoforge|forge|optifine> [sürüm]` yalnızca kurar,

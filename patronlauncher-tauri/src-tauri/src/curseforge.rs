@@ -1,6 +1,8 @@
 //! CurseForge Core API: arama, proje ayrıntısı, dosyalar ve doğrulanmış kurulum.
-//! Anahtar önce Windows Kimlik Bilgisi Yöneticisi'nden, yoksa derlemeye gömülü
-//! değerden okunur; arayüze hiçbir zaman gönderilmez.
+//! API anahtarı launcher'da bulunmaz: istekler sitemizdeki vekile gider, anahtarı orası ekler
+//! (PatronLauncherWeb/src/pages/api/launcher/curseforge). Windows Kimlik Bilgisi Yöneticisi'nde kullanıcının
+//! kendi anahtarı varsa doğrudan CurseForge'a bağlanılır; o anahtar arayüze hiçbir zaman gönderilmez.
+//! Dosyalar her zaman CurseForge'un kendi CDN'inden iner ve SHA-1 ile doğrulanır.
 use crate::{content, model::Profile, mods, performance};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -55,23 +57,9 @@ fn entry() -> Result<keyring::Entry> {
 fn stored_key() -> Option<String> {
     entry().ok()?.get_password().ok().filter(|k| !k.trim().is_empty())
 }
-fn bundled_key() -> Option<&'static str> {
-    option_env!("PATRONLAUNCHER_CURSEFORGE_KEY").filter(|k| !k.trim().is_empty())
-}
-fn key() -> Result<String> {
-    stored_key()
-        .or_else(|| bundled_key().map(str::to_string))
-        .context("CurseForge API anahtarı ayarlanmadı. Ayarlar › Gelişmiş bölümünden ekleyin.")
-}
-/// "user": kullanıcı anahtarı, "bundled": derlemeye gömülü, "missing": yok.
+/// "user": kullanıcının kendi anahtarı, "site": sitemizdeki vekil.
 pub fn key_status() -> &'static str {
-    if stored_key().is_some() {
-        "user"
-    } else if bundled_key().is_some() {
-        "bundled"
-    } else {
-        "missing"
-    }
+    if stored_key().is_some() { "user" } else { "site" }
 }
 fn key_format_ok(key: &str) -> bool {
     (20..=200).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_graphic())
@@ -79,7 +67,9 @@ fn key_format_ok(key: &str) -> bool {
 pub fn set_key(key: &str) -> Result<()> {
     let key = key.trim();
     ensure!(key_format_ok(key), "API anahtarı biçimi geçersiz.");
-    request_with(key, "games/432", &[]).context("Anahtar CurseForge tarafından doğrulanamadı")?;
+    Api::direct(key.to_string())
+        .get("games/432", &[])
+        .context("Anahtar CurseForge tarafından doğrulanamadı")?;
     entry()?.set_password(key)?;
     clear_cache();
     Ok(())
@@ -101,59 +91,70 @@ fn clear_cache() {
         c.clear();
     }
 }
-fn api_client() -> Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder()
-        .https_only(true)
-        .user_agent(concat!("PatronLauncher/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()?)
+/// İsteklerin gittiği yer: `key` varsa doğrudan CurseForge, yoksa sitemizdeki vekil.
+struct Api {
+    base: String,
+    key: Option<String>,
 }
-fn request_with(key: &str, path: &str, query: &[(&str, String)]) -> Result<Value> {
-    let mut url = reqwest::Url::parse("https://api.curseforge.com/v1/")?.join(path)?;
-    ensure!(url.host_str() == Some("api.curseforge.com"), "CurseForge adresi reddedildi.");
-    url.query_pairs_mut()
-        .extend_pairs(query.iter().map(|(k, v)| (*k, v.as_str())));
-    let response = api_client()?
-        .get(url)
-        .header("x-api-key", key)
-        .header("Accept", "application/json")
-        .send()
-        .context("CurseForge bağlantısı kurulamadı")?;
-    match response.status().as_u16() {
-        403 | 401 => bail!("CurseForge API anahtarı geçersiz veya yetkisiz."),
-        404 => bail!("CurseForge içeriği bulunamadı."),
-        429 => bail!("CurseForge istek sınırına ulaşıldı. Biraz sonra tekrar deneyin."),
-        _ => {}
+impl Api {
+    fn direct(key: String) -> Self {
+        Self { base: "https://api.curseforge.com/v1/".into(), key: Some(key) }
     }
-    let response = response.error_for_status()?;
-    let mut bytes = Vec::new();
-    response.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= 8 * 1024 * 1024, "CurseForge yanıtı çok büyük.");
-    Ok(serde_json::from_slice(&bytes)?)
-}
-/// Toplu sorgular (mod paketindeki dosyalar ve modlar) için POST; önbelleğe alınmaz.
-fn post(path: &str, body: &Value) -> Result<Value> {
-    let url = reqwest::Url::parse("https://api.curseforge.com/v1/")?.join(path)?;
-    ensure!(url.host_str() == Some("api.curseforge.com"), "CurseForge adresi reddedildi.");
-    let response = api_client()?
-        .post(url)
-        .header("x-api-key", key()?)
-        .header("Accept", "application/json")
-        .json(body)
-        .send()
-        .context("CurseForge bağlantısı kurulamadı")?;
-    match response.status().as_u16() {
-        403 | 401 => bail!("CurseForge API anahtarı geçersiz veya yetkisiz."),
-        429 => bail!("CurseForge istek sınırına ulaşıldı. Biraz sonra tekrar deneyin."),
-        _ => {}
+    fn site(website: &str) -> Self {
+        Self { base: format!("{website}/api/launcher/curseforge/"), key: None }
     }
-    let response = response.error_for_status()?;
-    let mut bytes = Vec::new();
-    response.take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= 32 * 1024 * 1024, "CurseForge yanıtı çok büyük.");
-    Ok(serde_json::from_slice(&bytes)?)
+    fn current() -> Result<Self> {
+        Ok(match stored_key() {
+            Some(key) => Self::direct(key),
+            None => Self::site(&crate::patron_account::base_url()?),
+        })
+    }
+    fn url(&self, path: &str) -> Result<reqwest::Url> {
+        let url = reqwest::Url::parse(&self.base)?.join(path)?;
+        ensure!(url.as_str().starts_with(&self.base), "CurseForge adresi reddedildi.");
+        Ok(url)
+    }
+    fn send(&self, method: reqwest::Method, url: reqwest::Url, body: Option<&Value>, limit: u64) -> Result<Value> {
+        let client = reqwest::blocking::Client::builder()
+            // Yalnızca yerel geliştirme sitesi (PATRONLAUNCHER_WEB) http olabilir.
+            .https_only(self.base.starts_with("https://"))
+            .user_agent(concat!("PatronLauncher/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
+        let mut request = client.request(method, url).header("Accept", "application/json");
+        if let Some(key) = &self.key {
+            request = request.header("x-api-key", key);
+        }
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let response = request.send().context("CurseForge bağlantısı kurulamadı")?;
+        match response.status().as_u16() {
+            200 => {}
+            401 | 403 if self.key.is_some() => bail!("CurseForge API anahtarı geçersiz veya yetkisiz."),
+            404 => bail!("CurseForge içeriği bulunamadı."),
+            429 => bail!("CurseForge istek sınırına ulaşıldı. Biraz sonra tekrar deneyin."),
+            status => bail!("CurseForge şu anda yanıt vermiyor ({status}). Biraz sonra tekrar deneyin."),
+        }
+        let mut bytes = Vec::new();
+        response.take(limit + 1).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() as u64 <= limit, "CurseForge yanıtı çok büyük.");
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+    fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
+        let mut url = self.url(path)?;
+        if !query.is_empty() {
+            url.query_pairs_mut()
+                .extend_pairs(query.iter().map(|(k, v)| (*k, v.as_str())));
+        }
+        self.send(reqwest::Method::GET, url, None, 8 * 1024 * 1024)
+    }
+    /// Toplu sorgular (mod paketindeki dosyalar ve modlar) için; önbelleğe alınmaz.
+    fn post(&self, path: &str, body: &Value) -> Result<Value> {
+        self.send(reqwest::Method::POST, self.url(path)?, Some(body), 32 * 1024 * 1024)
+    }
 }
 /// Mod paketinin en yeni dosyası (önce kararlılar).
 pub fn pack_file(project: u32) -> Result<CfFile> {
@@ -186,17 +187,18 @@ pub struct PackRef {
 }
 /// Paket manifestindeki dosya kimliklerini çözer (500'lük gruplarla).
 pub fn pack_files(ids: &[(u32, u32)]) -> Result<Vec<PackRef>> {
+    let api = Api::current()?;
     let mut files = HashMap::new();
     let mut mods = HashMap::new();
     for chunk in ids.chunks(500) {
         let list: Vec<CfFile> = serde_json::from_value(
-            post("mods/files", &json!({ "fileIds": chunk.iter().map(|(_, f)| f).collect::<Vec<_>>() }))?["data"].clone(),
+            api.post("mods/files", &json!({ "fileIds": chunk.iter().map(|(_, f)| f).collect::<Vec<_>>() }))?["data"].clone(),
         )?;
         for f in list {
             files.insert(f.id, f);
         }
         let projects: Vec<Value> = serde_json::from_value(
-            post("mods", &json!({ "modIds": chunk.iter().map(|(p, _)| p).collect::<Vec<_>>(), "filterPcOnly": true }))?["data"]
+            api.post("mods", &json!({ "modIds": chunk.iter().map(|(p, _)| p).collect::<Vec<_>>(), "filterPcOnly": true }))?["data"]
                 .clone(),
         )?;
         for m in projects {
@@ -235,7 +237,7 @@ fn get(path: &str, query: &[(&str, String)]) -> Result<Value> {
     {
         return Ok(v.clone());
     }
-    let value = request_with(&key()?, path, query)?;
+    let value = Api::current()?.get(path, query)?;
     if let Ok(mut c) = cache.lock() {
         if c.len() >= 128 {
             c.clear();
@@ -662,6 +664,21 @@ mod tests {
         assert!(!key_format_ok("short"));
         assert!(!key_format_ok("has space inside the api key value"));
         assert!(key_format_ok("$2a$10$abcdefghijklmnopqrstuv"));
+    }
+    #[test]
+    fn requests_stay_on_the_chosen_server() {
+        let site = Api::site("https://patronlauncher.net");
+        assert!(site.key.is_none());
+        assert_eq!(
+            site.url("mods/search").unwrap().as_str(),
+            "https://patronlauncher.net/api/launcher/curseforge/mods/search"
+        );
+        let direct = Api::direct("k".into());
+        assert_eq!(direct.url("mods/1/files").unwrap().as_str(), "https://api.curseforge.com/v1/mods/1/files");
+        for bad in ["/v2/x", "../x", "https://evil.test/x", "//evil.test/x"] {
+            assert!(site.url(bad).is_err(), "{bad}");
+            assert!(direct.url(bad).is_err(), "{bad}");
+        }
     }
     #[test]
     fn files_require_cdn_url_and_sha1() {
