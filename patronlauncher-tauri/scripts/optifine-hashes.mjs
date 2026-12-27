@@ -1,9 +1,10 @@
-// OptiFine dosyalarının SHA-1 listesi: node scripts/optifine-hashes.mjs [--verify] [--accept]
+// OptiFine dosyalarının SHA-1 listesi: node scripts/optifine-hashes.mjs [--verify] [--accept <sürüm>=<sha1> ...]
 // OptiFine'ın API'si olmadığı için dosyalar BMCLAPI aynasından iner. Launcher yalnızca bu listedeki özetlerle eşleşen dosyayı
 // çalıştırır; ayna sonradan ele geçirilse ya da bir dosyayı değiştirse bile kurulum reddedilir.
 // Kural: listedeki bir özet asla değişmez. Ayna farklı bir özet verirse betik durur ve elle bakmak gerekir.
 // Yeni dosya indirilir ve resmî siteden alınan bağımsız özetle (nixpkgs) karşılaştırılır; tutmazsa hiçbir şey yazılmaz. Orada henüz
-// olmayan sürüm listeye girmez, yalnızca özeti yazdırılır: dosya optifine.net'ten elle indirilip aynı özet görülünce --accept ile eklenir.
+// olmayan sürüm listeye girmez, yalnızca özeti yazdırılır: dosya optifine.net'ten elle indirilir ve o dosyanın özeti --accept ile verilir
+// (ör. --accept 1.21.12_HD_U_J9=<sha1>). Aynadaki dosya tam bu özeti vermiyorsa yine eklenmez.
 // --verify: listenin nixpkgs'te bulunan bütün eski kayıtlarını da yeniden indirip karşılaştırır.
 // Liste iki yere yazılır: launcher'a gömülen dosya ve sitenin sunduğu kopya (yeni sürüm, launcher güncellemesi olmadan eklenebilir).
 import { createHash } from 'node:crypto';
@@ -92,10 +93,15 @@ function nixHex(text) {
 const official = new Map(Object.values(await retry(async () => (await fetch(NIX, { headers })).json())).map((v) => [v.version, nixHex(v.sha256)]));
 const matches = (version, bytes) =>
   digest('sha256', bytes) === official.get(version) || (version in REVIEWED && digest('sha1', bytes) === REVIEWED[version]);
-const accept = process.argv.includes('--accept');
+/** Elle onaylananlar: "sürüm=sha1". */
+const approved = new Set(process.argv.slice(2).filter((a) => /^[\w.-]+=[0-9a-f]{40}$/i.test(a)).map((a) => a.replace(/[^=]+$/, (h) => h.toLowerCase())));
+if (process.argv.includes('--accept') && !approved.size) {
+  console.error('Usage: --accept <version>=<sha1> ...');
+  process.exit(1);
+}
 
 const entries = await retry(async () => (await fetch(`${MIRROR}/optifine/versionList`, { headers })).json());
-const valid = entries.filter((e) => /^[\w.-]{1,32}$/.test(e.mcversion) && PART.test(e.type) && PART.test(e.patch));
+const valid = entries.filter((e) => /^[\w.-]{1,32}$/.test(e.mcversion) && PART.test(e.type) && PART.test(e.patch) && /^[\w.-]+\.jar$/.test(e.filename));
 const wanted = valid.filter((e) => !known[e.mcversion]?.[`${e.type}+${e.patch}`]);
 console.log(`${entries.length} files on the mirror, ${wanted.length} new`);
 const list = structuredClone(known);
@@ -113,8 +119,11 @@ await each(wanted, 6, async (e) => {
     const version = `${e.mcversion}_${e.type}_${e.patch}`;
     const sha1 = digest('sha1', bytes);
     if (official.has(version) && !matches(version, bytes)) wrong.push(version);
-    else if (!official.has(version) && !accept) pending.push(`${e.filename} ${sha1}`);
-    else (list[e.mcversion] ??= {})[`${e.type}+${e.patch}`] = sha1;
+    else if (!official.has(version) && !approved.has(`${version}=${sha1}`)) pending.push(`${version}=${sha1}`);
+    else {
+      if (!official.has(version)) console.log(`approved by hand: ${version}=${sha1}`);
+      (list[e.mcversion] ??= {})[`${e.type}+${e.patch}`] = sha1;
+    }
   } catch (error) {
     failed.push(`${e.filename}: ${error.cause?.code ?? error.message}`);
   }
@@ -148,7 +157,7 @@ if (wrong.length) {
   process.exit(1);
 }
 save();
-if (pending.length) console.log(`${pending.length} new files have no independent hash yet and were NOT added (compare with optifine.net, then --accept):\n${pending.join('\n')}`);
+if (pending.length) console.log(`${pending.length} new files have no independent hash yet and were NOT added (compare with the file from optifine.net, then --accept <version>=<sha1>):\n${pending.join('\n')}`);
 
 if (failed.length) {
   console.error(`${failed.length} could not be read (run again):\n${failed.slice(0, 5).join('\n')}`);
