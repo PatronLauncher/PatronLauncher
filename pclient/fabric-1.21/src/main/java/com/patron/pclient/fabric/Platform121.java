@@ -13,8 +13,10 @@ public final class Platform121 {
 
 	public static void install() {
 		Platform.init(new Game121(), new Screens121(), new Textures121(), Fonts121.INSTANCE, FabricLoader.getInstance().getConfigDir());
-		//#if MC >= 1.21.11
+		//#if MC >= 1.21.5
 		Platform.setWorld(Ghost121.INSTANCE);
+		//#else
+		//$ Platform.setWorld(GhostGl.INSTANCE);
 		//#endif
 		Platform.setDevShots(DevShots.active());
 		Platform.setLog(new Log() {

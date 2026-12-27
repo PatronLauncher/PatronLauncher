@@ -338,12 +338,10 @@ public final class DevShots {
 		}
 		if (worldAt < 0) worldAt = t;
 		int w = t - worldAt;
-		//#if MC >= 26.3
 		if (com.patron.pclient.builds.DevGhost.active()) {
 			ghost(mc, w);
 			return;
 		}
-		//#endif
 		if (System.getProperty("pclient.site") != null) {
 			cosmetics(mc, w);
 			return;
@@ -453,7 +451,6 @@ public final class DevShots {
 		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), full));
 	}
 
-	//#if MC >= 26.3
 	/** -Pdevghost=<klasör>: yalnızca hayalet yapılar (bkz. DevGhost). Önce Turn'ün dönüşleri oyununkiyle karşılaştırılır. */
 	private static void ghost(Minecraft mc, int w) {
 		if (w == 0) {
@@ -495,7 +492,6 @@ public final class DevShots {
 			}
 		PClientFabric.LOG.info("devghost dönüş: {} durum, {} fark, {} blok", states, wrong, blocks.size());
 	}
-	//#endif
 
 	/** -Pdevsite=<adres>: yalnızca kozmetikler. Arkadan, önden, eğilirken, elytra ile, gece ve envanterde. */
 	private static void cosmetics(Minecraft mc, int w) {

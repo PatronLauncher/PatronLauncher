@@ -43,6 +43,14 @@ public final class Mc {
 		//#endif
 	}
 
+	public static net.minecraft.world.level.block.Block block(Identifier id) {
+		//#if MC >= 1.21.2
+		return BuiltInRegistries.BLOCK.getValue(id);
+		//#else
+		//$ return BuiltInRegistries.BLOCK.get(id);
+		//#endif
+	}
+
 	public static Item item(Identifier id) {
 		//#if MC >= 1.21.2
 		return BuiltInRegistries.ITEM.getValue(id);

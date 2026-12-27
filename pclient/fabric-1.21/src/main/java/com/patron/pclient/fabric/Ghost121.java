@@ -1,6 +1,6 @@
 package com.patron.pclient.fabric;
 
-//#if MC >= 1.21.11
+//#if MC >= 1.21.5
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.BlendFunction;
@@ -33,7 +33,6 @@ import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.fog.FogRenderer;
-import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -51,7 +50,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
@@ -67,13 +68,18 @@ public final class Ghost121 extends WorldBlocks {
 	/** solid: katı ve oyuklu bloklar; clear: cam, su, buz. Biri boş olabilir. */
 	private record Mesh(GpuBuffer solid, int solidIndices, GpuBuffer clear, int clearIndices) {}
 
+	//#if MC >= 1.21.11
+	private static final String SHADER = "core/block";
+	//#else
+	//$ private static final String SHADER = "core/terrain";
+	//#endif
 	private static final RenderPipeline DEPTH = pipeline("ghost_depth").withColorWrite(false).withDepthWrite(true).build();
 	private static final RenderPipeline COLOR = pipeline("ghost_color").withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).build();
 
 	/** Dünyadaki yüzeylerle çakışınca titremesin diye kameraya çok az yaklaştırılır. */
 	private static RenderPipeline.Builder pipeline(String name) {
 		return RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("pclient", "pipeline/" + name))
-			.withVertexShader("core/block").withFragmentShader("core/block").withShaderDefine("ALPHA_CUTOUT", 0.3f)
+			.withVertexShader(SHADER).withFragmentShader(SHADER).withShaderDefine("ALPHA_CUTOUT", 0.3f)
 			.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).withUniform("Projection", UniformType.UNIFORM_BUFFER)
 			.withUniform("Fog", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withSampler("Sampler2")
 			.withVertexFormat(DefaultVertexFormat.BLOCK, VertexFormat.Mode.QUADS)
@@ -174,17 +180,17 @@ public final class Ghost121 extends WorldBlocks {
 	}
 
 	/** Ana geçişte, katı bloklar ve varlıklar çizildikten sonra (açık bir çizim geçişi yokken). */
-	public static void draw(CameraRenderState camera) {
+	public static void draw(Vec3 at, Quaternionf turn) {
 		// Birden çok yapı: her biri kendi yerinde, kendi geçişinde çizilir.
-		for (Ghost g : Ghost.all()) draw(camera, g);
+		for (Ghost g : Ghost.all()) draw(at, turn, g);
 	}
 
-	private static void draw(CameraRenderState camera, Ghost g) {
+	private static void draw(Vec3 at, Quaternionf turn, Ghost g) {
 		Minecraft mc = Minecraft.getInstance();
-		g.prepare(camera.pos.x, camera.pos.y, camera.pos.z);
-		Vector3f look = new Vector3f(0, 0, -1).rotate(camera.orientation), up = new Vector3f(0, 1, 0).rotate(camera.orientation);
+		g.prepare(at.x, at.y, at.z);
+		Vector3f look = new Vector3f(0, 0, -1).rotate(turn), up = new Vector3f(0, 1, 0).rotate(turn);
 		float fov = ((GameRendererAccessor) mc.gameRenderer).pclient$fov(mc.gameRenderer.getMainCamera(), 1, true);
-		List<Object> meshes = g.visible(new Eye(camera.pos.x, camera.pos.y, camera.pos.z, look.x, look.y, look.z, up.x, up.y, up.z,
+		List<Object> meshes = g.visible(new Eye(at.x, at.y, at.z, look.x, look.y, look.z, up.x, up.y, up.z,
 			Math.tan(Math.toRadians(fov / 2)), mc.getWindow().getWidth() / (double) Math.max(1, mc.getWindow().getHeight())));
 		if (meshes.isEmpty()) return;
 		if (noFog == null) try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -192,8 +198,13 @@ public final class Ghost121 extends WorldBlocks {
 			for (int i = 0; i < 6; i++) bytes.putFloat(Float.MAX_VALUE);
 			noFog = RenderSystem.getDevice().createBuffer(() -> "PClient no fog", GpuBuffer.USAGE_UNIFORM, bytes.get());
 		}
-		var offset = new Vector3f((float) (g.x - camera.pos.x), (float) (g.y - camera.pos.y), (float) (g.z - camera.pos.z));
+		var offset = new Vector3f((float) (g.x - at.x), (float) (g.y - at.y), (float) (g.z - at.z));
+		//#if MC >= 1.21.11
 		var transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), new Vector4f(0.86f, 0.95f, 1f, 0.72f), offset, new Matrix4f());
+		//#else
+		//$ var transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), new Vector4f(0.86f, 0.95f, 1f, 0.72f), offset, new Matrix4f(), 1f);
+		//$ mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).setFilter(false, true);
+		//#endif
 		var target = mc.getMainRenderTarget();
 		var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "PClient ghost", target.getColorTextureView(),
@@ -202,8 +213,13 @@ public final class Ghost121 extends WorldBlocks {
 			pass.setUniform("Fog", noFog);
 			pass.setUniform("DynamicTransforms", transform);
 			pass.setIndexBuffer(indices.getBuffer(1), indices.type());
+			//#if MC >= 1.21.11
 			pass.bindTexture("Sampler0", mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
 			pass.bindTexture("Sampler2", mc.gameRenderer.lightTexture().getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+			//#else
+			//$ pass.bindSampler("Sampler0", mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView());
+			//$ pass.bindSampler("Sampler2", mc.gameRenderer.lightTexture().getTextureView());
+			//#endif
 			for (RenderPipeline p : new RenderPipeline[] { DEPTH, COLOR }) {
 				pass.setPipeline(p);
 				for (Object o : meshes) if (((Mesh) o).solid != null) draw(pass, ((Mesh) o).solid, ((Mesh) o).solidIndices);
@@ -221,12 +237,16 @@ public final class Ghost121 extends WorldBlocks {
 	private record Shifted(BufferBuilder out, int x, int y, int z) implements VertexConsumer {
 		@Override public VertexConsumer addVertex(float vx, float vy, float vz) { return out.addVertex(vx + x, vy + y, vz + z); }
 		@Override public VertexConsumer setColor(int r, int g, int b, int a) { return out.setColor(r, g, b, a); }
+		//#if MC >= 1.21.11
 		@Override public VertexConsumer setColor(int color) { return out.setColor(color); }
+		//#endif
 		@Override public VertexConsumer setUv(float u, float v) { return out.setUv(u, v); }
 		@Override public VertexConsumer setUv1(int u, int v) { return out.setUv1(u, v); }
 		@Override public VertexConsumer setUv2(int u, int v) { return out.setUv2(u, v); }
 		@Override public VertexConsumer setNormal(float nx, float ny, float nz) { return out.setNormal(nx, ny, nz); }
+		//#if MC >= 1.21.11
 		@Override public VertexConsumer setLineWidth(float w) { return out.setLineWidth(w); }
+		//#endif
 	}
 
 	/** Yapıyı oyunun blok çizicisine dünya gibi gösterir: yerler yapının köşesine göre, ışık her yerde tam. */
@@ -247,6 +267,6 @@ public final class Ghost121 extends WorldBlocks {
 	}
 }
 //#else
-//$ /** Hayalet yapı bu sürüme henüz bağlanmadı. */
+//$ /** 1.21.5 öncesinde hayaleti GhostGl çizer. */
 //$ public final class Ghost121 { private Ghost121() {} }
 //#endif

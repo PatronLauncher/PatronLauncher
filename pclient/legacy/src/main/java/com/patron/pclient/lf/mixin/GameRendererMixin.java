@@ -92,13 +92,14 @@ public abstract class GameRendererMixin {
 	//$ private void pclient$totem(int x, int y, float tickDelta, CallbackInfo ci) {
 	//$ 	if (com.patron.pclient.modules.InterfaceModules.ScreenEffects.hideTotem()) ci.cancel();
 	//$ }
-	//#else
+	//#endif
 
 	/** Hayalet yapı (Yapı Atölyesi) ve chunk sınırları (1.8.9'da F3+G yok) varlıklardan sonra çizilir. */
 	@Inject(method = "renderWorld(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;renderEntities(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/CameraView;F)V", shift = At.Shift.AFTER))
 	private void pclient$chunkBorders(int pass, float tickDelta, long limit, CallbackInfo ci) {
 		com.patron.pclient.lf.Ghost189.draw(tickDelta);
+		//#if MC < 1.12
 		World189.renderChunkBorders();
+		//#endif
 	}
-	//#endif
 }

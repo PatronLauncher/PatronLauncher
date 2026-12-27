@@ -32,7 +32,7 @@ final class Player189 implements PlayerView {
 	static ItemInfo item(ItemStack s) {
 		//#if MC >= 1.12
 		//$ if (s == null || s.isEmpty()) return EMPTY;
-		//$ return new ItemInfo(s, false, s.isDamageable(), s.getMaxDamage(), s.getDamage(), s.getCount(), s.hasCustomName() ? s.getCustomName() : null);
+		//$ return new ItemInfo(s, false, s.isDamageable(), s.getMaxDamage(), s.getDamage(), s.getCount(), s.getCustomName());
 		//#else
 		if (s == null || s.getItem() == null) return EMPTY;
 		return new ItemInfo(s, false, s.isDamageable(), s.getMaxDamage(), s.getDamage(), s.count, s.getCustomName());

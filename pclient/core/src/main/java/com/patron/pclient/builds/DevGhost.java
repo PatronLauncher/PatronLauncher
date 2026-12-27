@@ -61,6 +61,8 @@ public final class DevGhost {
 			files = new File(DIR).listFiles((d, n) -> !n.endsWith(".txt"));
 			Arrays.sort(files);
 			for (String c : new String[] { "time set 6000", "gamemode spectator @a", "gamerule randomTickSpeed 0", "gamerule random_tick_speed 0" }) game.command(c);
+			// Bazı sürümlerde doğma yeri uzaktır: bloklar konmadan önce alan yüklensin.
+			look(game, -2, game.ground() + 9, 0.5, 20, game.ground() + 2, 0.5);
 		}
 		since++;
 		try {
@@ -135,8 +137,9 @@ public final class DevGhost {
 				game.note(String.format(Locale.ROOT, "%s %dx%dx%d, %d blok", name, build.sx, build.sy, build.sz, build.count()));
 				// Yapının geleceği yerde eski şeyler: geri alınca hepsi aynı olmalı.
 				boolean old = game.ground() < 50 && Platform.game().minecraftVersion().startsWith("1.8") || Platform.game().minecraftVersion().startsWith("1.12");
+				boolean before1205 = Platform.game().minecraftVersion().matches("1\\.(1\\d|20(\\.[1-4])?)(\\..*)?");
 				for (int i = 8; i < 40; i += 4) {
-					game.command("setblock " + i + " " + g + " 0 minecraft:chest" + (old ? " 2 replace {Items:[{Slot:3b,id:\"minecraft:diamond\",Count:5b}]}" : "{Items:[{Slot:3b,id:\"minecraft:diamond\",count:5}]}"));
+					game.command("setblock " + i + " " + g + " 0 minecraft:chest" + (old ? " 2 replace {Items:[{Slot:3b,id:\"minecraft:diamond\",Count:5b}]}" : (before1205 ? "{Items:[{Slot:3b,id:\"minecraft:diamond\",Count:5b}]}" : "{Items:[{Slot:3b,id:\"minecraft:diamond\",count:5}]}")));
 					game.command("setblock " + (i + 1) + " " + g + " 2 minecraft:" + (old ? "torch 5" : "torch"));
 					game.command("setblock " + (i + 2) + " " + (g - 1) + " 1 minecraft:water");
 				}

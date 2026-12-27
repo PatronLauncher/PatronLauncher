@@ -162,13 +162,11 @@ public final class DevShots189 {
 			tick = 0;
 		}
 		tick++;
-		//#if MC < 1.12
 		if (com.patron.pclient.builds.DevGhost.active()) {
 			if (tick == 1) Worlds189.create(new NewWorld("PClient Test " + System.currentTimeMillis(), "1", "creative", "peaceful", "flat", true, false, false));
 			if (tick > 1 && mc.world != null && mc.player != null) ghost(mc, ghostTick++);
 			return;
 		}
-		//#endif
 		if (tick <= 260) {
 			interact(mc);
 			return;
@@ -195,13 +193,12 @@ public final class DevShots189 {
 		inWorld(mc);
 	}
 
-	//#if MC < 1.12
 	private static int ghostTick;
 
 	/** Sayısal blok tablosu (LegacyBlocks) oyunun kendisiyle karşılaştırılır: her satır var olan bir duruma gitmeli, ortak özellikler aynı olmalı. */
 	private static void checkIds() {
 		int rows = 0, wrong = 0;
-		for (int id = 1; id <= 197; id++)
+		for (int id = 1; id <= WorldBlocks189.MAX_ID; id++)
 			for (int meta = 0; meta < 16; meta++) {
 				com.patron.pclient.builds.BlockDef def = com.patron.pclient.builds.LegacyBlocks.state(id, meta);
 				if (def == null || def.empty()) continue;
@@ -241,7 +238,6 @@ public final class DevShots189 {
 			@Override public void quit() { mc.scheduleStop(); }
 		}, w);
 	}
-	//#endif
 
 	/** Gerçek girdiyle deneme: alt çubuğa tıklar, sunucu formuna yazar, modeli döndürür ve kare süresini ölçer. */
 	private static void interact(MinecraftClient mc) {

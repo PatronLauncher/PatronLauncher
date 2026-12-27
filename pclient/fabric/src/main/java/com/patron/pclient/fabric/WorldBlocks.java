@@ -1,6 +1,5 @@
 package com.patron.pclient.fabric;
 
-//#if MC >= 26.3
 import com.patron.pclient.builds.BlockDef;
 import com.patron.pclient.platform.WorldPort;
 import java.io.ByteArrayInputStream;
@@ -199,4 +198,3 @@ abstract class WorldBlocks implements WorldPort {
 		l.sendBlockUpdated(at, s, s, Block.UPDATE_CLIENTS);
 	}
 }
-//#endif

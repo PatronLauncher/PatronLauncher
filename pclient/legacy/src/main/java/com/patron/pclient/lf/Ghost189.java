@@ -1,6 +1,5 @@
 package com.patron.pclient.lf;
 
-//#if MC < 1.12
 import com.mojang.blaze3d.platform.GLX;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.patron.pclient.builds.Boxes;
@@ -33,7 +32,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 /**
- * Hayalet yapının 1.8.9'daki çizimi (bkz. 26.3'teki Ghost26): oyunun kendi blok çizicisiyle hazırlanır, varlıklardan sonra önce
+ * Hayalet yapının 1.8.9 ve 1.12.2'deki çizimi (bkz. 26.3'teki Ghost26): oyunun kendi blok çizicisiyle hazırlanır, varlıklardan sonra önce
  * yalnızca derinlik sonra renk olarak çizilir. Bloklar eski sayısal karşılıklarıyla, olmayanlar en yakın benzeriyle gösterilir.
  */
 public final class Ghost189 extends WorldBlocks189 {
@@ -68,8 +67,14 @@ public final class Ghost189 extends WorldBlocks189 {
 					BlockState state = (BlockState) ghost.state(bx, by, bz);
 					if (state == null || state.getBlock() == Blocks.AIR) continue;
 					BlockPos at = new BlockPos(bx, by, bz);
+					//#if MC >= 1.12
+					//$ net.minecraft.block.BlockRenderType type = state.getBlock().getRenderType(state);
+					//$ boolean drawn = type == net.minecraft.block.BlockRenderType.MODEL || type == net.minecraft.block.BlockRenderType.LIQUID;
+					//#else
 					int type = state.getBlock().getBlockType();
-					if (type == 1 || type == 3) blocks.renderBlock(state, at, view, state.getBlock().getRenderLayerType() == RenderLayer.TRANSLUCENT ? clearBytes : solidBytes);
+					boolean drawn = type == 1 || type == 3;
+					//#endif
+					if (drawn) blocks.renderBlock(state, at, view, state.getBlock().getRenderLayerType() == RenderLayer.TRANSLUCENT ? clearBytes : solidBytes);
 					else box(state, view, at, blocks.getModels().getParticleSprite(state));
 				}
 		solidBytes.end();
@@ -84,8 +89,14 @@ public final class Ghost189 extends WorldBlocks189 {
 	/** Modeli olmayan blok (sandık, tabela, kafa…): biçimi kadar kutu. */
 	private void box(BlockState state, View view, BlockPos at, Sprite sprite) {
 		Block b = state.getBlock();
+		//#if MC >= 1.12
+		//$ net.minecraft.util.math.Box o = b.getCollisionBox(state, view, at);
+		//$ double x1 = o.minX, y1 = o.minY, z1 = o.minZ, x2 = o.maxX, y2 = o.maxY, z2 = o.maxZ;
+		//#else
 		b.setBoundingBox(view, at);
-		Boxes.emit(b.getMinX(), b.getMinY(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ(), at.getX(), at.getY(), at.getZ(), (px, py, pz, u, v, shade) ->
+		double x1 = b.getMinX(), y1 = b.getMinY(), z1 = b.getMinZ(), x2 = b.getMaxX(), y2 = b.getMaxY(), z2 = b.getMaxZ();
+		//#endif
+		Boxes.emit(x1, y1, z1, x2, y2, z2, at.getX(), at.getY(), at.getZ(), (px, py, pz, u, v, shade) ->
 			solidBytes.vertex(px, py, pz).color(shade, shade, shade, 1f).texture(sprite.getFrameU(u * 16), sprite.getFrameV(v * 16)).texture2(240, 240).next());
 	}
 
@@ -222,14 +233,18 @@ public final class Ghost189 extends WorldBlocks189 {
 
 		@Override public BlockEntity getBlockEntity(BlockPos p) { return null; }
 		@Override public int getLight(BlockPos p, int min) { return 0xF000F0; }
-		@Override public boolean isAir(BlockPos p) { return getBlockState(p).getBlock().getMaterial() == Material.AIR; }
+		@Override public boolean isAir(BlockPos p) {
+			//#if MC >= 1.12
+			//$ return getBlockState(p).getBlock().getMaterial(getBlockState(p)) == Material.AIR;
+			//#else
+			return getBlockState(p).getBlock().getMaterial() == Material.AIR;
+			//#endif
+		}
 		@Override public Biome getBiome(BlockPos p) { return mc.world.getBiome(p.add(ghost.x, ghost.y, ghost.z)); }
+		//#if MC < 1.12
 		@Override public boolean isEmpty() { return false; }
+		//#endif
 		@Override public int getStrongRedstonePower(BlockPos p, Direction d) { return 0; }
 		@Override public LevelGeneratorType getGeneratorType() { return LevelGeneratorType.DEFAULT; }
 	}
 }
-//#else
-//$ /** Hayalet yapı bu sürüme henüz bağlanmadı. */
-//$ public final class Ghost189 { private Ghost189() {} }
-//#endif

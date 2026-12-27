@@ -1,12 +1,12 @@
 package com.patron.pclient.fabric;
 
-//#if MC >= 26.3
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
+//#if MC >= 26.3
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -17,6 +17,22 @@ import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
+//#else
+//$ import com.mojang.blaze3d.buffers.GpuBuffer;
+//$ import com.mojang.blaze3d.pipeline.BlendFunction;
+//$ import com.mojang.blaze3d.pipeline.ColorTargetState;
+//$ import com.mojang.blaze3d.pipeline.DepthStencilState;
+//$ import com.mojang.blaze3d.pipeline.RenderPipeline;
+//$ import com.mojang.blaze3d.platform.CompareOp;
+//$ import com.mojang.blaze3d.systems.RenderPass;
+//$ import com.mojang.blaze3d.textures.FilterMode;
+//#endif
+//#if MC < 26.2
+//$ import com.mojang.blaze3d.vertex.VertexFormat;
+//#elif MC < 26.3
+//$ import com.mojang.blaze3d.GpuFormat;
+//$ import com.mojang.blaze3d.PrimitiveTopology;
+//#endif
 import com.patron.pclient.builds.Boxes;
 import com.patron.pclient.builds.Eye;
 import com.patron.pclient.builds.Ghost;
@@ -24,7 +40,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+//#if MC >= 26.2
 import net.minecraft.client.renderer.BindGroupLayouts;
+//#endif
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelLighter;
 import net.minecraft.client.renderer.block.FluidRenderer;
@@ -56,7 +74,7 @@ import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Hayalet yapının 26.3'teki çizimi. Bölümler oyunun kendi blok çizicisiyle hazırlanır; katı bloklardan hemen sonra, önce
+ * Hayalet yapının 26.x'teki çizimi. Bölümler oyunun kendi blok çizicisiyle hazırlanır; katı bloklardan hemen sonra, önce
  * yalnızca derinlik sonra renk olarak çizilir: yapının iç duvarları dışından görünmez.
  */
 public final class Ghost26 extends WorldBlocks {
@@ -66,17 +84,30 @@ public final class Ghost26 extends WorldBlocks {
 	/** solid: katı ve oyuklu bloklar; clear: cam, su, buz. Biri boş olabilir. */
 	private record Mesh(GpuBuffer solid, int solidIndices, GpuBuffer clear, int clearIndices) {}
 
+	//#if MC >= 26.2
+	private static final PrimitiveTopology QUADS = PrimitiveTopology.QUADS;
 	private static final RenderPipeline DEPTH = pipeline("ghost_depth", new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE), true);
+	//#else
+	//$ private static final VertexFormat.Mode QUADS = VertexFormat.Mode.QUADS;
+	//$ private static final RenderPipeline DEPTH = pipeline("ghost_depth", new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE), true);
+	//#endif
 	private static final RenderPipeline COLOR = pipeline("ghost_color", new ColorTargetState(BlendFunction.TRANSLUCENT), false);
 
-	/** Dünyadaki yüzeylerle çakışınca titremesin diye kameraya çok az yaklaştırılır (26.3'te derinlik terstir: artı yakın). */
+	/** Dünyadaki yüzeylerle çakışınca titremesin diye kameraya çok az yaklaştırılır (26.2'den beri derinlik terstir: artı yakın). */
 	private static RenderPipeline pipeline(String name, ColorTargetState color, boolean depth) {
 		return RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("pclient", "pipeline/" + name))
 			.withVertexShader("core/block").withFragmentShader("core/block").withShaderDefine("ALPHA_CUTOUT", 0.3f)
+			//#if MC >= 26.2
 			.withBindGroupLayout(BindGroupLayouts.GLOBALS).withBindGroupLayout(BindGroupLayouts.FOG).withBindGroupLayout(BindGroupLayouts.SAMPLER0)
 			.withBindGroupLayout(BindGroupLayouts.SAMPLER2).withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
 			.withVertexBinding(0, DefaultVertexFormat.BLOCK).withPrimitiveTopology(PrimitiveTopology.QUADS).withColorTargetState(color)
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, depth, 1f, 10f)).build();
+			//#else
+			//$ .withUniform("DynamicTransforms", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER).withUniform("Projection", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
+			//$ .withUniform("Fog", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER).withUniform("Globals", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withSampler("Sampler2")
+			//$ .withVertexFormat(DefaultVertexFormat.BLOCK, QUADS).withColorTargetState(color)
+			//$ .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, depth, -1f, -10f)).build();
+			//#endif
 	}
 
 	private final ByteBufferBuilder solidBytes = new ByteBufferBuilder(1 << 20), clearBytes = new ByteBufferBuilder(1 << 18);
@@ -89,8 +120,8 @@ public final class Ghost26 extends WorldBlocks {
 		Minecraft mc = Minecraft.getInstance();
 		View view = new View(ghost, mc);
 		var models = mc.getModelManager().getBlockStateModelSet();
-		BufferBuilder solid = new BufferBuilder(solidBytes, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
-		BufferBuilder clear = new BufferBuilder(clearBytes, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
+		BufferBuilder solid = new BufferBuilder(solidBytes, QUADS, DefaultVertexFormat.BLOCK);
+		BufferBuilder clear = new BufferBuilder(clearBytes, QUADS, DefaultVertexFormat.BLOCK);
 		ModelBlockRenderer blocks = new ModelBlockRenderer(true, true, mc.getBlockColors());
 		FluidRenderer fluids = new FluidRenderer(mc.getModelManager().getFluidStateModelSet());
 		List<BlockStateModelPart> parts = new ArrayList<>();
@@ -141,7 +172,7 @@ public final class Ghost26 extends WorldBlocks {
 	/** Düz renkli kutular; beyaz bir dokunun ortasıyla boyanır. */
 	@Override public Object boxes(List<Boxes.Box> boxes) {
 		TextureAtlasSprite white = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(Blocks.SNOW_BLOCK.defaultBlockState()).particleMaterial().sprite();
-		BufferBuilder out = new BufferBuilder(clearBytes, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
+		BufferBuilder out = new BufferBuilder(clearBytes, QUADS, DefaultVertexFormat.BLOCK);
 		Boxes.emit(boxes, (x, y, z, r, g, b, a) -> out.addVertex(x, y, z).setColor(r, g, b, a).setUv(white.getU(0.5f), white.getV(0.5f)).setLight(FULL_LIGHT));
 		try (MeshData m = out.build()) {
 			return m == null ? null : new Mesh(null, 0, upload(m), indices(m));
@@ -155,7 +186,7 @@ public final class Ghost26 extends WorldBlocks {
 	private static int indices(MeshData mesh) {
 		if (mesh == null) return 0;
 		// Ortak dörtgen sırası çizimden önce yeterince büyütülür: çizim geçişinin içinde tampon oluşturulmaz.
-		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(mesh.drawState().indexCount());
+		RenderSystem.getSequentialBuffer(QUADS).getBuffer(mesh.drawState().indexCount());
 		return mesh.drawState().indexCount();
 	}
 
@@ -179,38 +210,102 @@ public final class Ghost26 extends WorldBlocks {
 		for (Ghost g : Ghost.all()) g.prepare(camera.pos.x, camera.pos.y, camera.pos.z);
 	}
 
+	//#if MC < 26.3
+	//$ /** 26.3 öncesinde katı bloklar kendi geçişlerinde çizilir: hayalet için ayrı bir geçiş açılır. */
+	//$ public static void draw(CameraRenderState camera) {
+	//$ 	if (Ghost.all().isEmpty()) return;
+	//$ 	prepare(camera);
+	//#if MC >= 26.2
+	//$ 	var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+	//$ 	Optional<org.joml.Vector4fc> keep = Optional.empty();
+	//#else
+	//$ 	var target = Minecraft.getInstance().getMainRenderTarget();
+	//$ 	var keep = java.util.OptionalInt.empty();
+	//#endif
+	//$ 	// Tampona yazmak açık geçişte olmaz: her yapının dönüşümü geçişten önce hazırlanır.
+	//$ 	List<com.mojang.blaze3d.buffers.GpuBufferSlice> places = new ArrayList<>();
+	//$ 	for (Ghost g : Ghost.all()) places.add(place(camera, g));
+	//$ 	try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "PClient ghost", target.getColorTextureView(), keep, target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
+	//$ 		Eye eye = eye(camera);
+	//$ 		int i = 0;
+	//$ 		for (Ghost g : Ghost.all()) draw(pass, places.get(i++), g.visible(eye));
+	//$ 	}
+	//$ }
+	//#endif
+
+	private static Eye eye(CameraRenderState camera) {
+		Vector3f look = new Vector3f(0, 0, -1).rotate(camera.orientation), up = new Vector3f(0, 1, 0).rotate(camera.orientation);
+		return new Eye(camera.pos.x, camera.pos.y, camera.pos.z, look.x, look.y, look.z, up.x, up.y, up.z,
+			1 / camera.projectionMatrix.m11(), camera.projectionMatrix.m11() / camera.projectionMatrix.m00());
+	}
+
 	/** Açık olan ana geçişte, katı bloklardan hemen sonra. */
 	public static void draw(RenderPass pass, CameraRenderState camera) {
 		if (Ghost.all().isEmpty()) return;
-		Vector3f look = new Vector3f(0, 0, -1).rotate(camera.orientation), up = new Vector3f(0, 1, 0).rotate(camera.orientation);
-		Eye eye = new Eye(camera.pos.x, camera.pos.y, camera.pos.z, look.x, look.y, look.z, up.x, up.y, up.z,
-			1 / camera.projectionMatrix.m11(), camera.projectionMatrix.m11() / camera.projectionMatrix.m00());
+		Eye eye = eye(camera);
 		// Birden çok yapı: her biri kendi yerinde çizilir.
-		for (Ghost g : Ghost.all()) draw(pass, camera, g, g.visible(eye));
+		for (Ghost g : Ghost.all()) draw(pass, place(camera, g), g.visible(eye));
 	}
 
-	private static void draw(RenderPass pass, CameraRenderState camera, Ghost g, List<Object> meshes) {
+	//#if MC >= 26.3
+	private static com.mojang.renderpearl.api.buffers.GpuBufferSlice place(CameraRenderState camera, Ghost g) {
+	//#else
+	//$ private static com.mojang.blaze3d.buffers.GpuBufferSlice place(CameraRenderState camera, Ghost g) {
+	//#endif
+		var offset = new Vector3f((float) (g.x - camera.pos.x), (float) (g.y - camera.pos.y), (float) (g.z - camera.pos.z));
+		//#if MC >= 26.2
+		var view = RenderSystem.getModelViewMatrixCopy();
+		//#else
+		//$ var view = RenderSystem.getModelViewMatrix();
+		//#endif
+		return RenderSystem.getDynamicUniforms().writeTransform(view, new Vector4f(0.86f, 0.95f, 1f, 0.72f), offset, new Matrix4f());
+	}
+
+	//#if MC >= 26.3
+	private static void draw(RenderPass pass, com.mojang.renderpearl.api.buffers.GpuBufferSlice transform, List<Object> meshes) {
+	//#else
+	//$ private static void draw(RenderPass pass, com.mojang.blaze3d.buffers.GpuBufferSlice transform, List<Object> meshes) {
+	//#endif
 		if (meshes.isEmpty()) return;
 		Minecraft mc = Minecraft.getInstance();
-		var offset = new Vector3f((float) (g.x - camera.pos.x), (float) (g.y - camera.pos.y), (float) (g.z - camera.pos.z));
-		var transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(0.86f, 0.95f, 1f, 0.72f), offset, new Matrix4f());
 		RenderSystem.bindDefaultUniforms(pass);
 		pass.setUniform("Fog", noFog.slice());
-		var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		var indices = RenderSystem.getSequentialBuffer(QUADS);
+		//#if MC >= 26.3
 		pass.setIndexBuffer(indices.getBuffer(), indices.type());
+		//#else
+		//$ pass.setIndexBuffer(indices.getBuffer(1), indices.type());
+		//#endif
 		pass.setUniform("DynamicTransforms", transform);
+		//#if MC >= 26.3
 		pass.setUniform("Sampler0", mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
 		pass.setUniform("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+		//#else
+		//$ pass.bindTexture("Sampler0", mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
+		//$ pass.bindTexture("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+		//#endif
 		for (RenderPipeline p : new RenderPipeline[] { DEPTH, COLOR }) {
+			//#if MC >= 26.3
 			pass.setPipeline(RenderSystem.getCompiledPipeline(p));
+			//#else
+			//$ pass.setPipeline(p);
+			//#endif
 			for (Object o : meshes) if (((Mesh) o).solid != null) draw(pass, ((Mesh) o).solid, ((Mesh) o).solidIndices);
 		}
 		for (Object o : meshes) if (((Mesh) o).clear != null) draw(pass, ((Mesh) o).clear, ((Mesh) o).clearIndices);
 	}
 
 	private static void draw(RenderPass pass, GpuBuffer vertices, int indices) {
+		//#if MC >= 26.2
 		pass.setVertexBuffer(0, vertices.slice());
+		//#else
+		//$ pass.setVertexBuffer(0, vertices);
+		//#endif
+		//#if MC >= 26.2
 		pass.drawIndexed(indices, 1, 0, 0, 0);
+		//#else
+		//$ pass.drawIndexed(0, 0, indices, 1);
+		//#endif
 	}
 
 	/** Sıvı çizicisi köşeleri bölüme göre yazar; yapının köşesine göre olsun diye kaydırılır. */
@@ -231,7 +326,9 @@ public final class Ghost26 extends WorldBlocks {
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return out.setUv(u, v); }
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return out.setUv1(u, v); }
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return out.setUv2(u, v); }
+		//#if MC >= 26.3
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv3(float u, float v) { return out.setUv3(u, v); }
+		//#endif
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float nx, float ny, float nz) { return out.setNormal(nx, ny, nz); }
 		@Override public com.mojang.blaze3d.vertex.VertexConsumer setLineWidth(float w) { return out.setLineWidth(w); }
 	}
@@ -253,7 +350,3 @@ public final class Ghost26 extends WorldBlocks {
 		@Override public int getMinY() { return 0; }
 	}
 }
-//#else
-//$ /** Hayalet yapı bu sürüme henüz bağlanmadı. */
-//$ public final class Ghost26 { private Ghost26() {} }
-//#endif

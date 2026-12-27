@@ -88,10 +88,20 @@ def preprocessLegacy = tasks.register('preprocessLegacy', com.patron.gradle.Prep
 	output = legacyOut
 	renames = legacy114Renames
 }
+// 1.21.5 öncesi: hayalet yapı doğrudan OpenGL ile çizilir (src/gl; 1.21.4 için yazılır).
+def gl = older('1.21.5')
+def glOut = layout.buildDirectory.dir('gl')
+def preprocessGl = tasks.register('preprocessGl', com.patron.gradle.PreprocessTask) {
+	source = file('src/gl')
+	minecraft = mc
+	defaultMinecraft = '1.21.4'
+	output = glOut
+	renames = preprocess.flatMap { it.renames }
+}
 sourceSets.main.java.srcDirs = [versioned.map { new File(it.asFile, 'java') }] + (legacy ? [legacyOut.map { new File(it.asFile, 'java') }] : []) +
-	(legacy114 ? [file('src/legacy114/java')] : [])
+	(gl ? [glOut.map { new File(it.asFile, 'java') }] : []) + (legacy114 ? [file('src/legacy114/java')] : [])
 sourceSets.main.resources.srcDirs = [versioned.map { new File(it.asFile, 'resources') }]
-tasks.named('compileJava') { dependsOn preprocess; if (legacy) dependsOn preprocessLegacy }
+tasks.named('compileJava') { dependsOn preprocess; if (legacy) dependsOn preprocessLegacy; if (gl) dependsOn preprocessGl }
 tasks.named('processResources') { dependsOn preprocess }
 
 repositories {

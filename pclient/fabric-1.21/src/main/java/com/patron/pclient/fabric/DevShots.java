@@ -420,12 +420,10 @@ public final class DevShots {
 		}
 		if (worldAt < 0) worldAt = t;
 		int w = t - worldAt;
-		//#if MC >= 1.21.11
 		if (com.patron.pclient.builds.DevGhost.active()) {
 			ghost(mc, w);
 			return;
 		}
-		//#endif
 		if (System.getProperty("pclient.site") != null) {
 			cosmetics(mc, w);
 			return;
@@ -572,22 +570,32 @@ public final class DevShots {
 		//#endif
 	}
 
-	//#if MC >= 1.21.11
 	/** -Pdevghost=<klasör>: yalnızca hayalet yapılar (bkz. DevGhost). Önce Turn'ün dönüşleri oyununkiyle karşılaştırılır. */
 	private static void ghost(Minecraft mc, int w) {
 		if (w == 0) {
+			//#if MC >= 1.19
 			mc.options.framerateLimit().set(260);
 			mc.options.enableVsync().set(false);
+			//#else
+			//$ mc.options.framerateLimit = 260;
+			//$ mc.options.enableVsync = false;
+			//#endif
+			//#if MC >= 1.21.2
 			mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+			//#endif
 			ModuleManager.byId("chunkborders").setEnabled(false);
 			checkTurns();
 		}
 		com.patron.pclient.builds.DevGhost.tick(new com.patron.pclient.builds.DevGhost.Game() {
 			@Override public void command(String command) { DevShots.command(mc, command); }
-			@Override public void shot(String name) { Screenshot.grab(new File(DIR), name + ".png", mc.getMainRenderTarget(), 1, msg -> {}); }
+			@Override public void shot(String name) { DevShots.grab(name + ".png", msg -> {}); }
 			@Override public void note(String text) { PClientFabric.LOG.info("devghost {}", text); }
-			@Override public int fps() { return mc.getFps(); }
+			@Override public int fps() { return Mc.fps(); }
+			//#if MC >= 1.18
 			@Override public int ground() { return -60; }
+			//#else
+			//$ @Override public int ground() { return 4; }
+			//#endif
 			@Override public void quit() { mc.stop(); }
 		}, w);
 	}
@@ -606,7 +614,7 @@ public final class DevShots {
 				for (int way = 1; way < 8; way++) {
 					var turn = net.minecraft.world.level.block.Rotation.values()[way & 3];
 					var game = (way < 4 ? state : state.mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK)).rotate(turn);
-					var ours = Ghost121.INSTANCE.state(build.turned(way & 3, way >= 4).palette[1]);
+					var ours = ((WorldBlocks) com.patron.pclient.platform.Platform.world()).state(build.turned(way & 3, way >= 4).palette[1]);
 					if (ours == game) continue;
 					wrong++;
 					if (blocks.add(block + (way < 4 ? " döner" : " aynalanır"))) PClientFabric.LOG.info("devghost dönüş {} {}: oyun {} bizim {}", way, state, game, ours);
@@ -614,7 +622,6 @@ public final class DevShots {
 			}
 		PClientFabric.LOG.info("devghost dönüş: {} durum, {} fark, {} blok", states, wrong, blocks.size());
 	}
-	//#endif
 
 	private static void command(Minecraft mc, String full) {
 		var server = mc.getSingleplayerServer();
