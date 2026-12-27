@@ -1,8 +1,10 @@
-// OptiFine dosyalarının SHA-1 listesi: node scripts/optifine-hashes.mjs [--verify]
+// OptiFine dosyalarının SHA-1 listesi: node scripts/optifine-hashes.mjs [--verify] [--accept]
 // OptiFine'ın API'si olmadığı için dosyalar BMCLAPI aynasından iner. Launcher yalnızca bu listedeki özetlerle eşleşen dosyayı
 // çalıştırır; ayna sonradan ele geçirilse ya da bir dosyayı değiştirse bile kurulum reddedilir.
 // Kural: listedeki bir özet asla değişmez. Ayna farklı bir özet verirse betik durur ve elle bakmak gerekir.
-// --verify: resmî siteden alınan bağımsız özetlerle (nixpkgs) karşılaştırır; o sürümleri indirir.
+// Yeni dosya indirilir ve resmî siteden alınan bağımsız özetle (nixpkgs) karşılaştırılır; tutmazsa hiçbir şey yazılmaz. Orada henüz
+// olmayan sürüm listeye girmez, yalnızca özeti yazdırılır: dosya optifine.net'ten elle indirilip aynı özet görülünce --accept ile eklenir.
+// --verify: listenin nixpkgs'te bulunan bütün eski kayıtlarını da yeniden indirip karşılaştırır.
 // Liste iki yere yazılır: launcher'a gömülen dosya ve sitenin sunduğu kopya (yeni sürüm, launcher güncellemesi olmadan eklenebilir).
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -51,10 +53,10 @@ async function download(url) {
 }
 const digest = (kind, bytes) => createHash(kind).update(bytes).digest('hex');
 /**
- * Aynanın düğüme yönlendirdiği adreste dosyanın özeti bulunur: /download/<özet>. Yeni dosyalarda SHA-1'dir; eskilerde (1.17.1 ve
- * öncesi) MD5'tir, o dosya indirilip MD5'i denetlenir ve SHA-1'i hesaplanır. Aynada artık bulunmayan dosya null döner.
+ * Dosyayı indirir. Aynanın düğüme yönlendirdiği adreste dosyanın özeti bulunur: /download/<özet>. Yeni dosyalarda SHA-1, eskilerde
+ * (1.17.1 ve öncesi) MD5'tir; yalnızca indirmenin bozulmadığını gösterir. Aynada artık bulunmayan dosya null döner.
  */
-async function mirrorHash({ mcversion, filename }) {
+async function mirrorFile({ mcversion, filename }) {
   let url = `${MIRROR}/maven/com/optifine/${mcversion}/${encodeURIComponent(filename)}`;
   for (let i = 0; i < 5; i++) {
     const res = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(20_000) });
@@ -64,11 +66,10 @@ async function mirrorHash({ mcversion, filename }) {
     if (!location) throw new Error(`${url}: ${res.status}`);
     url = new URL(location, url).href;
     const hash = /^\/download\/([0-9a-f]{40}|[0-9a-f]{32})$/i.exec(new URL(url).pathname)?.[1].toLowerCase();
-    if (hash?.length === 40) return hash;
     if (hash) {
       const bytes = await download(url);
-      if (digest('md5', bytes) !== hash) throw new Error(`${filename}: the file does not match its MD5`);
-      return digest('sha1', bytes);
+      if (digest(hash.length === 40 ? 'sha1' : 'md5', bytes) !== hash) throw new Error(`${filename}: the file does not match its hash`);
+      return bytes;
     }
   }
   throw new Error(`${url}: too many redirects`);
@@ -87,21 +88,33 @@ function nixHex(text) {
   return out.toString('hex');
 }
 
+/** Bağımsız özetler: "1.21.1_HD_U_J1" → SHA-256. */
+const official = new Map(Object.values(await retry(async () => (await fetch(NIX, { headers })).json())).map((v) => [v.version, nixHex(v.sha256)]));
+const matches = (version, bytes) =>
+  digest('sha256', bytes) === official.get(version) || (version in REVIEWED && digest('sha1', bytes) === REVIEWED[version]);
+const accept = process.argv.includes('--accept');
+
 const entries = await retry(async () => (await fetch(`${MIRROR}/optifine/versionList`, { headers })).json());
 const valid = entries.filter((e) => /^[\w.-]{1,32}$/.test(e.mcversion) && PART.test(e.type) && PART.test(e.patch));
 const wanted = valid.filter((e) => !known[e.mcversion]?.[`${e.type}+${e.patch}`]);
 console.log(`${entries.length} files on the mirror, ${wanted.length} new`);
 const list = structuredClone(known);
 const failed = [];
+const wrong = [];
+const pending = [];
 let gone = 0;
 // Ayna yavaşsa beş dakikada durur; bulunanlar yazılır, betik yeniden çalıştırılınca kaldığı yerden sürer.
 const until = Date.now() + 300_000;
 await each(wanted, 6, async (e) => {
   try {
     if (Date.now() > until) throw new Error('out of time');
-    const hash = await retry(() => mirrorHash(e));
-    if (hash) (list[e.mcversion] ??= {})[`${e.type}+${e.patch}`] = hash;
-    else gone++;
+    const bytes = await retry(() => mirrorFile(e));
+    if (!bytes) return void gone++;
+    const version = `${e.mcversion}_${e.type}_${e.patch}`;
+    const sha1 = digest('sha1', bytes);
+    if (official.has(version) && !matches(version, bytes)) wrong.push(version);
+    else if (!official.has(version) && !accept) pending.push(`${e.filename} ${sha1}`);
+    else (list[e.mcversion] ??= {})[`${e.type}+${e.patch}`] = sha1;
   } catch (error) {
     failed.push(`${e.filename}: ${error.cause?.code ?? error.message}`);
   }
@@ -118,33 +131,24 @@ function save() {
   if (existsSync(SITE)) writeFileSync(join(SITE, 'optifine.json'), text);
   console.log(`${Object.values(sorted).reduce((n, v) => n + Object.keys(v).length, 0)} hashes written`);
 }
-save();
-
 if (process.argv.includes('--verify')) {
-  const official = Object.values(await (await fetch(NIX, { headers })).json());
-  const nix = [...new Map(official.map((v) => [v.version, v])).values()];
   let same = 0;
-  const wrong = [];
-  await each(nix, 6, async ({ version, sha256 }) => {
+  await each(official.keys(), 6, async (version) => {
     const [mc, ...rest] = version.split('_');
     const patch = rest.pop();
-    const key = `${rest.join('_')}+${patch}`;
     const bytes = await retry(() => download(`${MIRROR}/optifine/${mc}/${rest.join('_')}/${patch}`));
-    const sha1 = digest('sha1', bytes);
-    const ok = sha1 === list[mc]?.[key] && (digest('sha256', bytes) === nixHex(sha256) || sha1 === REVIEWED[version]);
-    if (ok) same++;
-    else {
-      wrong.push(version);
-      delete list[mc]?.[key];
-    }
+    if (digest('sha1', bytes) === list[mc]?.[`${rest.join('_')}+${patch}`] && matches(version, bytes)) same++;
+    else wrong.push(version);
   });
-  console.log(`verified against the official files: ${same}/${nix.length} (${Object.keys(REVIEWED).length} re-uploaded files were reviewed by hand)`);
-  if (wrong.length) {
-    save();
-    console.error('MISMATCH, removed from the list:', wrong.join(', '));
-    process.exit(1);
-  }
+  console.log(`verified against the official files: ${same}/${official.size} (${Object.keys(REVIEWED).length} re-uploaded files were reviewed by hand)`);
 }
+
+if (wrong.length) {
+  console.error('MISMATCH with the official files, nothing was written:', [...new Set(wrong)].join(', '));
+  process.exit(1);
+}
+save();
+if (pending.length) console.log(`${pending.length} new files have no independent hash yet and were NOT added (compare with optifine.net, then --accept):\n${pending.join('\n')}`);
 
 if (failed.length) {
   console.error(`${failed.length} could not be read (run again):\n${failed.slice(0, 5).join('\n')}`);
